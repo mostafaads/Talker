@@ -1,5 +1,12 @@
 # Progress
 
+## 2026-11-30 · Galaxy S9 physical verification
+
+- Installed and launched the debug APK from `149bd8b` on a Samsung Galaxy S9 SM-G960U1 running Android 10 (API 29, ARM64).
+- Saved a synthetic EGP 297.05 cash expense while the desktop service was offline. The app still showed one queued expense after a force-stop and relaunch.
+- Reconnected over ADB reverse to a loopback test service. The desktop committed the first request before deliberately dropping its acknowledgement. The phone retried the same event, received the original transaction ID, cleared the queue, and updated the last-sync time. Desktop SQLite held one source event and one transaction for 29,705 piastres.
+- Removed the test tunnel and restored the phone's previous screen-awake setting. Galaxy S22 Ultra verification and native capture permissions remain future work.
+
 ## 2026-11-30 · Milestone 1
 
 - The supplied Talker folder contained only the specification and had no Git repository. Created a Git project with a Windows desktop service and an Android-only Flutter app.
