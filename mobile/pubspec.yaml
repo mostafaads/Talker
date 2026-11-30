@@ -1,7 +1,7 @@
 name: talker
 description: "Local-first personal expense capture for Android."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.11.1
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:

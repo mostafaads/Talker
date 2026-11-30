@@ -20,11 +20,23 @@ class MainActivity : FlutterActivity() {
                         "enqueue" -> database.enqueue(
                             checkNotNull(call.argument<String>("merchant")),
                             checkNotNull(call.argument<Number>("amount")).toInt(),
+                            checkNotNull(call.argument<String>("category")),
                         )
                         "status" -> database.status()
-                        "due" -> database.due()
+                        "due" -> database.due(call.argument<Boolean>("includeCategorized") ?: true)
+                        "ledger" -> database.ledger()
+                        "ledgerCursor" -> database.ledgerCursor(
+                            checkNotNull(call.argument<String>("endpoint")),
+                        )
+                        "applyLedgerPage" -> database.applyLedgerPage(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            call.argument<String>("cursor"),
+                            checkNotNull(call.argument<String>("records")),
+                            call.argument<Boolean>("replace") ?: false,
+                        )
                         "acknowledge" -> database.acknowledge(
                             checkNotNull(call.argument<String>("id")),
+                            checkNotNull(call.argument<String>("transactionId")),
                         )
                         "fail" -> database.fail(
                             checkNotNull(call.argument<String>("id")),
