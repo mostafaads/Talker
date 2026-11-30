@@ -27,3 +27,14 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+
+## Active parallel work · Spending history and summaries
+
+Use [the updated product scope](SCOPE.md) as the handoff. This work comes before expanding native capture so the next APK gives the owner access to spending information.
+
+- [ ] **Primary laptop** · `feature/mobile-spending-ledger`. Build the Flutter spending overview, day/week/month/custom totals, transaction history and category selection. Add native local persistence and upgrade coverage for existing queued data. Use synthetic ledger data while the desktop endpoint is under development.
+- [ ] **Second desktop** · `feature/desktop-ledger-api`. Start with the backward-compatible category migration and authenticated transaction history endpoint in `desktop/`. Add shared wire fixtures and test legacy ingestion, replay, pagination, authorization, and preservation of existing transactions. Upload no test databases or personal data. Report the API contract and results in the PR and `PROGRESS.md`. The desktop can start this task immediately.
+- [ ] **Integration** · The primary laptop connects the Flutter ledger to the reviewed API and verifies scoped cache updates, offline restart, totals, and duplicate-safe sync on the S9. The second desktop verifies the same contract on its Android 16 emulator and runs backend regressions.
+- [ ] **Category correction** · Agree the write contract and change cursor behavior before integrating edits to existing categories. The desktop owns the backend path and the primary laptop owns the mobile flow.
+- [ ] **S22 Ultra** · Confirm its installed Android version and test the integrated APK on that device.
+- [ ] **Budgeting decisions** · Confirm whether the owner wants overall or per-category limits, the budget period, remaining-budget indicators and alerts. Record confirmed decisions before implementation.
