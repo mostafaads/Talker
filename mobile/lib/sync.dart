@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'ledger.dart';
+
 typedef QueueRow = ({String id, String payload, int attempts});
 typedef QueueStatus = ({
   int queued,
@@ -14,10 +16,18 @@ typedef QueueStatus = ({
 });
 
 abstract interface class Outbox {
-  Future<void> enqueue(String merchant, int amount);
+  Future<void> enqueue(String merchant, int amount, String categoryId);
   Future<QueueStatus> status();
-  Future<List<QueueRow>> due();
-  Future<void> acknowledge(String id);
+  Future<List<QueueRow>> due({bool includeCategorized = true});
+  Future<List<LedgerEntry>> ledger();
+  Future<String?> ledgerCursor(String endpoint);
+  Future<void> applyLedgerPage(
+    String endpoint,
+    String? cursor,
+    List<LedgerEntry> records, {
+    bool replace = false,
+  });
+  Future<void> acknowledge(String id, String transactionId);
   Future<void> fail(String id, int retryAt, String error, bool blocked);
 }
 
@@ -27,8 +37,12 @@ class AndroidOutbox implements Outbox {
   static const _channel = MethodChannel('com.talkerapp.talker/outbox');
 
   @override
-  Future<void> enqueue(String merchant, int amount) => _channel
-      .invokeMethod<void>('enqueue', {'merchant': merchant, 'amount': amount});
+  Future<void> enqueue(String merchant, int amount, String categoryId) =>
+      _channel.invokeMethod<void>('enqueue', {
+        'merchant': merchant,
+        'amount': amount,
+        'category': categoryId,
+      });
 
   @override
   Future<QueueStatus> status() async {
@@ -43,8 +57,10 @@ class AndroidOutbox implements Outbox {
   }
 
   @override
-  Future<List<QueueRow>> due() async {
-    final rows = (await _channel.invokeListMethod<dynamic>('due'))!;
+  Future<List<QueueRow>> due({bool includeCategorized = true}) async {
+    final rows = (await _channel.invokeListMethod<dynamic>('due', {
+      'includeCategorized': includeCategorized,
+    }))!;
     return [
       for (final row in rows)
         (
@@ -56,8 +72,36 @@ class AndroidOutbox implements Outbox {
   }
 
   @override
-  Future<void> acknowledge(String id) =>
-      _channel.invokeMethod<void>('acknowledge', {'id': id});
+  Future<List<LedgerEntry>> ledger() async {
+    final rows = (await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'ledger',
+    ))!;
+    return rows.map(LedgerEntry.fromMap).toList();
+  }
+
+  @override
+  Future<String?> ledgerCursor(String endpoint) =>
+      _channel.invokeMethod<String>('ledgerCursor', {'endpoint': endpoint});
+
+  @override
+  Future<void> applyLedgerPage(
+    String endpoint,
+    String? cursor,
+    List<LedgerEntry> records, {
+    bool replace = false,
+  }) => _channel.invokeMethod<void>('applyLedgerPage', {
+    'endpoint': endpoint,
+    'cursor': cursor,
+    'records': jsonEncode(records.map((item) => item.toMap()).toList()),
+    'replace': replace,
+  });
+
+  @override
+  Future<void> acknowledge(String id, String transactionId) =>
+      _channel.invokeMethod<void>('acknowledge', {
+        'id': id,
+        'transactionId': transactionId,
+      });
 
   @override
   Future<void> fail(String id, int retryAt, String error, bool blocked) =>
@@ -100,13 +144,12 @@ Uri? desktopEndpoint(String input, {required bool debug}) {
   return null;
 }
 
+enum _LedgerRead { ready, unsupported, offline, unauthorized }
+
 class DesktopSync {
   DesktopSync(this.outbox);
   final Outbox outbox;
   bool _running = false;
-  static final _uuid = RegExp(
-    r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-  );
 
   Future<String> run(Uri endpoint, String token) async {
     if (_running) return 'Sync in progress';
@@ -116,7 +159,14 @@ class DesktopSync {
       final health = await _request(client, endpoint.resolve('/health'));
       if (health.status != 200) return 'Desktop unavailable';
       if (token.isEmpty) return 'Desktop reachable. Enter its sync token.';
-      for (final row in await outbox.due()) {
+      final history = await _pullLedger(client, endpoint, token);
+      if (history == _LedgerRead.unauthorized) {
+        return 'Desktop rejected the sync token';
+      }
+      final rows = await outbox.due(
+        includeCategorized: history == _LedgerRead.ready,
+      );
+      for (final row in rows) {
         try {
           final response = await _request(
             client,
@@ -129,11 +179,12 @@ class DesktopSync {
             await outbox.fail(row.id, 0, 'Desktop rejected event', true);
             continue;
           }
-          if (!_accepted(response, row.id)) {
+          final transactionId = _acknowledgedId(response, row.id);
+          if (transactionId == null) {
             await _retry(row);
             return 'Desktop did not acknowledge an event';
           }
-          await outbox.acknowledge(row.id);
+          await outbox.acknowledge(row.id, transactionId);
         } on IOException {
           await _retry(row);
           return 'Sync interrupted. Changes are saved on this phone.';
@@ -142,7 +193,12 @@ class DesktopSync {
           return 'Sync timed out. Changes are saved on this phone.';
         }
       }
-      return 'Desktop reachable';
+      return switch (history) {
+        _LedgerRead.ready => 'Desktop reachable',
+        _LedgerRead.unsupported =>
+          'Desktop update needed for history and categories',
+        _ => 'Desktop history unavailable. Local records are saved.',
+      };
     } on IOException {
       return 'Desktop offline or TLS unavailable';
     } on TimeoutException {
@@ -160,16 +216,100 @@ class DesktopSync {
     false,
   );
 
-  bool _accepted(({int status, String body}) response, String id) {
-    if (response.status != 200 && response.status != 201) return false;
+  String? _acknowledgedId(({int status, String body}) response, String id) {
+    if (response.status != 200 && response.status != 201) return null;
     try {
       final value = jsonDecode(response.body);
-      return value is Map &&
-          value['event_id'] == id &&
-          value['transaction_id'] is String &&
-          _uuid.hasMatch(value['transaction_id'] as String);
+      if (value is! Map || value['event_id'] != id) return null;
+      final transactionId = value['transaction_id'];
+      return transactionId is String && ledgerUuid.hasMatch(transactionId)
+          ? transactionId
+          : null;
     } on FormatException {
-      return false;
+      return null;
+    }
+  }
+
+  Future<_LedgerRead> _pullLedger(
+    HttpClient client,
+    Uri endpoint,
+    String token,
+  ) async {
+    try {
+      var cursor = await outbox.ledgerCursor(endpoint.origin);
+      var resetUsed = false;
+      var replace = false;
+      for (var page = 0; page < 8; page++) {
+        final uri = endpoint
+            .resolve('/v1/transactions')
+            .replace(
+              queryParameters: cursor == null ? null : {'after': cursor},
+            );
+        final response = await _request(
+          client,
+          uri,
+          token: token,
+          limit: 262144,
+        );
+        switch (response.status) {
+          case 404:
+            return _LedgerRead.unsupported;
+          case 401:
+            return _LedgerRead.unauthorized;
+          case 409 when cursor != null && !resetUsed:
+            final error = jsonDecode(response.body);
+            if (error is! Map || error['error'] != 'cursor_reset_required') {
+              return _LedgerRead.offline;
+            }
+            cursor = null;
+            resetUsed = true;
+            replace = true;
+            continue;
+          case 200:
+            break;
+          default:
+            return _LedgerRead.offline;
+        }
+        final payload = jsonDecode(response.body);
+        if (payload is! Map) return _LedgerRead.offline;
+        final more = payload['has_more'];
+        final next = payload['next_cursor'];
+        final records = payload['records'];
+        if (more is! bool ||
+            records is! List ||
+            (next != null && (next is! String || next.isEmpty)) ||
+            (more && (next == null || next == cursor))) {
+          return _LedgerRead.offline;
+        }
+        final entries = <LedgerEntry>[];
+        for (final record in records) {
+          if (record is! Map) return _LedgerRead.offline;
+          final entry = LedgerEntry.fromMap(record);
+          if (entry.transactionId == null) return _LedgerRead.offline;
+          entries.add(entry);
+        }
+        final nextCursor = (next as String?) ?? cursor;
+        if (entries.isNotEmpty || nextCursor != cursor || replace) {
+          await outbox.applyLedgerPage(
+            endpoint.origin,
+            nextCursor,
+            entries,
+            replace: replace,
+          );
+        }
+        replace = false;
+        cursor = nextCursor;
+        if (!more) return _LedgerRead.ready;
+      }
+      return _LedgerRead.ready;
+    } on IOException {
+      return _LedgerRead.offline;
+    } on TimeoutException {
+      return _LedgerRead.offline;
+    } on FormatException {
+      return _LedgerRead.offline;
+    } on PlatformException {
+      return _LedgerRead.offline;
     }
   }
 
@@ -178,6 +318,7 @@ class DesktopSync {
     Uri uri, {
     String? token,
     String? payload,
+    int limit = 4096,
   }) async {
     Future<({int status, String body})> send() async {
       final request = await client.openUrl(
@@ -185,9 +326,11 @@ class DesktopSync {
         uri,
       );
       request.followRedirects = false;
+      if (token != null) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      }
       if (payload != null) {
         request.headers.contentType = ContentType.json;
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
         final bytes = utf8.encode(payload);
         request.contentLength = bytes.length;
         request.add(bytes);
@@ -195,15 +338,12 @@ class DesktopSync {
       final response = await request.close();
       final bytes = <int>[];
       await for (final chunk in response) {
-        if (bytes.length + chunk.length > 4096) {
+        if (bytes.length + chunk.length > limit) {
           throw const HttpException('Response too large');
         }
         bytes.addAll(chunk);
       }
-      return (
-        status: response.statusCode,
-        body: utf8.decode(bytes, allowMalformed: true),
-      );
+      return (status: response.statusCode, body: utf8.decode(bytes));
     }
 
     return send().timeout(const Duration(seconds: 8));
