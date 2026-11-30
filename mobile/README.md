@@ -1,1 +1,23 @@
 See the [Talker repository README](../README.md) for Android build, test and installation instructions.
+
+## Spending and transaction history
+
+The app opens on **Spending**. Choose Day, Week, Month or Custom to see confirmed EGP totals, expenses awaiting sync and the category breakdown. The displayed dates use Cairo time and weeks start Monday. Tap a category to see the matching transactions. Select **Add expense** to record a manual cash entry with a category.
+
+The local ledger keeps entries visible after sync and while the desktop is offline. An Android upgrade brings existing version-1 queued entries forward with their original IDs and amounts. In **Sync**, connect to a desktop that supports the ledger API to retrieve previously synced history. An older desktop can still accept uncategorized cash events. Categorized events stay queued on the phone until the updated desktop is available.
+
+Changing the category of an existing expense uses a separate desktop write contract. The category picker on this build applies to new manual expenses.
+
+## Safety net
+
+Open **Safety net** from Spending to list reserves, investments, property and other assets. Set how readily the asset is available, then open it to record a dated EGP or USD valuation. Assets can be listed before a value is known. Each group uses the latest dated valuation per asset and keeps currency totals separate. Earlier valuations remain in the asset history.
+
+Assets and valuations are saved locally and remain outside the spending ledger. This build keeps them on the phone while the desktop asset endpoints are being implemented.
+
+## Share a receipt image
+
+From Gallery or Files, share a PNG or JPEG to Talker. The Review tab opens with the local inbox. Tap an image to inspect and zoom in. Talker keeps one private copy of each image, verifies its type and keeps the inbox across restarts. Images can be shared without giving Talker general photo-library access.
+
+This intake stage leaves the source image in place and adds nothing to the ledger. OCR, approval, matching and the verified Gallery move follow in the receipt pipeline. Files reach the inbox through Android Share. The app accepts images up to 15 MiB.
+
+Use **Take receipt photo** in Review to open the phone's camera. Talker gives the camera access to one private output file. A completed photo joins the offline inbox and is labelled **Camera photo**. If staging fails, Talker keeps the photo in private storage and offers **Retry saved photo**. Automatic detection of photos taken outside Talker is a separate opt-in task.
