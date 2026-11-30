@@ -1,0 +1,13 @@
+{
+  "manifest": {
+    "transfer_id": "21db51fc-95fc-44a9-b7e1-ca18fde6d742",
+    "evidence_id": "02514d19-2909-49f0-abc1-e31d06d26c5f",
+    "byte_count": 70,
+    "sha256": "d78fd457eaeafbfca7c8bba00759df5772700a18e4324aea140bae4a1a674193"
+  },
+  "chunks": [
+    "Talker synthetic evidence fixture.",
+    " Two separate chunks, no real image."
+  ],
+  "first_checkpoint": 34
+}
