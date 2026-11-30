@@ -22,3 +22,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Built and signature-verified the Android 0.2.0 debug APK. Upgraded a physical Galaxy S9 SM-G960U1 on Android 10 in place from 0.1.0 to the APK from `54a1000`. The original synthetic EGP 297.05 event retained its UUID, payload and queued status. Added EGP 23.50 under Groceries and confirmed both queued entries survived force-stop.
 - Used the actual desktop ledger API at `4435d23` to sync both entries and download an existing EGP 10.50 expense. The S9 showed three unique confirmed records, an empty outbox and EGP 331.05 total. The same total was visible after relaunch with the backend stopped. The test tunnel was removed and the phone's screen-awake setting was restored.
 - Galaxy S22 Ultra verification, Android capture, receipt decisions, learned categories, backups and edits to existing expense categories remain subsequent pipeline work.
+
+## 2026-12-01 · Cash-flow retry compatibility
+
+- The mobile outbox retries the proposed desktop `relation_not_ready` conflict with its original event ID and lets other queued records sync. An event-ID conflict still blocks that record.
+- The Flutter loopback test covers the retry, another event completing in the same pass, a permanent replay conflict, and a successful replay after the prerequisite is ready. This prepares the worker for cash-flow events while desktop endpoints and mobile entry screens are under development.

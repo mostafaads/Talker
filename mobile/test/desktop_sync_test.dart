@@ -10,6 +10,7 @@ const transactionId = '27a0d9b8-01ff-46af-97bc-fa41caced190';
 const token = 'synthetic-test-token-aaaaaaaaaaaaaaaa';
 
 class TestOutbox implements Outbox {
+  List<String> dueIds = [eventId];
   final acknowledged = <(String, String)>[];
   final failed = <({String id, int retryAt, bool blocked})>[];
   final cached = <String, LedgerEntry>{};
@@ -20,9 +21,11 @@ class TestOutbox implements Outbox {
   @override
   Future<List<QueueRow>> due({bool includeCategorized = true}) async {
     allowedCategorized = includeCategorized;
-    return [
-      (id: eventId, payload: jsonEncode({'event_id': eventId}), attempts: 0),
-    ];
+    return dueIds
+        .map(
+          (id) => (id: id, payload: jsonEncode({'event_id': id}), attempts: 0),
+        )
+        .toList();
   }
 
   @override
@@ -111,6 +114,68 @@ void main() {
       await worker.run(endpoint, token);
       expect(received, [eventId, eventId]);
       expect(outbox.acknowledged, [(eventId, transactionId)]);
+    },
+  );
+
+  test(
+    'a missing related record retries without blocking the rest of sync',
+    () async {
+      const otherId = '23e215b3-ea0e-4712-bfaf-7f8c6d12321c';
+      const conflictingId = '38a5a026-b75c-4dd9-9c3b-d2658b4eb4ee';
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final outbox = TestOutbox()..dueIds = [eventId, otherId, conflictingId];
+      final worker = DesktopSync(outbox);
+      final endpoint = Uri.parse('http://127.0.0.1:${server.port}');
+      final received = <String>[];
+      var prerequisiteReady = false;
+
+      server.listen((request) async {
+        switch (request.uri.path) {
+          case '/health':
+            request.response.write('{"status":"ok"}');
+          case '/v1/transactions':
+            request.response.write(
+              '{"records":[],"next_cursor":null,"has_more":false}',
+            );
+          case '/v1/events':
+            final payload = jsonDecode(await utf8.decoder.bind(request).join());
+            final id = payload['event_id'] as String;
+            received.add(id);
+            if (id == eventId && !prerequisiteReady) {
+              request.response.statusCode = 409;
+              request.response.write('{"error":"relation_not_ready"}');
+            } else if (id == conflictingId) {
+              request.response.statusCode = 409;
+              request.response.write('{"error":"event_id_conflict"}');
+            } else {
+              request.response.statusCode = 201;
+              request.response.write(
+                jsonEncode({'event_id': id, 'transaction_id': transactionId}),
+              );
+            }
+        }
+        await request.response.close();
+      });
+
+      final started = DateTime.now().millisecondsSinceEpoch;
+      await worker.run(endpoint, token);
+      expect(received, [eventId, otherId, conflictingId]);
+      expect(outbox.acknowledged, [(otherId, transactionId)]);
+      expect(outbox.failed.first.id, eventId);
+      expect(outbox.failed.first.blocked, isFalse);
+      expect(outbox.failed.first.retryAt, greaterThanOrEqualTo(started + 5000));
+      expect(outbox.failed.last, (
+        id: conflictingId,
+        retryAt: 0,
+        blocked: true,
+      ));
+
+      prerequisiteReady = true;
+      outbox.dueIds = [eventId];
+      await worker.run(endpoint, token);
+      expect(received.last, eventId);
+      expect(outbox.acknowledged.last, (eventId, transactionId));
     },
   );
 
