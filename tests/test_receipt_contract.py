@@ -90,5 +90,5 @@ class ReceiptContractTest(unittest.TestCase):
         links = FIXTURE["confirmed_links"]
         self.assertEqual(set(links["evidence_ids"]), {camera["evidence_id"], screenshot["evidence_id"]})
         self.assertEqual(UUID(links["transaction_id"]).version, 4)
-        self.assertEqual(UUID(links["decision_id"]).version, 4)
+        self.assertEqual({UUID(d["decision_id"]).version for d in links["decisions"]}, {4})
         self.assertEqual((links["existing_transactions"], links["transactions_after_review"]), (1, 1))

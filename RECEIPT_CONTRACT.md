@@ -33,3 +33,10 @@ Use integer minor units in the stated currency. Store a discount as a nonnegativ
 - Keep raw images and provider templates local. Sync only approved, minimized metadata and decisions through authenticated encrypted transport. A future verified media-transfer contract handles explicitly approved image bytes.
 
 The fixture suite checks envelope fields, missing values, image quality, local discard behavior, exact-image replay and distinct evidence links. Its OCR strings and digest values are synthetic. It does not run OCR or access the Gallery.
+## Desktop integration and link decisions
+
+The desktop extraction path accepts a normalized OCR transcript in memory. Its first supported formats are explicitly labeled EGP and USD totals, dates, line items and payment hints. It keeps conflicting or unreadable values unknown. Phone-side triage remains responsible for keeping ordinary images out of the inbox. The desktop stores the evidence ID and hash, rather than the transcript or image. A future media transfer must separately verify the original bytes against the claimed hash.
+
+Matching uses the confirmed expense's merchant, Cairo calendar date, currency and total. The ledger caller supplies the local date. Missing information produces no proposal. Multiple eligible rows are returned for review. A proposal never changes the ledger.
+
+Send one confirmed decision per evidence item, with `decision_id` (stable UUIDv4), `evidence_id`, `transaction_id`, `action` equal to `link_existing`, and `decided_at` in UTC. The desktop must verify the referenced expense and owner approval before calling its link store. The store resolves aliases to the canonical evidence ID, persists the append-only decision and accepts an exact retry without writing it twice. Reusing a decision ID for a different link conflicts. The ledger transaction is unchanged. The HTTP endpoint and Android approval wiring can use this payload after joint review.

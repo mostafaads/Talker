@@ -1,7 +1,7 @@
 {
   "cases": {
     "camera_receipt": {
-      "synthetic_ocr": "Synthetic Market\n2026-12-01\nSynthetic basket 307.05 EGP\nDiscount 10.00\nTax 0.00\nFees 0.00\nTotal 297.05 EGP\nCard ending 1234",
+      "synthetic_ocr": "Synthetic Market\n2026-12-01\n1 x Synthetic basket 307.05 EGP\nDiscount 10.00\nTax 0.00\nFees 0.00\nTotal 297.05 EGP\nCard ending 1234",
       "candidate": {
         "schema_version": 1,
         "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
@@ -96,7 +96,7 @@
       "enters_review": true
     },
     "rotated_share": {
-      "synthetic_ocr": "[read after rotation] Synthetic Books | USD 12.50 | Cash",
+      "synthetic_ocr": "Synthetic Books | Total USD 12.50 | Cash",
       "candidate": {
         "schema_version": 1,
         "evidence_id": "70f54178-760e-436a-8338-eff48dc1d71a",
@@ -144,7 +144,10 @@
   },
   "confirmed_links": {
     "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
-    "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+    "decisions": [
+      {"decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505", "decided_at": "2026-12-01T08:30:00Z"},
+      {"decision_id": "a80df55d-3d64-4e21-96db-7f9561c6950d", "decided_at": "2026-12-01T08:30:01Z"}
+    ],
     "evidence_ids": [
       "a2fca473-ed3d-4e89-a889-3834eed6510d",
       "6822662f-3d46-42b8-b14a-7556ad30440d"
