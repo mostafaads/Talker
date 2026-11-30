@@ -4,7 +4,7 @@ The phone captures and reviews permitted information even when the Windows deskt
 
 ```mermaid
 flowchart TD
-    Capture["Manual cash, allowed SMS and notifications, screenshots"] --> Intake["Phone intake and local parsing"]
+    Capture["Manual cash, allowed messages, screenshots and receipt photos"] --> Intake["Phone intake and local parsing"]
     Intake -->|Receipt candidate or uncertain result| Review["Local review inbox"]
     Intake -->|Unrelated screenshot| Keep["Keep original in place"]
     Intake -->|Manual entry or parsed source event| Queue["Durable phone outbox"]
@@ -24,6 +24,7 @@ flowchart TD
 
 - Manual cash, the enabled NBE, Emirates NBD and valU SMS senders, and enabled Bybit card-app notifications feed capture. Use explicit permission and source allowlists. Filter out OTPs and unrelated traffic before storing or transmitting anything. An optional Gmail adapter uses only approved purchase sources and separate authorization.
 - A new screenshot is examined locally when Android permissions and background execution allow. Use on-device text recognition and lightweight receipt checks. Keep ordinary screenshots in their original location and skip review notifications for them. Where useful, keep a compact local discard index with a MediaStore identifier or original filename, capture date, hash when feasible, classification and any override. Keep irrelevant screenshot pixels and OCR off the desktop.
+- Give the owner **Take receipt photo** in Talker. Stage the full image privately and send it through the same local OCR and review path. Add a separate opt-in mode for new photos from the phone's Camera app when Android and the chosen photo permissions allow. Limit detection to eligible new camera photos from the approved source. Keep ordinary photos where they were taken and silent. Keep original Gallery camera photos in place when adding a Talker evidence copy.
 - Put likely and uncertain receipts in a persistent review inbox. Manual Android Share lets the owner submit a missed receipt. The inbox shows the image, any extracted merchant, date, total, line items, tax, discounts, delivery and payment details, and suggestions for a matching expense and category. Leave unknown fields blank. Offer approve, edit and split a mixed basket, link as evidence to an existing expense, mark a duplicate or refund, or reject.
 - Approval includes the receipt and initiates the actual move from Screenshots to Talker/Receipts. Use Android's MediaStore permission and system consent flow. Verify the destination and its content before removing the original. On permission denial or interrupted transfer, keep the original, record the failed move and offer a retry. Rejection preserves the original. Use Talker/WTF only for an explicit save.
 - Record the review decision separately from the image location and expense. Approval while offline can finish local review and queue the decision. Track a pending Gallery move independently so retries stay safe. Use one grouped notification for outstanding reviews, with sensitive lock-screen content hidden by default.
@@ -65,7 +66,7 @@ The archive manifest records UUIDs, hashes, sizes and original and archive locat
 | Case | Expected result |
 | --- | --- |
 | Ordinary screenshot | Original stays in place and there is no review notification. |
-| Receipt, false positive, missed receipt, and explicit WTF save | Approval moves a verified file, rejection preserves its original, manual Share recovers a missed receipt, and WTF moves only on explicit action. |
+| Receipt screenshot, receipt photo, false positive, and missed receipt | Screenshot approval moves a verified file, a camera receipt enters the same review queue, ordinary photos and rejected images stay in place, and Share recovers a missed receipt. Verify the explicit WTF save separately. |
 | Receipt and bank message match | One expense links both sources and contributes once to totals. |
 | Review changes a suggested category | The original suggestion and correction remain traceable, a rule can be versioned from confirmed feedback, and the change is reversible. |
 | Desktop offline during capture and restart | Entries and reviews survive, cached history opens, and reconnect drains the queue with one grouped review notice and no duplicates. |
