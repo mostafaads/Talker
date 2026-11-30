@@ -20,6 +20,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Milestone 3 · Receipt review and ledger
 
 - [x] Implement the initial desktop ledger read API, category migration and shared wire fixtures. @mostafaads · `feature/desktop-ledger-api`
+- [x] Verify the spending upgrade, offline ledger and live sync on the second desktop Android 16 emulator. @mostafaads · `feature/desktop-ledger-api`
 - [ ] Add receipt parsing, inbox decisions, evidence matching, safe Gallery moves and explicit WTF saves.
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
 
