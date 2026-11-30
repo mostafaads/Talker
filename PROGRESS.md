@@ -27,4 +27,5 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added an offline Review inbox for images explicitly shared from Android. The app validates PNG or JPEG, stages its own private copy, deduplicates by SHA-256 and keeps the receipt ID in SQLite. The source image remains available in its original app.
 - Refined Spending, Transactions, Review, Sync and cash entry. Tested the responsive layout at 320 points with larger text and visually checked actual Flutter renders at 390 points. Flutter analysis, 12 tracked tests and a separate preview-rendering test passed.
-- Built and signature-verified the Android 0.3.1 debug preview. Camera capture and automatic photo intake remain separate from the manual Share path.
+- Built and signature-verified the Android 0.3.1 debug preview and installed it in place on the Galaxy S9. The redesigned Spending screen still displayed its existing EGP 331.05 synthetic ledger. An Android Share test staged a byte-identical synthetic PNG, kept one inbox row after duplicate and invalid Share requests, and retained it after force-stop. The temporary sender app was removed.
+- Camera capture and automatic photo intake remain separate from the manual Share path.
