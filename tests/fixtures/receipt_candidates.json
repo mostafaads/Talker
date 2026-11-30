@@ -1,0 +1,155 @@
+{
+  "cases": {
+    "camera_receipt": {
+      "synthetic_ocr": "Synthetic Market\n2026-12-01\nSynthetic basket 307.05 EGP\nDiscount 10.00\nTax 0.00\nFees 0.00\nTotal 297.05 EGP\nCard ending 1234",
+      "candidate": {
+        "schema_version": 1,
+        "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+        "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+        "source": "camera_photo",
+        "captured_at": "2026-12-01T08:05:00Z",
+        "staged_at": "2026-12-01T08:10:00Z",
+        "assessment": {
+          "classification": "likely_receipt",
+          "confidence": 96,
+          "quality_flags": []
+        },
+        "extraction": {
+          "merchant": "Synthetic Market",
+          "receipt_date": "2026-12-01",
+          "currency": "EGP",
+          "total_minor": 29705,
+          "tax_minor": 0,
+          "discount_minor": 1000,
+          "fees_minor": 0,
+          "line_items": [
+            {
+              "description": "Synthetic basket",
+              "quantity": "1",
+              "amount_minor": 30705
+            }
+          ],
+          "payment_hint": {
+            "method": "card",
+            "last_four": "1234"
+          }
+        }
+      },
+      "enters_review": true
+    },
+    "screenshot_same_purchase": {
+      "synthetic_ocr": "Synthetic Market | 2026-12-01 | Total EGP 297.05",
+      "candidate": {
+        "schema_version": 1,
+        "evidence_id": "6822662f-3d46-42b8-b14a-7556ad30440d",
+        "sha256": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+        "source": "screenshot",
+        "captured_at": null,
+        "staged_at": "2026-12-01T08:10:00Z",
+        "assessment": {
+          "classification": "likely_receipt",
+          "confidence": 94,
+          "quality_flags": []
+        },
+        "extraction": {
+          "merchant": "Synthetic Market",
+          "receipt_date": "2026-12-01",
+          "currency": "EGP",
+          "total_minor": 29705,
+          "tax_minor": null,
+          "discount_minor": null,
+          "fees_minor": null,
+          "line_items": null,
+          "payment_hint": null
+        }
+      },
+      "enters_review": true
+    },
+    "blurry_camera": {
+      "synthetic_ocr": "Synthetic Ki[illegible]\nT[illegible] 75[illegible]",
+      "candidate": {
+        "schema_version": 1,
+        "evidence_id": "6ea42ccd-03c5-4a0f-bf22-9327a4f5057b",
+        "sha256": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+        "source": "camera_photo",
+        "captured_at": "2026-12-01T08:06:00Z",
+        "staged_at": "2026-12-01T08:10:00Z",
+        "assessment": {
+          "classification": "needs_review",
+          "confidence": 34,
+          "quality_flags": [
+            "blurred"
+          ]
+        },
+        "extraction": {
+          "merchant": null,
+          "receipt_date": null,
+          "currency": null,
+          "total_minor": null,
+          "tax_minor": null,
+          "discount_minor": null,
+          "fees_minor": null,
+          "line_items": null,
+          "payment_hint": null
+        }
+      },
+      "enters_review": true
+    },
+    "rotated_share": {
+      "synthetic_ocr": "[read after rotation] Synthetic Books | USD 12.50 | Cash",
+      "candidate": {
+        "schema_version": 1,
+        "evidence_id": "70f54178-760e-436a-8338-eff48dc1d71a",
+        "sha256": "dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf",
+        "source": "manual_share",
+        "captured_at": null,
+        "staged_at": "2026-12-01T08:10:00Z",
+        "assessment": {
+          "classification": "likely_receipt",
+          "confidence": 86,
+          "quality_flags": [
+            "rotated"
+          ]
+        },
+        "extraction": {
+          "merchant": "Synthetic Books",
+          "receipt_date": null,
+          "currency": "USD",
+          "total_minor": 1250,
+          "tax_minor": null,
+          "discount_minor": null,
+          "fees_minor": null,
+          "line_items": null,
+          "payment_hint": {
+            "method": "cash"
+          }
+        }
+      },
+      "enters_review": true
+    },
+    "ordinary_camera_photo": {
+      "source": "camera_photo",
+      "synthetic_ocr": "Garden club sign",
+      "candidate": null,
+      "enters_review": false,
+      "notification": false,
+      "move_original": false
+    }
+  },
+  "exact_image_replay": {
+    "source": "manual_share",
+    "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+    "existing_evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+    "adds_evidence": false
+  },
+  "confirmed_links": {
+    "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
+    "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+    "evidence_ids": [
+      "a2fca473-ed3d-4e89-a889-3834eed6510d",
+      "6822662f-3d46-42b8-b14a-7556ad30440d"
+    ],
+    "existing_transactions": 1,
+    "transactions_after_review": 1
+  }
+}

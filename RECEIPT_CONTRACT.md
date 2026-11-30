@@ -1,0 +1,35 @@
+# Receipt-candidate contract
+
+This is the shared evidence contract for the desktop pipeline and Android capture. Use the same candidate for a Talker camera capture, an eligible Camera app photo, a screenshot, or explicit Android Share. See the [synthetic OCR fixtures](tests/fixtures/receipt_candidates.json) for complete examples.
+
+## Envelope and evidence identity
+
+| Field | Contract |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `evidence_id` | Lowercase UUIDv4 issued when the image is first staged. Persist it across app restarts, reviews and retries. |
+| `sha256` | Lowercase 64-character SHA-256 of the original staged image bytes. Hash the bytes before any crop, rotation or OCR preprocessing. |
+| `source` | `camera_photo`, `screenshot`, or `manual_share`. This records how the image entered Talker. |
+| `captured_at` | Original capture instant in UTC, or null if it cannot be established. Never use the import time as a substitute. |
+| `staged_at` | UTC instant when Talker staged the evidence. |
+| `assessment` | `likely_receipt` or `needs_review`, with integer `confidence` from 0 to 100 or null. `quality_flags` is a list containing zero or more of `blurred` and `rotated`. |
+| `extraction` | The suggested fields below. The image remains in the private inbox until review. |
+
+An identical byte hash within the owner's evidence store reuses the existing evidence ID. An evidence ID received with different bytes is a conflict. Different photos or screenshots are distinct evidence even if they show the same purchase. Confirmed links can attach both evidence IDs to one existing transaction. Record that decision separately, with its own ID. Matching suggestions never create a second expense, and matching amounts alone never authorize a link.
+
+PR #8's local inbox already stores a UUID, byte hash and received time for Share. Map that ID and hash directly. Its received time is a staging time. Populate `captured_at` only when the original capture metadata supports it.
+
+## Suggested fields
+
+Include `merchant`, `receipt_date` (ISO calendar date), `currency` (three-letter uppercase code), `total_minor`, `tax_minor`, `discount_minor`, `fees_minor`, `line_items` and `payment_hint`. Each field may be null. Null means unknown. Zero means the amount is shown as zero, and an empty line-item list means the image shows no items. Do not infer a currency or substitute the capture date for the receipt date. If currency is unknown, keep minor-unit money fields null.
+
+Use integer minor units in the stated currency. Store a discount as a nonnegative amount to subtract. For a line item, include `description`, `quantity` as a decimal string such as `"1"` or null, and `amount_minor` or null. The payment hint is null or an object with `method` (`cash`, `card`, `bank_transfer`, `mobile_wallet`, or `other`) and optional `last_four` digits. Strip full card and account numbers, authorization codes, paths and private OCR text from the contract. Confidence describes the receipt assessment. It is neither match confidence nor approval.
+
+## Review and privacy
+
+- Keep likely and uncertain candidates in local review. A blurry photo may need review even when its merchant is legible. Rotate a working copy for OCR and retain the hash of the original.
+- Ordinary photos and screenshots stay where they were taken. Automatic intake creates no candidate and no notification for them. Manual Share is explicit and uncertain items can be reviewed locally.
+- Approving a screenshot can queue a Gallery move after destination verification and system consent. A camera-photo original stays in the Camera app's Gallery when an evidence copy is approved. This contract does not issue filesystem operations.
+- Keep raw images and provider templates local. Sync only approved, minimized metadata and decisions through authenticated encrypted transport. A future verified media-transfer contract handles explicitly approved image bytes.
+
+The fixture suite checks envelope fields, missing values, image quality, local discard behavior, exact-image replay and distinct evidence links. Its OCR strings and digest values are synthetic. It does not run OCR or access the Gallery.

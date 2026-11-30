@@ -21,6 +21,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 - [ ] Add receipt parsing, inbox decisions, evidence matching, safe Gallery moves and explicit WTF saves.
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
+- [x] Publish the shared receipt-candidate contract and synthetic OCR examples. @mostafaads · `feature/desktop-receipt-pipeline`
 
 ## Milestone 4 · Reconciliation and archival
 
