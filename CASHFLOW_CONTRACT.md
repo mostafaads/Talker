@@ -40,6 +40,16 @@ Maintain assets and valuation snapshots separately from the transaction ledger. 
 
 Display readily available reserves separately from less liquid assets, and keep subtotals in the original currencies. Values stay dated snapshots. Asset creation and valuation changes never write income, expense or transfer events. Queue asset metadata and snapshots offline in dependency order, and protect unacknowledged edits when an endpoint changes.
 
+## HTTP fixtures for Android integration
+
+The fixture's `http_exchanges` includes method, path, JSON request where applicable, status and JSON response. Use those pairs to test the client before the desktop routes are available.
+
+- Treat the v1 and v2 feed checkpoints as independent. A v1 checkpoint sent to v2 receives `409 cursor_reset_required`. Start that feed again without `after`, and preserve queued or blocked local entries and any independent v1 checkpoint.
+- Keep an event queued on `409 relation_not_ready` and retry its identical UUID and payload after the dependency commits. `409 event_id_conflict` means the UUID was reused for a changed payload and requires review.
+- Income-source creation returns 201 with the ID and label, and an identical retry returns 200. Discovery returns those records in a `records` array.
+- Asset creation uses `expected_revision: 0` and `mutation_id`. A new asset returns 201 with its ID, mutation ID and revision 1. Metadata updates use the expected current revision. A replay returns the original acknowledgement with 200. A stale revision with a new mutation ID returns `409 asset_revision_conflict` and `current_revision`.
+- Valuation creation returns 201 with its asset ID, snapshot ID, valuation date, amount and currency. An identical retry returns that same record with 200. It leaves the ledger feed unchanged.
+
 ## Joint acceptance
 
 - A legacy cash entry survives migration, retains its identity and replays with the same acknowledgement.
