@@ -14,3 +14,9 @@
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
+
+## 2026-12-01 · Desktop integration handoff
+
+- Receipt work can proceed independently. Android owns the private inbox, on-device triage and review. The desktop owns OCR extraction inputs and outputs, evidence replay, transaction matching and decision storage. Android can map the UUID, original-byte SHA-256 and staging time it already stores. Original capture time stays unknown when metadata cannot establish it.
+- Cash-flow review confirmed the need for separate v1 and v2 cursors. The desktop should include concrete HTTP JSON fixtures for a v2 page and its scoped cursor reset, a retriable relationship conflict and a permanent replay conflict, income-source reads and writes, and asset revision and valuation acknowledgements. Android can use these to distinguish a pending dependency from a blocked record and verify that a feed reset leaves local pending entries intact.
+- Receipt detection and approved-image backup use separate flows. The desktop can build resumable verified transfer and restore in parallel against synthetic manifests. Android owns the Wi-Fi and mobile-data setting, the offline transfer queue and the status shown to the owner.
