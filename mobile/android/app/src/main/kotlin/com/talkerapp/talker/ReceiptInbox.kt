@@ -111,6 +111,12 @@ internal class ReceiptInbox(private val context: Context) :
             }, SQLiteDatabase.CONFLICT_IGNORE,
         ) != -1L
 
+    fun imageFor(id: String): File? = readableDatabase.rawQuery(
+        "SELECT filename FROM receipt WHERE id = ?", arrayOf(id),
+    ).use { rows ->
+        if (rows.moveToFirst()) File(directory, rows.getString(0)).takeIf(File::isFile) else null
+    }
+
     fun list(): List<Map<String, Any?>> {
         // A complete file may exist if Android stopped before the SQLite insert.
         val db = writableDatabase

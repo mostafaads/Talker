@@ -42,3 +42,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Added an offline Safety net page for reserves, investments, property and other assets. Each asset can have a history of dated valuations. The latest dated snapshot contributes to its availability group, and EGP and USD remain separate. A genuine zero value is distinct from an asset without a valuation.
 - Android stores assets and valuations in a dedicated private SQLite database. This increment leaves expense totals and the desktop outbox independent of changes to asset values.
 - Flutter analysis and all 15 tracked tests passed. The tests cover immediate refresh after save, EGP and USD totals, unvalued assets, zero valuations and exact minor units for larger values. Built and signature-verified the Android 0.5.0 debug APK.
+
+## 2026-12-01 · On-device receipt text
+
+- Added a local text preview for camera and shared images. The debug APK includes pinned English and Arabic Tesseract models. The preview reads only the selected staged image. Raw text remains in the preview and the receipt stays in Review.
+- Flutter analysis and all 16 tests passed. Built and signature-verified Android 0.6.0. On the Galaxy S9, the reader recognized the expected text and amount from the synthetic camera JPEG and the English amount from a bilingual shared PNG. The Arabic merchant in that mixed fixture still needs better recognition.
+- The Galaxy S9 also verified offline Safety net storage, two distinct dated asset snapshots, latest-snapshot selection and unchanged spending after restart. The synthetic fixture app was removed. USB stay-awake remains enabled.

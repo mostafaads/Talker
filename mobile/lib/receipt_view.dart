@@ -56,7 +56,12 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
         if (snapshot.hasError) {
           return Center(
             child: OutlinedButton(
-              onPressed: () => setState(() => _pending = _load()),
+              onPressed: () {
+                final next = _load();
+                setState(() {
+                  _pending = next;
+                });
+              },
               child: const Text('Retry loading receipt review'),
             ),
           );
@@ -129,6 +134,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                 itemCount: items.length,
                 itemBuilder: (context, index) => _ReceiptTile(
                   key: ValueKey(items[index]['id']),
+                  id: items[index]['id'] as String,
                   path: items[index]['path'] as String?,
                   received: DateTime.fromMillisecondsSinceEpoch(
                     items[index]['receivedAt'] as int,
@@ -149,11 +155,13 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
 class _ReceiptTile extends StatelessWidget {
   const _ReceiptTile({
     super.key,
+    required this.id,
     required this.path,
     required this.received,
     required this.bytes,
     required this.fromCamera,
   });
+  final String id;
   final String? path;
   final DateTime received;
   final int bytes;
@@ -198,6 +206,18 @@ class _ReceiptTile extends StatelessWidget {
                   MaterialPageRoute(
                     builder: (context) => Scaffold(
                       appBar: AppBar(title: Text(label)),
+                      bottomNavigationBar: SafeArea(
+                        minimum: const EdgeInsets.all(20),
+                        child: FilledButton.icon(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => _ReceiptText(id: id),
+                            ),
+                          ),
+                          icon: const Icon(Icons.document_scanner_outlined),
+                          label: const Text('Read text'),
+                        ),
+                      ),
                       body: Center(
                         child: InteractiveViewer(
                           child: Image.file(
@@ -214,6 +234,106 @@ class _ReceiptTile extends StatelessWidget {
                   ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+class _ReceiptText extends StatefulWidget {
+  const _ReceiptText({required this.id});
+
+  final String id;
+
+  @override
+  State<_ReceiptText> createState() => _ReceiptTextState();
+}
+
+class _ReceiptTextState extends State<_ReceiptText> {
+  static const _languages = {
+    'mixed': 'English + Arabic',
+    'arabic': 'Arabic only',
+    'english': 'English only',
+  };
+  String _language = 'mixed';
+  late Future<String> _reading = _read(_language);
+
+  Future<String> _read(String language) async =>
+      await receiptChannel.invokeMethod<String>('readReceiptText', {
+        'id': widget.id,
+        'language': language,
+      }) ??
+      '';
+
+  void _readAgain(String language) {
+    final next = _read(language);
+    setState(() {
+      _language = language;
+      _reading = next;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Receipt text')),
+      body: FutureBuilder<String>(
+        future: _reading,
+        builder: (context, snapshot) {
+          final reading = snapshot.connectionState != ConnectionState.done;
+          final extracted = snapshot.data ?? '';
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _language,
+                decoration: const InputDecoration(
+                  labelText: 'Recognition language',
+                ),
+                items: [
+                  for (final choice in _languages.entries)
+                    DropdownMenuItem(
+                      value: choice.key,
+                      child: Text(choice.value),
+                    ),
+                ],
+                onChanged: reading
+                    ? null
+                    : (value) {
+                        if (value != null && value != _language) {
+                          _readAgain(value);
+                        }
+                      },
+              ),
+              const SizedBox(height: 14),
+              if (reading)
+                const Center(
+                  child: CircularProgressIndicator(
+                    semanticsLabel: 'Reading receipt text on this phone',
+                  ),
+                )
+              else if (snapshot.hasError)
+                OutlinedButton(
+                  onPressed: () => _readAgain(_language),
+                  child: const Text('Retry reading text'),
+                )
+              else
+                TalkerPanel(
+                  child: extracted.isEmpty
+                      ? const Text(
+                          'No readable text found. Try a clearer photo.',
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Check the text against the receipt.'),
+                            const SizedBox(height: 12),
+                            SelectableText(extracted),
+                          ],
+                        ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

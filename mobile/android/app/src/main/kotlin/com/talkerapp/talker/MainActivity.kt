@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
+    private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
     private var reviewChannel: MethodChannel? = null
     private var takingPhoto = false
@@ -157,6 +158,14 @@ class MainActivity : FlutterActivity() {
                         if (!takingPhoto) retryCameraPhoto()
                         result.success(null)
                     }
+                    "readReceiptText" -> {
+                        val id = call.argument<String>("id")
+                        if (id == null) {
+                            result.error("RECEIPT_TEXT", "Receipt is unavailable", null)
+                        } else {
+                            readReceiptText(id, call.argument<String>("language") ?: "mixed", result)
+                        }
+                    }
                     "list" -> receiptWorker.execute {
                         try {
                             val pending = receipts.list()
@@ -246,6 +255,26 @@ class MainActivity : FlutterActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    private fun readReceiptText(id: String, language: String, result: MethodChannel.Result) {
+        receiptWorker.execute {
+            val image = runCatching { receipts.imageFor(id) }.getOrNull()
+            if (image == null) {
+                runOnUiThread { result.error("RECEIPT_TEXT", "Receipt is unavailable", null) }
+                return@execute
+            }
+            ocrWorker.execute {
+                try {
+                    val text = receiptReader.read(image, language)
+                    runOnUiThread { result.success(text) }
+                } catch (_: Exception) {
+                    runOnUiThread { result.error("RECEIPT_TEXT", "Could not read receipt text", null) }
+                } catch (_: LinkageError) {
+                    runOnUiThread { result.error("RECEIPT_TEXT", "Receipt reader unavailable", null) }
+                }
+            }
+        }
+    }
+
     companion object {
         private const val REVIEW_CHANNEL = "com.talkerapp.talker/receipts"
         private const val CAMERA_ACTIVE = "talker.camera.active"
@@ -254,5 +283,6 @@ class MainActivity : FlutterActivity() {
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private val worker = Executors.newSingleThreadExecutor()
         private val receiptWorker = Executors.newSingleThreadExecutor()
+        private val ocrWorker = Executors.newSingleThreadExecutor()
     }
 }
