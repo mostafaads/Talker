@@ -11,6 +11,12 @@
 - The primary checkout tracks `origin/main` on the private `mostafaads/Talker` repository. The coordination files define branch ownership, pull requests and milestone handoffs. The staged-path check and GitHub Actions use the versioned ignore rules.
 - Native Android verification was attempted on an isolated API 36.1 emulator. Its cold boot was slow and ADB reported the emulator as unauthorized. Physical-device testing is pending.
 
+## 2026-11-30 · Desktop spending ledger
+
+- Added category-aware manual cash ingestion, a non-destructive version-1 database upgrade, and authenticated incremental ledger reads. The shared fixtures cover legacy and categorized requests, replay, multiple pages and an empty poll.
+- `python -m unittest discover -s tests -v` passed all 13 tests on the second desktop, including authorization, migration preservation, category replay, backdated pagination, and replacement or restored ledger checkpoint handling.
+- The desktop contract is ready for mobile cache integration. Category corrections and device validation of the integrated spending views are separate tasks.
+
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
