@@ -29,3 +29,10 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Refined Spending, Transactions, Review, Sync and cash entry. Tested the responsive layout at 320 points with larger text and visually checked actual Flutter renders at 390 points. Flutter analysis, 12 tracked tests and a separate preview-rendering test passed.
 - Built and signature-verified the Android 0.3.1 debug preview and installed it in place on the Galaxy S9. The redesigned Spending screen still displayed its existing EGP 331.05 synthetic ledger. An Android Share test staged a byte-identical synthetic PNG, kept one inbox row after duplicate and invalid Share requests, and retained it after force-stop. The temporary sender app was removed.
 - Camera capture and automatic photo intake remain separate from the manual Share path.
+
+## 2026-12-01 · Private receipt camera capture
+
+- Added Take receipt photo to Review. Android requests a full-size image and sends it through the shared-image validation and deduplication path. Camera photos and manually shared images carry separate source labels. A failed import keeps the local copy available for retry.
+- Flutter analysis and all 12 tracked tests passed. Built and signature-verified the Android 0.4.0 debug APK.
+- Upgraded the Galaxy S9 in place. After restart, verified the Review camera action, version 2 inbox migration, the existing synthetic Share receipt and EGP 331.05 ledger. Verified the display stays awake over USB.
+- Physical camera capture and cancellation still need a device test. The synthetic instrumentation attempt did not reach the camera callback. Automatic intake from the stock Camera app remains a separate opt-in task.

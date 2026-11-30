@@ -1,23 +1,101 @@
 package com.talkerapp.talker
 
+import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
+import android.provider.MediaStore
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
     private var reviewChannel: MethodChannel? = null
+    private var takingPhoto = false
+    private var importingPhoto = false
+    private val cameraFolder by lazy { File(filesDir, "receipt-camera") }
+    private val cameraOutput get() = File(cameraFolder, "capture.jpg")
+    private val savedPhoto get() = File(cameraFolder, "ready.jpg")
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveImage(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(CAMERA_ACTIVE, takingPhoto)
+        super.onSaveInstanceState(outState)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun takePhoto() {
+        check(!takingPhoto && !importingPhoto && !savedPhoto.exists())
+        check(cameraFolder.isDirectory || cameraFolder.mkdirs())
+        if (cameraOutput.exists()) {
+            check(cameraOutput.length() == 0L && cameraOutput.delete())
+        }
+        check(cameraOutput.createNewFile())
+        val uri = cameraUri(cameraOutput)
+        val capture = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            clipData = ClipData.newRawUri("Talker receipt photo", uri)
+            addFlags(CAMERA_GRANT)
+        }
+        try {
+            takingPhoto = true
+            startActivityForResult(capture, CAMERA_REQUEST)
+        } catch (error: Exception) {
+            takingPhoto = false
+            revokeUriPermission(uri, CAMERA_GRANT)
+            if (cameraOutput.length() == 0L) cameraOutput.delete()
+            throw error
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != CAMERA_REQUEST) return
+        takingPhoto = false
+        revokeUriPermission(cameraUri(cameraOutput), CAMERA_GRANT)
+        if (resultCode != Activity.RESULT_OK || cameraOutput.length() == 0L) {
+            cameraOutput.delete()
+            return
+        }
+        retryCameraPhoto()
+    }
+
+    private fun cameraUri(file: File): Uri =
+        FileProvider.getUriForFile(this, "${packageName}.receipt_camera", file)
+
+    private fun retryCameraPhoto() {
+        if (takingPhoto || importingPhoto) return
+        importingPhoto = true
+        receiptWorker.execute {
+            val message = try {
+                if (!savedPhoto.isFile && !cameraOutput.renameTo(savedPhoto)) {
+                    throw IllegalStateException("No completed camera photo")
+                }
+                val added = receipts.receive(cameraUri(savedPhoto), "camera_photo")
+                savedPhoto.delete()
+                if (added) "Photo added to Talker review" else "This photo is already in review"
+            } catch (_: Exception) {
+                "Could not add the photo. Its local copy is available for retry."
+            }
+            runOnUiThread {
+                importingPhoto = false
+                notifyReview(message)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -45,12 +123,14 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {
                 "Could not open the shared image"
             }
-            runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
-                Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-                reviewChannel?.invokeMethod("inboxChanged", null)
-            }
+            notifyReview(message)
         }
+    }
+
+    private fun notifyReview(message: String) = runOnUiThread {
+        if (isDestroyed) return@runOnUiThread
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        reviewChannel?.invokeMethod("inboxChanged", null)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -61,6 +141,21 @@ class MainActivity : FlutterActivity() {
             setMethodCallHandler { call, result ->
                 when (call.method) {
                     "openedFromShare" -> result.success(intent.action == Intent.ACTION_SEND)
+                    "pendingPhoto" -> result.success(
+                        !takingPhoto && (savedPhoto.isFile || cameraOutput.length() > 0L),
+                    )
+                    "takePhoto" -> {
+                        try {
+                            takePhoto()
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("CAMERA", "Could not open the camera", null)
+                        }
+                    }
+                    "retryPhoto" -> {
+                        if (!takingPhoto) retryCameraPhoto()
+                        result.success(null)
+                    }
                     "list" -> receiptWorker.execute {
                         try {
                             val pending = receipts.list()
@@ -134,6 +229,10 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val REVIEW_CHANNEL = "com.talkerapp.talker/receipts"
+        private const val CAMERA_ACTIVE = "talker.camera.active"
+        private const val CAMERA_REQUEST = 418
+        private const val CAMERA_GRANT =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private val worker = Executors.newSingleThreadExecutor()
         private val receiptWorker = Executors.newSingleThreadExecutor()
     }

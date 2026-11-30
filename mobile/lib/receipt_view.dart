@@ -16,10 +16,37 @@ class ReceiptInboxView extends StatefulWidget {
 }
 
 class _ReceiptInboxViewState extends State<ReceiptInboxView> {
-  late Future<List<Map<Object?, Object?>>> _pending = _load();
+  late Future<({List<Map<Object?, Object?>> items, bool photoWaiting})>
+  _pending = _load();
+  bool _busy = false;
 
-  Future<List<Map<Object?, Object?>>> _load() async =>
-      (await receiptChannel.invokeListMethod<Map<Object?, Object?>>('list'))!;
+  Future<({List<Map<Object?, Object?>> items, bool photoWaiting})>
+  _load() async {
+    final items = (await receiptChannel.invokeListMethod<Map<Object?, Object?>>(
+      'list',
+    ))!;
+    final photoWaiting =
+        await receiptChannel.invokeMethod<bool>('pendingPhoto') ?? false;
+    return (items: items, photoWaiting: photoWaiting);
+  }
+
+  Future<void> _cameraAction(bool retry) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await receiptChannel.invokeMethod<void>(
+        retry ? 'retryPhoto' : 'takePhoto',
+      );
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the receipt camera')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,10 +61,11 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
             ),
           );
         }
-        final items = snapshot.data;
-        if (items == null) {
+        final inbox = snapshot.data;
+        if (inbox == null) {
           return const Center(child: CircularProgressIndicator());
         }
+        final items = inbox.items;
         final text = Theme.of(context).textTheme;
         return CustomScrollView(
           slivers: [
@@ -48,7 +76,26 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Receipt review', style: text.headlineMedium),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _cameraAction(inbox.photoWaiting),
+                        icon: Icon(
+                          inbox.photoWaiting
+                              ? Icons.refresh
+                              : Icons.photo_camera_outlined,
+                        ),
+                        label: Text(
+                          inbox.photoWaiting
+                              ? 'Retry saved photo'
+                              : 'Take receipt photo',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     if (items.isEmpty)
                       const TalkerPanel(
                         child: Row(
@@ -88,6 +135,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                     isUtc: true,
                   ),
                   bytes: items[index]['bytes'] as int,
+                  fromCamera: items[index]['captureKind'] == 'camera_photo',
                 ),
               ),
             ),
@@ -104,10 +152,12 @@ class _ReceiptTile extends StatelessWidget {
     required this.path,
     required this.received,
     required this.bytes,
+    required this.fromCamera,
   });
   final String? path;
   final DateTime received;
   final int bytes;
+  final bool fromCamera;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +166,7 @@ class _ReceiptTile extends StatelessWidget {
       context,
     ).formatShortDate(cairoDay(received));
     final size = (bytes / 1024).ceil();
+    final label = fromCamera ? 'Camera photo' : 'Shared image';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TalkerPanel(
@@ -136,7 +187,7 @@ class _ReceiptTile extends StatelessWidget {
                         const Icon(Icons.broken_image_outlined),
                   ),
                 ),
-          title: const Text('Shared image'),
+          title: Text(label),
           subtitle: Text(
             image == null ? '$date · Image unavailable' : '$date · $size KB',
           ),
@@ -146,7 +197,7 @@ class _ReceiptTile extends StatelessWidget {
               : () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
                     builder: (context) => Scaffold(
-                      appBar: AppBar(title: const Text('Shared image')),
+                      appBar: AppBar(title: Text(label)),
                       body: Center(
                         child: InteractiveViewer(
                           child: Image.file(

@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.util.UUID
 
 internal class ReceiptInbox(private val context: Context) :
-    SQLiteOpenHelper(context, "receipt-inbox.db", null, 1) {
+    SQLiteOpenHelper(context, "receipt-inbox.db", null, 2) {
 
     private val directory by lazy {
         File(context.noBackupFilesDir, "receipt-inbox").apply {
@@ -30,17 +30,19 @@ internal class ReceiptInbox(private val context: Context) :
                 sha256 TEXT UNIQUE NOT NULL,
                 filename TEXT NOT NULL,
                 received_at INTEGER NOT NULL,
-                size_bytes INTEGER NOT NULL
+                size_bytes INTEGER NOT NULL,
+                capture_kind TEXT NOT NULL DEFAULT 'manual_share'
             )
             """.trimIndent(),
         )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Unsupported receipt schema upgrade from $oldVersion to $newVersion")
+        check(oldVersion == 1 && newVersion == 2)
+        db.execSQL("ALTER TABLE receipt ADD COLUMN capture_kind TEXT NOT NULL DEFAULT 'manual_share'")
     }
 
-    fun receive(uri: Uri): Boolean {
+    fun receive(uri: Uri, captureKind: String = "manual_share"): Boolean {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val pendingFile = File.createTempFile("incoming-", ".part", directory)
         try {
@@ -70,7 +72,7 @@ internal class ReceiptInbox(private val context: Context) :
             if (!file.exists() && !pendingFile.renameTo(file)) {
                 throw IOException("Could not finish staging shared image")
             }
-            return addRecord(writableDatabase, file, hash)
+            return addRecord(writableDatabase, file, hash, captureKind)
         } finally {
             pendingFile.delete()
         }
@@ -97,7 +99,7 @@ internal class ReceiptInbox(private val context: Context) :
         return extension
     }
 
-    private fun addRecord(db: SQLiteDatabase, file: File, hash: String): Boolean =
+    private fun addRecord(db: SQLiteDatabase, file: File, hash: String, captureKind: String): Boolean =
         db.insertWithOnConflict(
             "receipt", null, ContentValues().apply {
                 put("id", UUID.randomUUID().toString())
@@ -105,6 +107,7 @@ internal class ReceiptInbox(private val context: Context) :
                 put("filename", file.name)
                 put("received_at", file.lastModified())
                 put("size_bytes", file.length())
+                put("capture_kind", captureKind)
             }, SQLiteDatabase.CONFLICT_IGNORE,
         ) != -1L
 
@@ -116,10 +119,10 @@ internal class ReceiptInbox(private val context: Context) :
         }
         for (file in directory.listFiles().orEmpty()) {
             val hash = RECEIPT_FILE.matchEntire(file.name)?.groupValues?.get(1) ?: continue
-            if (file.isFile && hash !in indexed) addRecord(db, file, hash)
+            if (file.isFile && hash !in indexed) addRecord(db, file, hash, "recovered")
         }
         return db.rawQuery(
-            "SELECT id, filename, received_at, size_bytes FROM receipt ORDER BY received_at DESC, id",
+            "SELECT id, filename, received_at, size_bytes, capture_kind FROM receipt ORDER BY received_at DESC, id",
             null,
         ).use { rows ->
             buildList {
@@ -130,6 +133,7 @@ internal class ReceiptInbox(private val context: Context) :
                         "path" to file.takeIf(File::isFile)?.absolutePath,
                         "receivedAt" to rows.getLong(2),
                         "bytes" to rows.getLong(3),
+                        "captureKind" to rows.getString(4),
                     ))
                 }
             }

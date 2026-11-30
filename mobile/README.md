@@ -13,3 +13,5 @@ Changing the category of an existing expense uses a separate desktop write contr
 From Gallery or Files, share a PNG or JPEG to Talker. The Review tab opens with the local inbox. Tap an image to inspect and zoom in. Talker keeps one private copy of each image, verifies its type and keeps the inbox across restarts. Images can be shared without giving Talker general photo-library access.
 
 This intake stage leaves the source image in place and adds nothing to the ledger. OCR, approval, matching and the verified Gallery move follow in the receipt pipeline. Files reach the inbox through Android Share. The app accepts images up to 15 MiB.
+
+Use **Take receipt photo** in Review to open the phone's camera. Talker gives the camera access to one private output file. A completed photo joins the offline inbox and is labelled **Camera photo**. If staging fails, Talker keeps the photo in private storage and offers **Retry saved photo**. Automatic detection of photos taken outside Talker is a separate opt-in task.

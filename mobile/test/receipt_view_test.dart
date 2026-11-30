@@ -8,7 +8,13 @@ void main() {
   ) async {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(receiptChannel, (call) async => []);
+    final cameraActions = <String>[];
+    messenger.setMockMethodCallHandler(receiptChannel, (call) async {
+      if (call.method == 'list') return [];
+      if (call.method == 'pendingPhoto') return false;
+      cameraActions.add(call.method);
+      return null;
+    });
     addTearDown(() => messenger.setMockMethodCallHandler(receiptChannel, null));
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: ReceiptInboxView())),
@@ -16,6 +22,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Receipt review'), findsOneWidget);
     expect(find.textContaining('tap Share'), findsOneWidget);
+    await tester.tap(find.text('Take receipt photo'));
+    await tester.pumpAndSettle();
+    expect(cameraActions, ['takePhoto']);
   });
 
   testWidgets(
@@ -25,14 +34,16 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         receiptChannel,
-        (call) async => [
-          {
-            'id': 'synthetic-review',
-            'path': null,
-            'receivedAt': 1796028832000,
-            'bytes': 16384,
-          },
-        ],
+        (call) async => call.method == 'pendingPhoto'
+            ? true
+            : [
+                {
+                  'id': 'synthetic-review',
+                  'path': null,
+                  'receivedAt': 1796028832000,
+                  'bytes': 16384,
+                },
+              ],
       );
       addTearDown(
         () => messenger.setMockMethodCallHandler(receiptChannel, null),
@@ -43,6 +54,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 image awaiting review'), findsOneWidget);
       expect(find.textContaining('Image unavailable'), findsOneWidget);
+      expect(find.text('Retry saved photo'), findsOneWidget);
     },
   );
 }
