@@ -81,8 +81,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       if (mounted) setState(() => _connection = connection);
       await _refresh();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _connection = 'Could not read or update the sync queue');
+      }
     } finally {
       if (mounted) setState(() => _checking = false);
     }

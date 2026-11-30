@@ -22,6 +22,8 @@ abstract interface class Outbox {
 }
 
 class AndroidOutbox implements Outbox {
+  const AndroidOutbox();
+
   static const _channel = MethodChannel('com.talkerapp.talker/outbox');
 
   @override

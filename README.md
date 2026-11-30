@@ -6,14 +6,18 @@ See [the task list](TASKS.md), [progress](PROGRESS.md) and [implementation decis
 
 ## Two-machine workflow
 
-Clone the shared private repository on each machine. Enable the staged-path check once in each clone.
+Use the existing checkout on the primary station. On a second machine, clone the shared repository once GitHub access is available. Enable the staged-path check once in each checkout.
 
 ```powershell
+git clone https://github.com/mostafaads/Talker.git
+Set-Location Talker
 git config --local core.hooksPath .githooks
 git switch main
 git pull --ff-only
 git switch -c feature/short-task-name
 ```
+
+Skip the clone and directory change when running these commands from an existing checkout.
 
 Coordinate the task in [TASKS.md](TASKS.md) and follow [AGENTS.md](AGENTS.md). Review `git status --short` and `git diff --cached` before committing. Push the branch and open a pull request into `main`. GitHub Actions runs Python tests, Flutter analysis and Flutter tests on pull requests and on `main`. Use the check results and a review before merging. Keep real financial records, credentials and personal files out of all branches and GitHub discussions.
 
