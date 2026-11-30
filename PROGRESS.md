@@ -16,7 +16,8 @@
 - Tested `149bd8b` on Windows 10 Enterprise 22H2 (build 19045) with Python 3.11.9 and SQLite 3.45.1, Flutter 3.41.4 and Dart 3.11.1, Android SDK platform 36, build-tools 36.1.0, and ADB 37.0.3.
 - `python -m unittest discover -s tests -v` passed all six tests. From `mobile/`, `flutter pub get --enforce-lockfile` resolved the locked packages, `flutter analyze --no-pub` found no issues, and `flutter test --no-pub` passed all five tests.
 - `flutter build apk --debug --no-pub` produced the debug APK, and Android's `apksigner verify` accepted its signature.
-- Android emulator pass was blocked. Windows reported firmware virtualization disabled and Windows Hypervisor Platform disabled. The Android SDK has no installed emulator or API 36 system image.
+- Android Emulator 37.3.10.0 reported Windows Hypervisor Platform usable after VT-x and the Windows feature were enabled. The dedicated x86_64 virtual device booted Android 16 (API 36).
+- Installed the debug APK built from `149bd8b`. With the server stopped, captured a synthetic EGP 297.05 expense, force-stopped Talker and reopened it. The queue still contained one item. Started the desktop service with a temporary loopback database, set up `adb reverse` and synced. The queue cleared and the ledger contained exactly one matching transaction. Removed the test tunnel after verification.
 - Physical-device pass remains with the primary laptop and Galaxy S9. The second desktop's ADB device list was empty.
 
 ## Next milestone

@@ -10,7 +10,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [x] Add synthetic test fixtures and automated tests.
 - [ ] Validate capture, permissions and installation on a physical test phone when available.
 - [x] Run the second desktop's automated verification (PR #1). @mostafaads · `test/desktop-verification`
-- [ ] Verify offline capture, force-stop persistence and sync on the second desktop's Android 16 emulator once virtualization and an API 36 virtual device are available.
+- [x] Verify offline capture, force-stop persistence and sync on the second desktop's Android 16 emulator. @mostafaads · `test/desktop-verification`
 
 ## Milestone 2 · Android capture
 
