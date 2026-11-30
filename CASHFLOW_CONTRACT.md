@@ -13,7 +13,7 @@ Use an opt-in `GET /v2/transactions` for cash-flow clients. Keep `GET /v1/transa
 | `manual_cash` | `expense` | Retain the existing merchant and optional category. Use the merchant as the v2 label. |
 | `manual_income` | `income` | Require a stable `income_source_id` and a display `label`. The referenced source determines the grouping. |
 | `manual_refund` | `refund` | Require `refund_of_transaction_id` and a display `label`. The reference must be a confirmed expense in the same currency. Multiple partial refunds may offset up to the original amount. Verify the limit inside the same transaction as the insert. |
-| `manual_transfer` | `transfer` | Require distinct `from_account_ref` and `to_account_ref` values for owner-confirmed accounts, plus a display `label`. Use local aliases without full account numbers. Support same-currency transfers in the first increment. |
+| `manual_transfer` | `transfer` | Require a stable `transfer_id`, distinct `from_account_ref` and `to_account_ref` values for owner-confirmed accounts, and a display `label`. Keep the paired account movements under the same transfer ID as one canonical history row. Use local aliases without full account numbers. Support same-currency transfers in the first increment. |
 
 All events carry the existing `event_id`, `type`, `occurred_at`, `time_zone`, `amount_minor` and `currency` fields. Amounts are positive integer minor units. Record the original date and currency. Keep refunds positive on the wire and apply their sign in the spending calculation. Use the refund's recorded date for period reports. Preserve unknown relationships for review. Only a confirmed linked refund contributes an offset.
 
@@ -43,6 +43,6 @@ Display readily available reserves separately from less liquid assets, and keep 
 ## Joint acceptance
 
 - A legacy cash entry survives migration, retains its identity and replays with the same acknowledgement.
-- Salary, a purchase and its partial refund contribute only to the correct period and currency totals. A transfer and asset revaluation contribute nothing to those totals.
+- The PR #4 acceptance example records EGP 1,000 income, an EGP 200 expense, an EGP 50 linked refund and an EGP 300 transfer. It yields EGP 1,000 money in, EGP 150 net spending and EGP 850 net cash flow. The transfer remains visible in history and the asset revaluation affects only Safety net.
 - Losing acknowledgement after commit and restarting the phone produces one row per stable ID for income events, linked refunds and valuations.
 - An unvalued asset remains visible. Historical snapshots remain available after revaluation. USD amounts and totals stay separate from EGP.
