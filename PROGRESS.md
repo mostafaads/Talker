@@ -36,3 +36,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Flutter analysis and all 12 tracked tests passed. Built and signature-verified the Android 0.4.0 debug APK.
 - Upgraded the Galaxy S9 in place. After restart, verified the Review camera action, version 2 inbox migration, the existing synthetic Share receipt and EGP 331.05 ledger. Verified the display stays awake over USB.
 - On the S9, a temporary Android instrumentation app intercepted the camera request, wrote a synthetic full-size JPEG through its private output URI and returned a successful capture. A second request returned cancellation and created no row. After restart the existing Shared image and new Camera photo were both visible, and the temporary app was removed. The test substituted synthetic bytes for the camera sensor. Automatic intake from the stock Camera app remains a separate opt-in task.
+
+## 2026-12-01 · Android Safety net
+
+- Added an offline Safety net page for reserves, investments, property and other assets. Each asset can have a history of dated valuations. The latest dated snapshot contributes to its availability group, and EGP and USD remain separate. A genuine zero value is distinct from an asset without a valuation.
+- Android stores assets and valuations in a dedicated private SQLite database. This increment leaves expense totals and the desktop outbox independent of changes to asset values.
+- Flutter analysis and all 15 tracked tests passed. The tests cover immediate refresh after save, EGP and USD totals, unvalued assets, zero valuations and exact minor units for larger values. Built and signature-verified the Android 0.5.0 debug APK.

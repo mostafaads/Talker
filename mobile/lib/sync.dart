@@ -34,11 +34,11 @@ abstract interface class Outbox {
 class AndroidOutbox implements Outbox {
   const AndroidOutbox();
 
-  static const _channel = MethodChannel('com.talkerapp.talker/outbox');
+  static const channel = MethodChannel('com.talkerapp.talker/outbox');
 
   @override
   Future<void> enqueue(String merchant, int amount, String categoryId) =>
-      _channel.invokeMethod<void>('enqueue', {
+      channel.invokeMethod<void>('enqueue', {
         'merchant': merchant,
         'amount': amount,
         'category': categoryId,
@@ -46,7 +46,7 @@ class AndroidOutbox implements Outbox {
 
   @override
   Future<QueueStatus> status() async {
-    final data = (await _channel.invokeMapMethod<String, dynamic>('status'))!;
+    final data = (await channel.invokeMapMethod<String, dynamic>('status'))!;
     return (
       queued: data['queued'] as int,
       blocked: data['blocked'] as int,
@@ -58,7 +58,7 @@ class AndroidOutbox implements Outbox {
 
   @override
   Future<List<QueueRow>> due({bool includeCategorized = true}) async {
-    final rows = (await _channel.invokeListMethod<dynamic>('due', {
+    final rows = (await channel.invokeListMethod<dynamic>('due', {
       'includeCategorized': includeCategorized,
     }))!;
     return [
@@ -73,7 +73,7 @@ class AndroidOutbox implements Outbox {
 
   @override
   Future<List<LedgerEntry>> ledger() async {
-    final rows = (await _channel.invokeListMethod<Map<Object?, Object?>>(
+    final rows = (await channel.invokeListMethod<Map<Object?, Object?>>(
       'ledger',
     ))!;
     return rows.map(LedgerEntry.fromMap).toList();
@@ -81,7 +81,7 @@ class AndroidOutbox implements Outbox {
 
   @override
   Future<String?> ledgerCursor(String endpoint) =>
-      _channel.invokeMethod<String>('ledgerCursor', {'endpoint': endpoint});
+      channel.invokeMethod<String>('ledgerCursor', {'endpoint': endpoint});
 
   @override
   Future<void> applyLedgerPage(
@@ -89,7 +89,7 @@ class AndroidOutbox implements Outbox {
     String? cursor,
     List<LedgerEntry> records, {
     bool replace = false,
-  }) => _channel.invokeMethod<void>('applyLedgerPage', {
+  }) => channel.invokeMethod<void>('applyLedgerPage', {
     'endpoint': endpoint,
     'cursor': cursor,
     'records': jsonEncode(records.map((item) => item.toMap()).toList()),
@@ -98,14 +98,14 @@ class AndroidOutbox implements Outbox {
 
   @override
   Future<void> acknowledge(String id, String transactionId) =>
-      _channel.invokeMethod<void>('acknowledge', {
+      channel.invokeMethod<void>('acknowledge', {
         'id': id,
         'transactionId': transactionId,
       });
 
   @override
   Future<void> fail(String id, int retryAt, String error, bool blocked) =>
-      _channel.invokeMethod<void>('fail', {
+      channel.invokeMethod<void>('fail', {
         'id': id,
         'retryAt': retryAt,
         'error': error,
@@ -113,14 +113,22 @@ class AndroidOutbox implements Outbox {
       });
 }
 
-int? parseEgp(String input) {
+int? parseEgp(String input) => parseDecimalAmount(input, maxWholeDigits: 7);
+
+int? parseDecimalAmount(
+  String input, {
+  required int maxWholeDigits,
+  bool allowZero = false,
+}) {
   final match = RegExp(
-    r'^([0-9]{1,7})(?:\.([0-9]{1,2}))?$',
+    r'^([0-9]+)(?:\.([0-9]{1,2}))?$',
   ).firstMatch(input.trim());
   if (match == null) return null;
+  final whole = match[1]!;
+  if (whole.length > maxWholeDigits) return null;
   final amount =
-      int.parse(match[1]!) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
-  return amount > 0 ? amount : null;
+      int.parse(whole) * 100 + int.parse((match[2] ?? '').padRight(2, '0'));
+  return amount > 0 || allowZero ? amount : null;
 }
 
 Duration retryDelay(int attempts) =>

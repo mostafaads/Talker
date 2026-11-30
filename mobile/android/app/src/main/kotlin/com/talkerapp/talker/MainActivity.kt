@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
+    private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
     private var reviewChannel: MethodChannel? = null
     private var takingPhoto = false
     private var importingPhoto = false
@@ -181,6 +182,21 @@ class MainActivity : FlutterActivity() {
                             checkNotNull(call.argument<String>("category")),
                         )
                         "status" -> database.status()
+                        "safetyNet" -> safetyNet.overview()
+                        "addAsset" -> safetyNet.addAsset(
+                            checkNotNull(call.argument<String>("label")),
+                            checkNotNull(call.argument<String>("assetType")),
+                            call.argument<String>("availability"),
+                        )
+                        "assetValuations" -> safetyNet.valuations(
+                            checkNotNull(call.argument<String>("assetId")),
+                        )
+                        "addAssetValuation" -> safetyNet.addValuation(
+                            checkNotNull(call.argument<String>("assetId")),
+                            checkNotNull(call.argument<String>("date")),
+                            checkNotNull(call.argument<Number>("amount")).toLong(),
+                            checkNotNull(call.argument<String>("currency")),
+                        )
                         "due" -> database.due(call.argument<Boolean>("includeCategorized") ?: true)
                         "ledger" -> database.ledger()
                         "ledgerCursor" -> database.ledgerCursor(
@@ -223,7 +239,10 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "com.talkerapp.talker/outbox",
         ).setMethodCallHandler(null)
-        worker.execute { database.close() }
+        worker.execute {
+            database.close()
+            safetyNet.close()
+        }
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

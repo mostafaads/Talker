@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'app_theme.dart';
 import 'ledger.dart';
 import 'receipt_view.dart';
+import 'safety_net.dart';
 import 'spending_view.dart';
 import 'sync.dart';
 
@@ -233,6 +234,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               category: _category,
               onSelectPeriod: _selectPeriod,
               onOpenHistory: _openHistory,
+              onOpenSafetyNet: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const SafetyNetPage()),
+              ),
               localError: _localError,
             ),
           },

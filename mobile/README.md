@@ -8,6 +8,12 @@ The local ledger keeps entries visible after sync and while the desktop is offli
 
 Changing the category of an existing expense uses a separate desktop write contract. The category picker on this build applies to new manual expenses.
 
+## Safety net
+
+Open **Safety net** from Spending to list reserves, investments, property and other assets. Set how readily the asset is available, then open it to record a dated EGP or USD valuation. Assets can be listed before a value is known. Each group uses the latest dated valuation per asset and keeps currency totals separate. Earlier valuations remain in the asset history.
+
+Assets and valuations are saved locally and remain outside the spending ledger. This build keeps them on the phone while the desktop asset endpoints are being implemented.
+
 ## Share a receipt image
 
 From Gallery or Files, share a PNG or JPEG to Talker. The Review tab opens with the local inbox. Tap an image to inspect and zoom in. Talker keeps one private copy of each image, verifies its type and keeps the inbox across restarts. Images can be shared without giving Talker general photo-library access.

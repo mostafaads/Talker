@@ -22,18 +22,22 @@ final tz.Location _cairo = (() {
 
 String categoryLabel(String id) => categories[id] ?? id;
 
-String egp(int minor) {
+String egp(int minor) => _formatAmount('EGP', minor);
+
+String _formatAmount(String currency, int minor) {
   final absolute = minor.abs();
   final whole = (absolute ~/ 100).toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (_) => ',',
   );
   final fraction = (absolute % 100).toString().padLeft(2, '0');
-  return 'EGP ${minor < 0 ? '-' : ''}$whole.$fraction';
+  return '$currency ${minor < 0 ? '-' : ''}$whole.$fraction';
 }
 
 String displayAmount(String currency, int minor) =>
-    currency == 'EGP' ? egp(minor) : '$currency $minor minor units';
+    currency == 'EGP' || currency == 'USD'
+    ? _formatAmount(currency, minor)
+    : '$currency $minor minor units';
 
 DateTime cairoDay(DateTime instant) {
   final local = tz.TZDateTime.from(instant, _cairo);
