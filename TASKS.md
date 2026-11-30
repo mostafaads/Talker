@@ -41,9 +41,9 @@ Use [the updated product scope](SCOPE.md) as the handoff. This work comes before
 
 ## Cash-flow and safety-net work
 
-- [ ] **Second desktop** · `feature/desktop-cashflow-assets`. Define the additive ledger contract for income, expenses, linked refunds and internal transfers, with stable income-source IDs. Design a separate asset and valuation snapshot store. Add legacy-compatibility, offline-replay and mixed-currency fixtures. Agree the contract with the primary laptop before wiring either UI to it.
+- [ ] **Second desktop** · `feature/desktop-cashflow-assets`. Finish the existing ledger API review in [PR #5](https://github.com/mostafaads/Talker/pull/5), then use the reviewed backend as the base. Publish the cash-flow and asset contract and the synthetic acceptance fixture from [SCOPE.md](SCOPE.md#desktop-contract-handoff) first so Android can implement against it. Preserve the expense-only v1 projection. Add Python migrations and tests for transaction kinds, income-source IDs, linked refunds, internal transfers, asset snapshots and replay.
 - [ ] **Primary laptop** · `feature/mobile-cashflow-assets`. Add manual income and source selection, money-in/money-out/net views using the same period filter, and an offline Safety net screen for asset availability and dated snapshots. Integrate after the desktop contract is reviewed.
-- [ ] **Both machines** · Verify that a transfer, refund and change in asset value reach their intended views without inflating income or spending. Verify that records survive offline restart and reconcile after sync.
+- [ ] **Both machines** · Verify that a transfer, refund and change in asset value reach their intended views without inflating income or spending. Verify that records survive offline restart and reconcile after sync. Use the [physical S9 baseline in PR #6](https://github.com/mostafaads/Talker/pull/6) to distinguish verified spending behavior from work on the new record types.
 
 ## Pipeline work after the ledger contract
 

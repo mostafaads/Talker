@@ -30,6 +30,12 @@ The owner confirmed incoming money and asset visibility as product requirements.
 
 Acceptance covers a salary deposit, a purchase, a refund, movement between two owned accounts, and an asset valuation update. Verify that only the applicable entries affect each total, that the same date range reconciles to its detail rows, and that offline restart and sync preserve the records exactly once.
 
+### Desktop contract handoff
+
+Keep `GET /v1/transactions` expense-only for existing APKs. They treat confirmed EGP rows from v1 as spending. Publish an additive or versioned cash-flow contract before exposing other kinds to Android. The new contract should carry an explicit kind for expense, income, linked refund or internal transfer. Preserve existing event and transaction IDs. Keep reusable income-source IDs distinct from capture sources such as SMS or manual entry. Link refunds and transfer pairs using stable references. Treat asset values as a separate snapshot collection with their own IDs and valuation dates.
+
+Start with a synthetic fixture containing EGP 1,000 income, an EGP 200 purchase, an EGP 50 linked refund, an EGP 300 internal transfer and an asset valuation update. Expect EGP 1,000 income, EGP 150 net spending and EGP 850 net cash flow. The transfer stays visible in history. The asset update changes only the safety-net view. Add a foreign-currency fixture with the original currency preserved.
+
 ## Remaining product modules
 
 | Module | Primary laptop | Second desktop |
