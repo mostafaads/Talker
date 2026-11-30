@@ -14,3 +14,9 @@
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
+
+## 2026-11-30 · Android spending ledger
+
+- Added spending and transaction screens with Cairo day, week, month and custom dates, an expense-category picker, and separate confirmed, queued and blocked totals. Added a durable phone ledger and version-1 queue migration.
+- Flutter analysis was clean and all nine tracked Flutter tests passed. A separate local integration test against the second desktop's ledger branch at `4435d23` downloaded a legacy expense, ingested a categorized cash expense, and verified its original ID and category on a subsequent pull. The same desktop branch passed all 13 Python tests on this laptop.
+- Built and signature-verified the Android 0.2.0 debug APK. Its physical upgrade test is pending. Android capture, receipt review, learned categories, backup jobs and category edits for existing expenses remain subsequent pipeline work.
