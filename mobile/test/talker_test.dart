@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker/ledger.dart';
 import 'package:talker/main.dart';
@@ -60,6 +61,37 @@ class MemoryOutbox implements Outbox {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    final font = FontLoader('DM Sans')
+      ..addFont(rootBundle.load('assets/fonts/DM-Sans.ttf'));
+    await font.load();
+  });
+
+  testWidgets(
+    'spending and transactions fit a compact phone with larger text',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final outbox = MemoryOutbox();
+      await outbox.enqueue('Synthetic market', 264875, 'groceries');
+      await tester.pumpWidget(TalkerApp(outbox: outbox));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Add expense'), findsOneWidget);
+      expect(find.text('Awaiting desktop sync · EGP 2,648.75'), findsOneWidget);
+      await tester.tap(find.text('Transactions').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Synthetic market'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   test('EGP parsing keeps exact integer piastres', () {
     expect(parseEgp(' 297.05 '), 29705);
     expect(parseEgp('500'), 50000);

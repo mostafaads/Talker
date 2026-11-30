@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_theme.dart';
 import 'ledger.dart';
 
 const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
@@ -49,8 +50,21 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                     Text('Receipt review', style: text.headlineMedium),
                     const SizedBox(height: 8),
                     if (items.isEmpty)
-                      const Text(
-                        'Open an image in Gallery, tap Share, and choose Talker.',
+                      const TalkerPanel(
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.add_photo_alternate_outlined,
+                              color: jade,
+                            ),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Open an image in Gallery, tap Share, and choose Talker.',
+                              ),
+                            ),
+                          ],
+                        ),
                       )
                     else
                       Text(
@@ -63,7 +77,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverList.builder(
                 itemCount: items.length,
                 itemBuilder: (context, index) => _ReceiptTile(
@@ -102,48 +116,54 @@ class _ReceiptTile extends StatelessWidget {
       context,
     ).formatShortDate(cairoDay(received));
     final size = (bytes / 1024).ceil();
-    return ListTile(
-      leading: image == null
-          ? const Icon(Icons.image_not_supported_outlined)
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.file(
-                image,
-                width: 48,
-                height: 48,
-                cacheWidth: 160,
-                fit: BoxFit.cover,
-                excludeFromSemantics: true,
-                errorBuilder: (_, _, _) =>
-                    const Icon(Icons.broken_image_outlined),
-              ),
-            ),
-      title: const Text('Shared image'),
-      subtitle: Text(
-        image == null ? '$date · Image unavailable' : '$date · $size KB',
-      ),
-      trailing: image == null ? null : const Icon(Icons.chevron_right),
-      onTap: image == null
-          ? null
-          : () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (context) => Scaffold(
-                  appBar: AppBar(title: const Text('Shared image')),
-                  body: Center(
-                    child: InteractiveViewer(
-                      child: Image.file(
-                        image,
-                        cacheWidth: 1600,
-                        fit: BoxFit.contain,
-                        semanticLabel: 'Image awaiting receipt review',
-                        errorBuilder: (_, _, _) =>
-                            const Text('Could not open this image'),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TalkerPanel(
+        padding: EdgeInsets.zero,
+        child: ListTile(
+          leading: image == null
+              ? const Icon(Icons.image_not_supported_outlined)
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.file(
+                    image,
+                    width: 48,
+                    height: 48,
+                    cacheWidth: 160,
+                    fit: BoxFit.cover,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) =>
+                        const Icon(Icons.broken_image_outlined),
+                  ),
+                ),
+          title: const Text('Shared image'),
+          subtitle: Text(
+            image == null ? '$date · Image unavailable' : '$date · $size KB',
+          ),
+          trailing: image == null ? null : const Icon(Icons.chevron_right),
+          onTap: image == null
+              ? null
+              : () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (context) => Scaffold(
+                      appBar: AppBar(title: const Text('Shared image')),
+                      body: Center(
+                        child: InteractiveViewer(
+                          child: Image.file(
+                            image,
+                            cacheWidth: 1600,
+                            fit: BoxFit.contain,
+                            semanticLabel: 'Image awaiting receipt review',
+                            errorBuilder: (_, _, _) =>
+                                const Text('Could not open this image'),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
+        ),
+      ),
     );
   }
 }

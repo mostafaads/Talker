@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_theme.dart';
 import 'ledger.dart';
 import 'receipt_view.dart';
 import 'spending_view.dart';
@@ -18,15 +19,8 @@ class TalkerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Talker',
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xff326c54),
-        surface: const Color(0xfff7f8f3),
-      ),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-    ),
+    debugShowCheckedModeBanner: false,
+    theme: talkerTheme(),
     home: Dashboard(outbox: outbox),
   );
 }
@@ -188,12 +182,34 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final status = _status;
     final entries = _entries;
+    final compactAction =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 19;
     final range = _period == SpendingPeriod.custom
         ? _customRange!
         : SpendingRange.forPeriod(_period, DateTime.now());
     final summary = SpendingSummary(entries ?? const [], range);
     return Scaffold(
-      appBar: AppBar(title: const Text('Talker')),
+      appBar: AppBar(
+        title: const TalkerMark(),
+        actions: [
+          if (_tab < 2)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 20),
+              child: compactAction
+                  ? IconButton.filled(
+                      onPressed: _addExpense,
+                      icon: const Icon(Icons.add_rounded),
+                      tooltip: 'Add expense',
+                    )
+                  : FilledButton.icon(
+                      onPressed: _addExpense,
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add expense'),
+                    ),
+            ),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
@@ -222,37 +238,35 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           },
         ),
       ),
-      floatingActionButton: _tab >= 2
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _addExpense,
-              icon: const Icon(Icons.add),
-              label: const Text('Add expense'),
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: line)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (index) => setState(() {
+            _tab = index;
+            _category = null;
+          }),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.pie_chart_outline),
+              selectedIcon: Icon(Icons.pie_chart),
+              label: 'Spending',
             ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (index) => setState(() {
-          _tab = index;
-          _category = null;
-        }),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.pie_chart_outline),
-            selectedIcon: Icon(Icons.pie_chart),
-            label: 'Spending',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Transactions',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inbox_outlined),
-            selectedIcon: Icon(Icons.inbox),
-            label: 'Review',
-          ),
-          NavigationDestination(icon: Icon(Icons.sync), label: 'Sync'),
-        ],
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: 'Transactions',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.inbox_outlined),
+              selectedIcon: Icon(Icons.inbox),
+              label: 'Review',
+            ),
+            NavigationDestination(icon: Icon(Icons.sync), label: 'Sync'),
+          ],
+        ),
       ),
     );
   }
@@ -267,40 +281,72 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
-        Text('Sync status', style: Theme.of(context).textTheme.headlineSmall),
+        Text('Sync', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 12),
-        Text(_connection),
-        const SizedBox(height: 8),
-        Text('Queued expenses: ${status?.queued ?? '—'}'),
-        Text('Blocked expenses: ${status?.blocked ?? '—'}'),
-        Text('Local database: ${status?.bytes ?? '—'} bytes'),
-        Text('Last sync: $lastSyncText'),
-        if (_localError) const Text('Could not load the local ledger'),
-        if (status?.error case final String error) Text(error),
-        const SizedBox(height: 28),
-        Text(
-          'Desktop connection',
-          style: Theme.of(context).textTheme.titleMedium,
+        TalkerPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.computer_rounded, color: jade),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _connection,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text('Queued expenses: ${status?.queued ?? '—'}'),
+              Text('Blocked expenses: ${status?.blocked ?? '—'}'),
+              Text('Local database: ${status?.bytes ?? '—'} bytes'),
+              Text('Last sync: $lastSyncText'),
+              if (_localError) const Text('Could not load the local ledger'),
+              if (status?.error case final String error) Text(error),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _desktop,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Desktop URL'),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _token,
-          obscureText: true,
-          enableSuggestions: false,
-          autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Sync token'),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton(
-          onPressed: _checking ? null : _check,
-          child: Text(_checking ? 'Checking…' : 'Sync now'),
+        const SizedBox(height: 20),
+        TalkerPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Desktop connection',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _desktop,
+                autocorrect: false,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Desktop URL',
+                  prefixIcon: Icon(Icons.link_rounded),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _token,
+                obscureText: true,
+                enableSuggestions: false,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'Sync token',
+                  prefixIcon: Icon(Icons.key_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _checking ? null : _check,
+                icon: const Icon(Icons.sync_rounded),
+                label: Text(_checking ? 'Checking…' : 'Sync now'),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -361,10 +407,27 @@ class _AddExpenseState extends State<AddExpense> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                const TalkerPanel(
+                  child: Row(
+                    children: [
+                      Icon(Icons.payments_outlined, color: jade),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Cash expenses are saved on this phone first.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _merchant,
                   enabled: !_saving,
-                  decoration: const InputDecoration(labelText: 'Merchant'),
+                  decoration: const InputDecoration(
+                    labelText: 'Merchant',
+                    prefixIcon: Icon(Icons.storefront_outlined),
+                  ),
                   maxLength: 120,
                   textInputAction: TextInputAction.next,
                   validator: (value) {
@@ -380,7 +443,10 @@ class _AddExpenseState extends State<AddExpense> {
                 TextFormField(
                   controller: _amount,
                   enabled: !_saving,
-                  decoration: const InputDecoration(labelText: 'Amount (EGP)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Amount (EGP)',
+                    prefixIcon: Icon(Icons.payments_outlined),
+                  ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
@@ -391,7 +457,10 @@ class _AddExpenseState extends State<AddExpense> {
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: _category,
-                  decoration: const InputDecoration(labelText: 'Category'),
+                  decoration: const InputDecoration(
+                    labelText: 'Category',
+                    prefixIcon: Icon(Icons.label_outline_rounded),
+                  ),
                   items: [
                     for (final entry in categories.entries)
                       DropdownMenuItem(
