@@ -71,6 +71,10 @@ void main() {
   testWidgets('cash entry validates and queues while desktop is unavailable', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final outbox = MemoryOutbox();
     await tester.pumpWidget(TalkerApp(outbox: outbox));
     await tester.tap(find.text('Save expense'));
