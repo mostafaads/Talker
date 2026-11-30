@@ -38,3 +38,11 @@ Use [the updated product scope](SCOPE.md) as the handoff. This work comes before
 - [ ] **Category correction** · Agree the write contract and change cursor behavior before integrating edits to existing categories. The desktop owns the backend path and the primary laptop owns the mobile flow.
 - [ ] **S22 Ultra** · Confirm its installed Android version and test the integrated APK on that device.
 - [ ] **Budgeting decisions** · Confirm whether the owner wants overall or per-category limits, the budget period, remaining-budget indicators and alerts. Record confirmed decisions before implementation.
+
+## Pipeline work after the ledger contract
+
+Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machines) as the integration checklist. Keep each module on its own PR.
+
+- [ ] **Intake and receipt review** · Primary laptop implements Android permissions, screenshot triage and Share, the review inbox, offline decisions and verified Gallery moves. In parallel the second desktop implements synthetic bank parsers and evidence IDs, deduplication and matching. Integrate using shared synthetic events and receipt fixtures.
+- [ ] **Learning and reconciliation** · Primary laptop implements category suggestions, correction and evidence UI, version display, and offline decision capture. Second desktop owns canonical matching, refund and transfer rules, anomaly detection and auditable, reversible category rules. Agree the decision and rule-version payloads before wiring live sync.
+- [ ] **Backup and outage recovery** · Primary laptop owns transfer settings, local queue and manifest staging, Wi-Fi/cellular policy, USB handoff and retention UI. Second desktop owns resumable verified ingestion, archive and restore, durable receipts and exports. Both test disconnected capture, broken transfer, restart, replay and hash mismatch using synthetic data.

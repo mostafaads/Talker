@@ -2,6 +2,8 @@
 
 Talker is a local-first personal spending app for Android and Windows in Egypt. It should help the owner see where their money went, correct the record, and trace each expense to its evidence. The Android app is the daily interface. The Windows service owns the canonical ledger, reconciliation and exports.
 
+Read [the data pipeline](PIPELINE.md) for the end-to-end behavior of capture, screenshots, evidence, learning, offline recovery and backup. Spending views are the first user-visible increment of that pipeline.
+
 ## Requirements and current baseline
 
 TALKER_SPEC.md calls for transaction history, categories, evidence and review, native capture, and reliable sync. The owner added explicit spending views by day, week, month and selected date range. The shared conversation available for this update covers implementation and testing. The original design conversation is still needed to establish any additional requirements.
