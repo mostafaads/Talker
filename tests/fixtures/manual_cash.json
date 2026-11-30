@@ -1,0 +1,9 @@
+{
+  "event_id": "3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790",
+  "type": "manual_cash",
+  "occurred_at": "2026-11-30T08:14:00.000Z",
+  "time_zone": "Africa/Cairo",
+  "merchant": "متجر تجريبي",
+  "amount_minor": 29705,
+  "currency": "EGP"
+}

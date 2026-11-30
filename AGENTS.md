@@ -1,0 +1,10 @@
+# Working on Talker
+
+Talker is a local-first Android and Windows expense tracker. The Android client is in `mobile/`, the Python desktop service is in `desktop/`, and the shared milestone list is in `TASKS.md`.
+
+- Read `TASKS.md`, `PROGRESS.md` and `DECISIONS.md` before picking up work. Identify the task and branch before changing code. Pull current `main` before starting on either machine.
+- Use one short-lived branch per task. Open a pull request targeting `main` with the commands run, results, and any device or environment gaps. Merge after review and passing checks. Pull `main` on the other machine before resuming.
+- Update `TASKS.md` when scope, status or ownership changes. Record verified outcomes and blockers in `PROGRESS.md`. Use `DECISIONS.md` for implementation choices and reasons.
+- Use synthetic fixtures. Keep real financial records, receipts, SMS, exports, credentials, key material, personal files and the original local handoff out of Git, pull requests and logs. Review staged files before committing and keep local state in ignored directories.
+- Verify Python with `python -m unittest discover -s tests -v`. For mobile changes use `flutter analyze` and `flutter test` in `mobile/`. Record emulator and physical-device results separately.
+- Keep the desktop listener on loopback for development. Real device pairing, sensitive Android permissions, external data sources, and production deployment require coordination with the project owner.

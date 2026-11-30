@@ -1,0 +1,35 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check tracked files
+        run: python tools/check_index.py
+      - name: Test the desktop service
+        run: python -m unittest discover -s tests -v
+      - name: Install the pinned Flutter version
+        run: |
+          git clone --depth 1 --branch 3.41.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Resolve locked Flutter packages
+        working-directory: mobile
+        run: flutter --suppress-analytics pub get --enforce-lockfile
+      - name: Analyze and test Flutter
+        working-directory: mobile
+        run: |
+          flutter --suppress-analytics analyze --no-pub
+          flutter --suppress-analytics test --no-pub
