@@ -129,7 +129,7 @@ internal class OutboxDatabase(context: Context) :
             UPDATE outbox SET attempts = MIN(attempts + 1, 6),
                 retry_at = ?, error = ?, blocked = ? WHERE id = ?
             """.trimIndent(),
-            arrayOf(retryAt, error, if (blocked) 1 else 0, id),
+            arrayOf<Any>(retryAt, error, if (blocked) 1 else 0, id),
         )
     }
 }
