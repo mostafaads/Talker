@@ -4,6 +4,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Milestone 1 · Manual cash and offline sync
 
+- [x] Verify installation, manual cash capture, force-stop persistence and duplicate-safe sync on the Galaxy S9.
 - [x] Bootstrap Flutter Android and the Windows desktop service.
 - [x] Add desktop SQLite migrations, health, bearer auth and idempotent ingestion.
 - [x] Add offline cash entry, persistent Android outbox and a sync dashboard.
