@@ -1,6 +1,6 @@
 # Talker product scope
 
-Talker is a local-first personal spending app for Android and Windows in Egypt. It should help the owner see where their money went, correct the record, and trace each expense to its evidence. The Android app is the daily interface. The Windows service owns the canonical ledger, reconciliation and exports.
+Talker is a local-first personal finance app for Android and Windows in Egypt. It should help the owner see money coming in and going out, understand which assets form a safety net, correct the record, and trace transactions to their evidence. The Android app is the daily interface. The Windows service owns the canonical ledger, reconciliation and exports.
 
 Read [the data pipeline](PIPELINE.md) for the end-to-end behavior of capture, screenshots, evidence, learning, offline recovery and backup. Spending views are the first user-visible increment of that pipeline.
 
@@ -17,13 +17,25 @@ The current APK supports manual EGP capture, a persistent outbox and authenticat
 - Keep newly entered expenses and previously downloaded history readable when the desktop is offline. Load existing confirmed desktop expenses after authenticated reconnect. Show queued or blocked entries separately from the confirmed total and reconcile acknowledgements and downloaded records using the same event ID.
 - Use integer minor units, original currency and the Africa/Cairo calendar for filters and totals. Test dates around midnight and month boundaries. Display the week range and document the first day used. Keep future expenses without a verified EGP conversion in their original currency.
 - Keep sync status, review count and storage health within reach. Use English UI first and preserve Arabic and RTL evidence throughout the data and UI.
-- Budget targets, remaining-budget indicators, rollover, income and alerts need explicit product decisions. Track them as open requirements while spending visibility work proceeds.
+- Budget targets, remaining-budget indicators, rollover and alerts need explicit product decisions. Track them as open requirements while spending visibility work proceeds.
+
+## Incoming money, cash flow and the safety net
+
+The owner confirmed incoming money and asset visibility as product requirements. Build the next cash-flow increment on top of the verified spending ledger.
+
+- Let the owner record money received and assign a reusable source label, such as salary, business or other income. Preserve the date, original amount and currency. Show income by source, outgoing spending and net cash flow for the same Cairo date range. Keep queued values visible apart from confirmed values.
+- Link refunds to their original expenses so they reduce spending. Recognize transfers between the owner's accounts as movements of existing funds. Keep them visible in history and out of income and spending totals. Carry the same distinction through exports and the reconciliation pipeline.
+- Add a separate Safety net view with manually maintained assets and reserves, such as savings, investments and other assets. Keep a label, asset type, optional reported value and currency, the valuation date, and an optional availability label. Values and balances are snapshots. A value change does not create income or an expense. Keep unvalued assets visible, separate readily available reserves from less liquid assets, and avoid summing currencies without verified conversion.
+- Start with manual entries and local offline access. Automatic valuation, balance feeds and the list of account integrations can be decided separately. Use synthetic amounts in development and exports used for testing.
+
+Acceptance covers a salary deposit, a purchase, a refund, movement between two owned accounts, and an asset valuation update. Verify that only the applicable entries affect each total, that the same date range reconciles to its detail rows, and that offline restart and sync preserve the records exactly once.
 
 ## Remaining product modules
 
 | Module | Primary laptop | Second desktop |
 | --- | --- | --- |
 | Spending release | Flutter overview and ledger, category entry and correction UI, Kotlin/SQLite cache and migration, offline states, and physical upgrade tests | Python/SQLite read and category APIs, migration compatibility, shared synthetic contract fixtures, and duplicate, auth and pagination tests |
+| Cash flow and safety net | Income entry and sources, income/spending/net views, and an offline assets list with dated values and availability | Backward-compatible transaction kinds and income-source records, separate asset snapshots and history, validation and exports |
 | Android intake | Explicit opt-in, provider-whitelisted SMS and Bybit notification access, screenshot detection, share entry, on-device OCR, permission behavior and grouped review notifications | Synthetic NBE and valU parser fixtures and normalization. Add Emirates NBD and Bybit rules after approved redacted templates are available. Keep optional targeted Gmail behind explicit authorization |
 | Receipt and evidence review | Review inbox and evidence detail, approve/reject/edit, split categories, and explicit WTF save. Verify the MediaStore destination before removing the original after approval. Keep irrelevant or rejected originals in place | Evidence hashes and immutable IDs, matching and deduplication, confidence and decision history, and XLSX, CSV, JSON/JSONL and readable evidence mappings |
 | Reconciliation and learning | Show uncertain matches, conflicts, refunds and anomalies for review. Surface decision history and rule controls | Distinguish declines, refunds, transfers, card funding, instalments and possible reversals. Add rate/burst anomaly rules and versioned, reversible learning from confirmed corrections |

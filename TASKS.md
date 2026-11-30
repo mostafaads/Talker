@@ -39,6 +39,12 @@ Use [the updated product scope](SCOPE.md) as the handoff. This work comes before
 - [ ] **S22 Ultra** · Confirm its installed Android version and test the integrated APK on that device.
 - [ ] **Budgeting decisions** · Confirm whether the owner wants overall or per-category limits, the budget period, remaining-budget indicators and alerts. Record confirmed decisions before implementation.
 
+## Cash-flow and safety-net work
+
+- [ ] **Second desktop** · `feature/desktop-cashflow-assets`. Define the additive ledger contract for income, expenses, linked refunds and internal transfers, with stable income-source IDs. Design a separate asset and valuation snapshot store. Add legacy-compatibility, offline-replay and mixed-currency fixtures. Agree the contract with the primary laptop before wiring either UI to it.
+- [ ] **Primary laptop** · `feature/mobile-cashflow-assets`. Add manual income and source selection, money-in/money-out/net views using the same period filter, and an offline Safety net screen for asset availability and dated snapshots. Integrate after the desktop contract is reviewed.
+- [ ] **Both machines** · Verify that a transfer, refund and change in asset value reach their intended views without inflating income or spending. Verify that records survive offline restart and reconcile after sync.
+
 ## Pipeline work after the ledger contract
 
 Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machines) as the integration checklist. Keep each module on its own PR.
