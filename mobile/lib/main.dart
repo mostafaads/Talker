@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'ledger.dart';
+import 'receipt_view.dart';
 import 'spending_view.dart';
 import 'sync.dart';
 
@@ -50,6 +52,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   bool _checking = false;
   bool _localError = false;
   int _tab = 0;
+  int _receiptRevision = 0;
   String? _category;
   SpendingPeriod _period = SpendingPeriod.month;
   SpendingRange? _customRange;
@@ -58,12 +61,33 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    receiptChannel.setMethodCallHandler((call) async {
+      if (call.method == 'inboxChanged' && mounted) {
+        setState(() {
+          _receiptRevision++;
+          _tab = 2;
+        });
+      }
+    });
+    unawaited(_openInitialReceipt());
     unawaited(_check());
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_check());
       }
     });
+  }
+
+  Future<void> _openInitialReceipt() async {
+    try {
+      final shared =
+          await receiptChannel.invokeMethod<bool>('openedFromShare') ?? false;
+      if (shared && mounted) setState(() => _tab = 2);
+    } on MissingPluginException {
+      // The Android share channel is unavailable on other platforms.
+    } on PlatformException {
+      // The inbox remains accessible from the navigation bar.
+    }
   }
 
   @override
@@ -153,6 +177,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    receiptChannel.setMethodCallHandler(null);
     _timer.cancel();
     _desktop.dispose();
     _token.dispose();
@@ -173,7 +198,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: switch (_tab) {
-            2 => _buildSync(status),
+            3 => _buildSync(status),
+            2 => ReceiptInboxView(key: ValueKey(_receiptRevision)),
             _ when entries == null => Center(
               child: _localError
                   ? OutlinedButton(
@@ -196,7 +222,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           },
         ),
       ),
-      floatingActionButton: _tab == 2
+      floatingActionButton: _tab >= 2
           ? null
           : FloatingActionButton.extended(
               onPressed: _addExpense,
@@ -219,6 +245,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
             label: 'Transactions',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inbox_outlined),
+            selectedIcon: Icon(Icons.inbox),
+            label: 'Review',
           ),
           NavigationDestination(icon: Icon(Icons.sync), label: 'Sync'),
         ],
