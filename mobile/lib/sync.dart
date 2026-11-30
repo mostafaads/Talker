@@ -183,6 +183,11 @@ class DesktopSync {
             payload: row.payload,
           );
           if (response.status == 401) return 'Desktop rejected the sync token';
+          if (response.status == 409 &&
+              _desktopError(response.body) == 'relation_not_ready') {
+            await _retry(row, reason: 'Waiting for a related record to sync');
+            continue;
+          }
           if ([400, 409, 413, 415, 422].contains(response.status)) {
             await outbox.fail(row.id, 0, 'Desktop rejected event', true);
             continue;
@@ -217,12 +222,25 @@ class DesktopSync {
     }
   }
 
-  Future<void> _retry(QueueRow row) => outbox.fail(
-    row.id,
-    DateTime.now().add(retryDelay(row.attempts)).millisecondsSinceEpoch,
-    'Waiting to retry',
-    false,
-  );
+  Future<void> _retry(QueueRow row, {String reason = 'Waiting to retry'}) =>
+      outbox.fail(
+        row.id,
+        DateTime.now().add(retryDelay(row.attempts)).millisecondsSinceEpoch,
+        reason,
+        false,
+      );
+
+  String? _desktopError(String body) {
+    try {
+      final payload = jsonDecode(body);
+      if (payload is Map && payload['error'] is String) {
+        return payload['error'] as String;
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
 
   String? _acknowledgedId(({int status, String body}) response, String id) {
     if (response.status != 200 && response.status != 201) return null;
@@ -265,8 +283,7 @@ class DesktopSync {
           case 401:
             return _LedgerRead.unauthorized;
           case 409 when cursor != null && !resetUsed:
-            final error = jsonDecode(response.body);
-            if (error is! Map || error['error'] != 'cursor_reset_required') {
+            if (_desktopError(response.body) != 'cursor_reset_required') {
               return _LedgerRead.offline;
             }
             cursor = null;
