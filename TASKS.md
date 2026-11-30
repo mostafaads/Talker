@@ -24,6 +24,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Milestone 4 · Reconciliation and archival
 
+- [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.

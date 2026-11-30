@@ -1,0 +1,187 @@
+{
+  "status": "Proposed synthetic contract fixture. These exchanges are acceptance examples for the next implementation.",
+  "cairo_range": {
+    "start": "2026-11-30",
+    "end": "2026-11-30"
+  },
+  "income_sources": [
+    {
+      "source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+      "label": "Synthetic salary"
+    },
+    {
+      "source_id": "e9461d10-a375-48de-90f6-8af0d09be560",
+      "label": "Synthetic other income"
+    }
+  ],
+  "event_cases": [
+    {
+      "name": "legacy_cash",
+      "request": {
+        "event_id": "3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790",
+        "type": "manual_cash",
+        "occurred_at": "2026-11-30T08:14:00.000Z",
+        "time_zone": "Africa/Cairo",
+        "merchant": "متجر تجريبي",
+        "amount_minor": 29705,
+        "currency": "EGP"
+      },
+      "expected": {
+        "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
+        "kind": "expense",
+        "category_id": "uncategorized",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "salary_offline_replay",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "2d4c5689-a30d-4f98-a8ab-115c3840758e",
+        "type": "manual_income",
+        "income_source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+        "label": "Synthetic salary",
+        "amount_minor": 100000
+      },
+      "expected": {
+        "transaction_id": "deacda6a-403d-4543-9f4c-a02b92cab0a2",
+        "kind": "income",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "other_currency_income",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "USD",
+        "event_id": "314af7ae-a245-4ce4-ae1d-32d570549fd6",
+        "type": "manual_income",
+        "income_source_id": "e9461d10-a375-48de-90f6-8af0d09be560",
+        "label": "Synthetic other income",
+        "amount_minor": 12500
+      },
+      "expected": {
+        "transaction_id": "5424b989-3d22-4609-b254-3ac2c4611625",
+        "kind": "income",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "linked_refund_offline_replay",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "469bace5-9d02-4d1d-90a8-e94711ba48d2",
+        "type": "manual_refund",
+        "refund_of_transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
+        "label": "Synthetic partial refund",
+        "amount_minor": 4505
+      },
+      "expected": {
+        "transaction_id": "d7df3e6c-3756-4a7d-ae14-ef196bf2a7fb",
+        "kind": "refund",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "owned_account_transfer",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "3bbd2204-eff9-4eae-b99e-38ac955303d0",
+        "type": "manual_transfer",
+        "from_account_ref": "synthetic-checking",
+        "to_account_ref": "synthetic-reserve",
+        "label": "Synthetic internal transfer",
+        "amount_minor": 20000
+      },
+      "expected": {
+        "transaction_id": "408fcbff-73f4-4baf-b95e-055c5a7582cc",
+        "kind": "transfer",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    }
+  ],
+  "asset_cases": [
+    {
+      "asset_id": "9a50566a-c60f-4c57-abf5-65425e4fbdac",
+      "label": "Synthetic reserve",
+      "asset_type": "savings",
+      "availability": "readily_available",
+      "snapshots": [
+        {
+          "snapshot_id": "11899bde-95e7-41eb-983e-e3d820d1657b",
+          "valuation_date": "2026-11-01",
+          "amount_minor": 100000,
+          "currency": "EGP",
+          "replay_returns_same_snapshot": true
+        },
+        {
+          "snapshot_id": "e539b405-cc70-4308-8a24-8556a280ac23",
+          "valuation_date": "2026-11-30",
+          "amount_minor": 90000,
+          "currency": "EGP",
+          "replay_returns_same_snapshot": true
+        }
+      ]
+    },
+    {
+      "asset_id": "89d2a18f-879a-45d8-954e-ba59dd43d763",
+      "label": "Synthetic investment",
+      "asset_type": "investment",
+      "availability": "less_liquid",
+      "snapshots": [
+        {
+          "snapshot_id": "bda01479-5bf6-4f56-b98c-59a0e6ed4b30",
+          "valuation_date": "2026-11-30",
+          "amount_minor": 200000,
+          "currency": "USD",
+          "replay_returns_same_snapshot": true
+        }
+      ]
+    },
+    {
+      "asset_id": "20deb8bf-2898-4b56-b7e3-b96c87afb09e",
+      "label": "Synthetic unvalued asset",
+      "asset_type": "other",
+      "availability": null,
+      "snapshots": []
+    }
+  ],
+  "expected": {
+    "v1_expense_count": 1,
+    "v2_transaction_count_after_replays": 5,
+    "cashflow": {
+      "EGP": {
+        "income_minor": 100000,
+        "spending_minor": 25200,
+        "net_minor": 74800
+      },
+      "USD": {
+        "income_minor": 12500,
+        "spending_minor": 0,
+        "net_minor": 12500
+      }
+    },
+    "asset_current_subtotals": {
+      "readily_available": {
+        "EGP": 90000
+      },
+      "less_liquid": {
+        "USD": 200000
+      }
+    },
+    "asset_snapshot_count_after_replays": 3,
+    "unvalued_asset_count": 1
+  }
+}

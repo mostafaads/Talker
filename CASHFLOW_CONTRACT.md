@@ -1,0 +1,48 @@
+# Proposed cash-flow and safety-net API
+
+This is the desktop handoff for review with the primary laptop. [Synthetic contract fixtures](tests/fixtures/cashflow_contract.json) cover the legacy path, lost acknowledgements, linked refunds, transfers and mixed currencies. Implementation and UI wiring follow agreement on this contract.
+
+## Compatibility and transaction kinds
+
+Retain bearer authorization, the existing `POST /v1/events` acknowledgement and event UUID replay behavior. Requests from existing and offline clients with `type: manual_cash` stay valid. An existing row becomes an `expense` without changing its IDs, amount, date, original currency, category or source payload.
+
+Use an opt-in `GET /v2/transactions` for cash-flow clients. Keep `GET /v1/transactions` as the existing expense-only feed so a spending-only app cannot interpret income, refunds or transfers as expenses. The v2 response keeps `records`, `next_cursor` and `has_more`. Use a distinct cursor scope for each version, ordered by durable changes. Every v2 record has the existing stable transaction and event IDs, UTC occurrence time, Cairo time zone, integer amount, original currency, source and status, plus `kind` and a display `label`. Keep the category ID on expenses. Include the relation attributes described below when applicable.
+
+| Event type | Ledger kind | Additional fields and behavior |
+| --- | --- | --- |
+| `manual_cash` | `expense` | Retain the existing merchant and optional category. Use the merchant as the v2 label. |
+| `manual_income` | `income` | Require a stable `income_source_id` and a display `label`. The referenced source determines the grouping. |
+| `manual_refund` | `refund` | Require `refund_of_transaction_id` and a display `label`. The reference must be a confirmed expense in the same currency. Multiple partial refunds may offset up to the original amount. Verify the limit inside the same transaction as the insert. |
+| `manual_transfer` | `transfer` | Require distinct `from_account_ref` and `to_account_ref` values for owner-confirmed accounts, plus a display `label`. Use local aliases without full account numbers. Support same-currency transfers in the first increment. |
+
+All events carry the existing `event_id`, `type`, `occurred_at`, `time_zone`, `amount_minor` and `currency` fields. Amounts are positive integer minor units. Record the original date and currency. Keep refunds positive on the wire and apply their sign in the spending calculation. Use the refund's recorded date for period reports. Preserve unknown relationships for review. Only a confirmed linked refund contributes an offset.
+
+Commit the event, transaction and feed position together. Return 201 on first commit, 200 with the original acknowledgement on an identical replay, and the existing 409 conflict for the same event UUID with changed data. Resolve a known replay before checking relation balances again. On a missing prerequisite such as an unsynced income source or original expense, return a distinct `409 relation_not_ready` so the new client can retain the event and retry once its prerequisite is confirmed. Treat invalid relationships and amounts as validation errors.
+
+## Income sources and totals
+
+Each reusable income source has a device-generated UUID and a display label. Use authenticated `PUT /v1/income-sources/{source_id}` for the initial record and `GET /v1/income-sources` for discovery. Their IDs, rather than label strings, link income records. Identical creates replay safely. Queue a newly created source ahead of events that reference it. Source renaming can use a separate revision-aware operation.
+
+Compute totals over the same inclusive Cairo range and separately for each original currency.
+
+- Money in is confirmed income.
+- Money out is confirmed expenses less confirmed linked refunds recorded in the range.
+- Net cash flow is money in less money out.
+- Transfers remain in history and contribute to neither total. Pending and blocked values are shown separately from confirmed totals.
+
+## Safety net
+
+Maintain assets and valuation snapshots separately from the transaction ledger. Asset metadata has a stable `asset_id`, `label`, `asset_type` and optional `availability`, initially `readily_available` or `less_liquid`. Keep a metadata revision for conflict detection. An asset without a valuation still appears.
+
+- Use authenticated `PUT /v1/assets/{asset_id}` to create or update metadata with an `expected_revision` and stable mutation UUID. Check an already committed mutation before comparing revisions so lost acknowledgements replay safely.
+- Use `PUT /v1/assets/{asset_id}/valuations/{snapshot_id}` for an immutable dated valuation. Require `valuation_date` as a Cairo calendar date, `amount_minor` as a nonnegative integer and `currency`. An exact retry returns the original acknowledgement and a different payload under the same ID conflicts. Keep old snapshots, including when a newly added valuation is backdated.
+- `GET /v1/assets` provides metadata and each asset's latest dated snapshot or null. `GET /v1/assets/{asset_id}/valuations` returns paged snapshot history. Order valuations by date with durable commit order as the tie-breaker. Scope asset cursors to the asset store and apply staged pages with their checkpoints in one local transaction.
+
+Display readily available reserves separately from less liquid assets, and keep subtotals in the original currencies. Values stay dated snapshots. Asset creation and valuation changes never write income, expense or transfer events. Queue asset metadata and snapshots offline in dependency order, and protect unacknowledged edits when an endpoint changes.
+
+## Joint acceptance
+
+- A legacy cash entry survives migration, retains its identity and replays with the same acknowledgement.
+- Salary, a purchase and its partial refund contribute only to the correct period and currency totals. A transfer and asset revaluation contribute nothing to those totals.
+- Losing acknowledgement after commit and restarting the phone produces one row per stable ID for income events, linked refunds and valuations.
+- An unvalued asset remains visible. Historical snapshots remain available after revaluation. USD amounts and totals stay separate from EGP.
