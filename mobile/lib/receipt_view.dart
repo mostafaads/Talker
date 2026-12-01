@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'ledger.dart';
+import 'receipt_approval_page.dart';
 import 'receipt_backup_page.dart';
 
 const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
@@ -14,10 +15,14 @@ class ReceiptInboxView extends StatefulWidget {
     super.key,
     this.backupEndpoint,
     this.backupToken = '',
+    this.expenses = const [],
+    this.syncApprovals,
   });
 
   final Uri? backupEndpoint;
   final String backupToken;
+  final List<LedgerEntry> expenses;
+  final Future<void> Function()? syncApprovals;
 
   @override
   State<ReceiptInboxView> createState() => _ReceiptInboxViewState();
@@ -146,6 +151,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   path: items[index]['path'] as String?,
                   backupEndpoint: widget.backupEndpoint,
                   backupToken: widget.backupToken,
+                  expenses: widget.expenses,
+                  syncApprovals: widget.syncApprovals,
                   received: DateTime.fromMillisecondsSinceEpoch(
                     items[index]['receivedAt'] as int,
                     isUtc: true,
@@ -172,6 +179,8 @@ class _ReceiptTile extends StatelessWidget {
     required this.fromCamera,
     required this.backupEndpoint,
     required this.backupToken,
+    required this.expenses,
+    required this.syncApprovals,
   });
   final String id;
   final String? path;
@@ -180,6 +189,8 @@ class _ReceiptTile extends StatelessWidget {
   final bool fromCamera;
   final Uri? backupEndpoint;
   final String backupToken;
+  final List<LedgerEntry> expenses;
+  final Future<void> Function()? syncApprovals;
 
   @override
   Widget build(BuildContext context) {
@@ -222,6 +233,22 @@ class _ReceiptTile extends StatelessWidget {
                       appBar: AppBar(
                         title: Text(label),
                         actions: [
+                          IconButton(
+                            icon: const Icon(Icons.fact_check_outlined),
+                            tooltip: 'Approve receipt',
+                            onPressed: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => ReceiptApprovalPage(
+                                  channel: receiptChannel,
+                                  evidenceId: id,
+                                  endpoint: backupEndpoint,
+                                  expenses: expenses,
+                                  onSaved: syncApprovals ?? () async {},
+                                ),
+                              ),
+                            ),
+                          ),
+
                           IconButton(
                             icon: const Icon(Icons.cloud_upload_outlined),
                             tooltip: 'Back up receipt',

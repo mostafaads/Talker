@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'app_theme.dart';
 import 'cash_flow_page.dart';
 import 'ledger.dart';
+import 'receipt_approval_sync.dart';
 import 'receipt_view.dart';
 import 'safety_net.dart';
 import 'spending_view.dart';
@@ -124,6 +125,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           : token.isNotEmpty && !RegExp(r'^[!-~]{32,}$').hasMatch(token)
           ? 'Enter the desktop sync token'
           : await _sync.run(endpoint, token);
+      if (endpoint?.scheme == 'https' && widget.outbox is AndroidOutbox) {
+        await const ReceiptApprovalSync(receiptChannel).run(endpoint!, token);
+      }
       if (mounted) setState(() => _connection = connection);
       await _refresh();
     } catch (_) {
@@ -225,6 +229,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               key: ValueKey(_receiptRevision),
               backupEndpoint: desktopEndpoint(_desktop.text, debug: false),
               backupToken: _token.text.trim(),
+              expenses: _entries ?? const [],
+              syncApprovals: _check,
             ),
             _ when entries == null => Center(
               child: _localError

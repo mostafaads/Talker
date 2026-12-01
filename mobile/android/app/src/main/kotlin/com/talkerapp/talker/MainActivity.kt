@@ -171,6 +171,35 @@ class MainActivity : FlutterActivity() {
                             readReceiptText(id, call.argument<String>("language") ?: "mixed", result)
                         }
                     }
+
+                    "approveEvidence", "approvalState", "dueApprovals", "updateApproval" -> receiptWorker.execute {
+                        try {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val id = call.argument<String>("id")
+                            val value = when (call.method) {
+                                "approveEvidence" -> receipts.approve(
+                                    checkNotNull(id),
+                                    origin,
+                                    call.argument<String>("merchant"),
+                                    call.argument<String>("date"),
+                                    call.argument<String>("currency"),
+                                    call.argument<Number>("amount")?.toLong(),
+                                    call.argument<String>("transactionId"),
+                                )
+                                "approvalState" -> receipts.approvalState(checkNotNull(id), origin)
+                                "dueApprovals" -> receipts.dueApprovals(origin)
+                                else -> receipts.updateApproval(
+                                    checkNotNull(id), origin,
+                                    call.argument<Boolean>("candidateSent") == true,
+                                    checkNotNull(call.argument<String>("state")),
+                                    call.argument<Boolean>("postpone") == true,
+                                )
+                            }
+                            runOnUiThread { result.success(if (value is Unit) null else value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("RECEIPTS", "Could not access receipt approval", null) }
+                        }
+                    }
                     "list" -> receiptWorker.execute {
                         try {
                             val pending = receipts.list()

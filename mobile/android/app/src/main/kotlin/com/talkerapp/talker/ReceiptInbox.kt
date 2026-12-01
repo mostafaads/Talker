@@ -11,10 +11,16 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal class ReceiptInbox(private val context: Context) :
-    SQLiteOpenHelper(context, "receipt-inbox.db", null, 2) {
+    SQLiteOpenHelper(context, "receipt-inbox.db", null, 3) {
 
     private val directory by lazy {
         File(context.noBackupFilesDir, "receipt-inbox").apply {
@@ -35,12 +41,113 @@ internal class ReceiptInbox(private val context: Context) :
             )
             """.trimIndent(),
         )
+        createApprovals(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        check(oldVersion == 1 && newVersion == 2)
-        db.execSQL("ALTER TABLE receipt ADD COLUMN capture_kind TEXT NOT NULL DEFAULT 'manual_share'")
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE receipt ADD COLUMN capture_kind TEXT NOT NULL DEFAULT 'manual_share'")
+        }
+        if (oldVersion < 3) createApprovals(db)
     }
+
+    private fun createApprovals(db: SQLiteDatabase) {
+        db.execSQL(
+                        """
+            CREATE TABLE receipt_approval (
+                id TEXT NOT NULL,
+                origin TEXT NOT NULL,
+                candidate TEXT NOT NULL,
+                decision TEXT,
+                candidate_sent INTEGER NOT NULL DEFAULT 0,
+                state TEXT NOT NULL DEFAULT 'queued',
+                retry_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (id, origin)
+            )
+            """.trimIndent(),
+        )
+    }
+
+    fun approve(
+        id: String, origin: String, merchant: String?, date: String?,
+        currency: String?, amount: Long?, transactionId: String?,
+    ) {
+        writableDatabase.rawQuery(
+            "SELECT sha256, received_at, capture_kind FROM receipt WHERE id = ?", arrayOf(id),
+        ).use { row ->
+            check(row.moveToFirst())
+            val source = row.getString(2)
+            require(source in setOf("manual_share", "camera_photo", "screenshot"))
+            val details = JSONObject()
+            for (key in listOf("tax_minor", "discount_minor", "fees_minor", "line_items", "payment_hint")) {
+                details.put(key, JSONObject.NULL)
+            }
+            details.put("merchant", merchant ?: JSONObject.NULL)
+            details.put("receipt_date", date ?: JSONObject.NULL)
+            details.put("currency", currency ?: JSONObject.NULL)
+            details.put("total_minor", amount ?: JSONObject.NULL)
+            val candidate = JSONObject()
+                .put("schema_version", 1)
+                .put("evidence_id", id)
+                .put("sha256", row.getString(0))
+                .put("source", source)
+                .put("captured_at", JSONObject.NULL)
+                .put("staged_at", utc(row.getLong(1)))
+                .put("assessment", JSONObject().put("classification", "needs_review")
+                    .put("confidence", JSONObject.NULL).put("quality_flags", JSONArray()))
+                .put("extraction", details)
+            val approved = JSONObject().put("approved", true).put("candidate", candidate)
+            val decision = transactionId?.let {
+                JSONObject()
+                    .put("decision_id", UUID.randomUUID().toString())
+                    .put("action", "link_existing")
+                    .put("evidence_id", id)
+                    .put("transaction_id", it)
+                    .put("decided_at", utc(System.currentTimeMillis()))
+            }
+            val insert = writableDatabase.insertWithOnConflict("receipt_approval", null, ContentValues().apply {
+                put("id", id)
+                put("origin", origin)
+                put("candidate", approved.toString())
+                put("decision", decision?.toString())
+            }, SQLiteDatabase.CONFLICT_IGNORE)
+            check(insert != -1L || approvalState(id, origin) != null)
+        }
+    }
+
+    fun approvalState(id: String, origin: String): String? = readableDatabase.rawQuery(
+        "SELECT state FROM receipt_approval WHERE id = ? AND origin = ?", arrayOf(id, origin),
+    ).use { rows -> if (rows.moveToFirst()) rows.getString(0) else null }
+
+    fun dueApprovals(origin: String): List<Map<String, Any?>> = readableDatabase.rawQuery(
+        "SELECT id, candidate, decision, candidate_sent FROM receipt_approval " +
+            "WHERE origin = ? AND state = 'queued' AND retry_at <= ? ORDER BY retry_at, id LIMIT 10",
+        arrayOf(origin, System.currentTimeMillis().toString()),
+    ).use { rows ->
+        buildList {
+            while (rows.moveToNext()) {
+                add(mapOf(
+                    "id" to rows.getString(0),
+                    "candidate" to rows.getString(1),
+                    "decision" to rows.getString(2),
+                    "candidateSent" to (rows.getInt(3) == 1),
+                ))
+            }
+        }
+    }
+
+    fun updateApproval(id: String, origin: String, candidateSent: Boolean, state: String, postpone: Boolean) {
+        require(state in setOf("queued", "sent", "blocked"))
+        check(writableDatabase.update("receipt_approval", ContentValues().apply {
+            put("candidate_sent", if (candidateSent) 1 else 0)
+            put("state", state)
+            put("retry_at", if (postpone) System.currentTimeMillis() + 30000 else 0L)
+        }, "id = ? AND origin = ?", arrayOf(id, origin)) == 1)
+    }
+
+    private fun utc(millis: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }.format(Date(millis))
 
     fun receive(uri: Uri, captureKind: String = "manual_share"): Boolean {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)

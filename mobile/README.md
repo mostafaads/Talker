@@ -33,3 +33,9 @@ Use **Take receipt photo** in Review to open the phone's camera. Talker gives th
 Enter the HTTPS desktop URL and sync token in **Sync**. Open an image in **Review**, tap **Back up receipt**, then **Back up this receipt**. Talker uses Wi-Fi by default. Enable **Allow mobile data for backups** to use cellular data as well.
 
 If a transfer stops, reopen the same receipt with the same desktop URL and tap **Resume backup**. Talker reuses its local transfer ID and continues from the desktop's durable byte offset. The image stays on the phone after success. This screen verifies the desktop's receipt against the image identity, size and original SHA-256. Backups in this build start and resume from the receipt screen.
+
+## Approve receipt details
+
+Set the HTTPS desktop address in **Sync**. Open a receipt in **Review** and choose **Approve receipt**. Enter the merchant, date, currency and total you can verify. Leave unknown fields blank. Select a confirmed expense if this image belongs to one already recorded.
+
+Talker saves the approval locally even when the configured desktop is offline. During foreground sync it sends only the approved metadata and any chosen link. The link attaches the receipt to an existing expense. Use the separate backup action to send the original image.

@@ -68,3 +68,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Flutter analysis and all 19 tests passed. The archive regression covers pause after a committed chunk, resume at the desktop offset, rejection of a mismatched receipt and exact replay. A separate loopback run against desktop archive commit 51540ac uploaded synthetic bytes in multiple chunks and restored a byte-identical file. All 18 desktop cash-flow and Safety net tests at 7510e48 also passed on this laptop.
 - This build starts and resumes uploads from the receipt screen. End-to-end phone HTTPS, network changes during a transfer and unattended backup remain future verification and integration work.
 - Built and signature-checked Talker 0.8.0 and upgraded the physical Galaxy S9 in place. Opened backup from an existing synthetic camera receipt, confirmed the HTTPS setup prompt and verified the mobile-data setting survived force-stop. Restored the original preference and verified USB stay-awake.
+
+## 2026-12-01 · Offline Android receipt approval
+
+- Added an explicit receipt approval form for merchant, date, currency and total, with an optional link to a confirmed expense. The phone freezes the approved payload and saves it in the private receipt inbox database. Unknown fields remain null.
+- Foreground sync sends approved metadata before the link decision. Missing targets keep the original decision queued, permanent rejections are shown as needing attention, and the original image remains available separately.
+- Flutter analysis and all 20 tests passed. The signed Android 0.9.0 build completed. A separate Flutter integration run against the actual desktop receipt API at 4c41278 replayed both requests and verified one approval, one link and one expense. Phone HTTPS against a deployed desktop remains to be verified.
