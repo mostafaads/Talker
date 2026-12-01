@@ -36,3 +36,8 @@
 
 - The desktop binds the minimized payload to a locally permitted source, account alias and channel. It stores no message or reference field. The Android adapter still verifies its own capture allowlist. Revocation gates candidate access without erasing prior confirmed evidence.
 - Review is append-only. A confirmed purchase link extends the canonical expense's evidence mapping without rewriting ledger values or advancing transaction checkpoints. Other candidate kinds await their reconciliation links.
+
+## 2026-12-01 · Bank reconciliation
+
+- Require a prior same-account purchase-evidence link before confirming a refund or full reversal. Treat a reversal as the existing v2 refund projection and retain the explicit reversal decision for traceability.
+- Require two currently allowed accounts with opposite transfer legs and equal original amounts and currencies. Reuse the existing v2 transfer projection. Commit the canonical event, evidence mappings and reconciliation decision together.

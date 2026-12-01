@@ -57,3 +57,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - All 46 tests passed. The new loopback tests covered minimized NBE and valU candidates, exact and conflicting replay, source and account binding, binding revocation, explicit matching, and rejection of raw message and OTP fields. Pending candidates did not change the ledger. Confirmed purchase evidence appeared on the existing export row.
 - The combined HTTPS CLI accepted the synthetic binding configuration, replayed a candidate and rejected an unapproved account while the existing archive, receipt, ledger and export checks still passed. Android bank review and any real capture remain outside this desktop test.
+
+## 2026-12-01 · Bank reconciliation review
+
+- All 49 desktop tests and the combined loopback HTTPS smoke passed. The authenticated reconciliation test verified a partial refund, an explicitly confirmed full reversal, and opposite legs of a transfer between two allowed accounts. Pending candidates leave totals unchanged. Confirmed offsets reduce spending and a confirmed transfer contributes zero.
+- Verified exact retry after restart, decision conflicts, revoked and mismatched ownership, currency and amount checks, concurrent refund limits, and rollback if the evidence link fails. Export retained original transaction IDs and the stable reviewed evidence. Android integration remains pending.

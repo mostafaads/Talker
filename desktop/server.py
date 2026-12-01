@@ -7,6 +7,7 @@ from contextlib import closing
 from datetime import date, datetime, timezone
 import desktop.assets as assets
 import desktop.bank_alert_review as bank_review
+import desktop.bank_reconciliation as bank_reconciliation
 import desktop.category_review as categories
 import desktop.ledger_export as ledger_export
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -106,6 +107,15 @@ def validate_label(value: object) -> str:
     return value
 
 
+def parse_utc_timestamp(timestamp: object) -> datetime:
+    if not isinstance(timestamp, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z",
+        timestamp,
+    ):
+        raise ValueError("Expected a UTC timestamp")
+    return datetime.fromisoformat(timestamp)
+
+
 def validate_event(value: object) -> dict:
     if not isinstance(value, dict):
         raise ValueError("Expected an event object")
@@ -119,13 +129,7 @@ def validate_event(value: object) -> dict:
     validate_id(value["event_id"])
     if value["time_zone"] != "Africa/Cairo":
         raise ValueError("Unsupported time zone")
-    timestamp = value["occurred_at"]
-    if not isinstance(timestamp, str) or not re.fullmatch(
-        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z",
-        timestamp,
-    ):
-        raise ValueError("Expected a UTC timestamp")
-    datetime.fromisoformat(timestamp)
+    parse_utc_timestamp(value["occurred_at"])
     if type(value["amount_minor"]) is not int or not 0 < value["amount_minor"] <= MAX_AMOUNT:
         raise ValueError("Invalid amount")
     currency = value["currency"]
@@ -179,41 +183,45 @@ def check_relations(db: sqlite3.Connection, event: dict, kind: str) -> None:
 
 
 def ingest(path: Path, event: dict) -> tuple[str, bool]:
+    with closing(connect(path)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        return ingest_in_transaction(db, event)
+
+
+def ingest_in_transaction(db: sqlite3.Connection, event: dict) -> tuple[str, bool]:
     payload = json.dumps(event, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
     event_id = event["event_id"]
     kind, _ = EVENT_KINDS[event["type"]]
-    with closing(connect(path)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        existing = db.execute(
-            """SELECT source_events.payload, transactions.transaction_id
-               FROM source_events JOIN transactions USING (event_id) WHERE event_id = ?""",
-            (event_id,),
-        ).fetchone()
-        if existing:
-            if existing[0] != payload:
-                original = json.loads(existing[0])
-                if kind != "expense" or {"category_id": UNCATEGORIZED, **original} != {
-                    "category_id": UNCATEGORIZED, **event,
-                }:
-                    raise EventConflict
-            return existing[1], False
-        check_relations(db, event, kind)
-        transaction_id = str(uuid4())
-        db.execute(
-            "INSERT INTO source_events VALUES (?, ?, ?)",
-            (event_id, payload, datetime.now(timezone.utc).isoformat()),
-        )
-        db.execute(
-            """INSERT INTO transactions (transaction_id, event_id, occurred_at, time_zone,
-                       label, amount_minor, currency, category_id, source, status, kind,
-                       income_source_id, refund_of_transaction_id, transfer_id, from_account_ref, to_account_ref)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?)""",
-            (transaction_id, event_id, event["occurred_at"], event["time_zone"],
-             event.get("merchant", event.get("label")), event["amount_minor"], event["currency"],
-             event.get("category_id", UNCATEGORIZED) if kind == "expense" else None,
-             event["type"], kind, event.get("income_source_id"), event.get("refund_of_transaction_id"),
-             event.get("transfer_id"), event.get("from_account_ref"), event.get("to_account_ref")),
-        )
+    existing = db.execute(
+        """SELECT source_events.payload, transactions.transaction_id
+           FROM source_events JOIN transactions USING (event_id) WHERE event_id = ?""",
+        (event_id,),
+    ).fetchone()
+    if existing:
+        if existing[0] != payload:
+            original = json.loads(existing[0])
+            if kind != "expense" or {"category_id": UNCATEGORIZED, **original} != {
+                "category_id": UNCATEGORIZED, **event,
+            }:
+                raise EventConflict
+        return existing[1], False
+    check_relations(db, event, kind)
+    transaction_id = str(uuid4())
+    db.execute(
+        "INSERT INTO source_events VALUES (?, ?, ?)",
+        (event_id, payload, datetime.now(timezone.utc).isoformat()),
+    )
+    db.execute(
+        """INSERT INTO transactions (transaction_id, event_id, occurred_at, time_zone,
+                   label, amount_minor, currency, category_id, source, status, kind,
+                   income_source_id, refund_of_transaction_id, transfer_id, from_account_ref, to_account_ref)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, ?, ?, ?)""",
+        (transaction_id, event_id, event["occurred_at"], event["time_zone"],
+         event.get("merchant", event.get("label")), event["amount_minor"], event["currency"],
+         event.get("category_id", UNCATEGORIZED) if kind == "expense" else None,
+         event["type"], kind, event.get("income_source_id"), event.get("refund_of_transaction_id"),
+         event.get("transfer_id"), event.get("from_account_ref"), event.get("to_account_ref")),
+    )
     return transaction_id, True
 
 
@@ -574,7 +582,37 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
+        def reconcile_bank_alert(self, decision_id: str) -> None:
+            if bank_sources is None:
+                self.respond(404, {"error": "not_found"})
+                return
+            if not self.authorized() or not self.json_request():
+                return
+            try:
+                bank_review.validate_id(decision_id)
+                body = bank_reconciliation.validate_body(self.read_json())
+                occurred = parse_utc_timestamp(body["occurred_at"])
+                with closing(connect(database)) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    result, created = bank_reconciliation.commit(
+                        db, decision_id, body, occurred, bank_sources, ingest_in_transaction,
+                    )
+            except bank_review.ReviewError as error:
+                self.respond(error.status, {"error": error.code})
+                return
+            except (ValueError, TimeoutError):
+                self.respond(400, {"error": "invalid_bank_reconciliation"})
+                return
+            except (sqlite3.Error, ZoneInfoNotFoundError):
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def do_PUT(self) -> None:
+            reconciliation = re.fullmatch(r"/v1/bank-reconciliation/([^/?]+)", self.path)
+            if reconciliation:
+                self.reconcile_bank_alert(reconciliation[1])
+                return
             bank = re.fullmatch(r"/v1/(bank-alerts|bank-alert-decisions)/([^/?]+)", self.path)
             if bank:
                 self.handle_bank_review(bank[1], bank[2], write=True)
@@ -628,6 +666,7 @@ def create_server(
                     db.execute("BEGIN")
                     records = ledger_export.ledger_records(db, start, end)
                     ledger_export.add_evidence_links(db, records, "bank_alert_decisions")
+                    ledger_export.add_evidence_links(db, records, "bank_reconciliation_links")
                 if receipts is not None and records:
                     with closing(receipts.connect()) as db:
                         db.execute("BEGIN")

@@ -68,4 +68,5 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Desktop bank reconciliation handoff
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-reconciliation`. Publish the [bank reconciliation contract](BANK_RECONCILIATION.md) and synthetic wire examples.
-- [ ] **Second desktop** (@mostafaads) · Verify explicit reconciliation, exact retry, ownership and amount constraints, and ledger contributions.
+- [x] **Second desktop** (@mostafaads) · Verify explicit reconciliation, exact retry, ownership and amount constraints, and ledger contributions.
+- [ ] **Primary laptop** · Integrate the [bank reconciliation contract](https://github.com/mostafaads/Talker/pull/25) after the synthetic alert review flow. Verify pending candidates, reviewed refunds and paired transfers with the shared fixture.

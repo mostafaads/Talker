@@ -81,8 +81,8 @@ def ledger_records(db: sqlite3.Connection, start: date, end: date) -> list[dict]
 
 
 def add_evidence_links(db: sqlite3.Connection, records: list[dict], table: str) -> None:
-    # The caller selects one of the two known link stores, never a user-provided table.
-    if table not in ("bank_alert_decisions", "receipt_link"):
+    # The caller selects from the known link stores.
+    if table not in ("bank_alert_decisions", "bank_reconciliation_links", "receipt_link"):
         raise ValueError("Unknown evidence link store")
     by_id = {record["transaction_id"]: set(record["evidence_ids"]) for record in records}
     transaction_ids = list(by_id)

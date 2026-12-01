@@ -150,7 +150,9 @@ def is_match(row, candidate: dict, cairo: ZoneInfo | None) -> bool:
 def review(db: sqlite3.Connection, evidence_id: str, bindings: dict) -> dict:
     candidate = candidate_row(db, evidence_id, bindings)
     decision = db.execute(
-        "SELECT action, transaction_id FROM bank_alert_decisions WHERE evidence_id = ?", (evidence_id,),
+        """SELECT action, transaction_id FROM bank_alert_decisions WHERE evidence_id = ?
+           UNION ALL SELECT 'link_existing', transaction_id FROM bank_reconciliation_links WHERE evidence_id = ?""",
+        (evidence_id, evidence_id),
     ).fetchone()
     status = "pending" if decision is None else ("linked" if decision[0] == "link_existing" else "dismissed")
     matches = []
@@ -189,7 +191,11 @@ def decide(db: sqlite3.Connection, decision_id: str, body: dict, bindings: dict)
             raise ReviewError(409, "bank_decision_id_conflict")
     else:
         candidate = candidate_row(db, evidence_id, bindings)
-        if db.execute("SELECT 1 FROM bank_alert_decisions WHERE evidence_id = ?", (evidence_id,)).fetchone():
+        if db.execute(
+            """SELECT 1 FROM bank_alert_decisions WHERE evidence_id = ?
+               UNION ALL SELECT 1 FROM bank_reconciliation_evidence WHERE evidence_id = ?""",
+            (evidence_id, evidence_id),
+        ).fetchone():
             raise ReviewError(409, "bank_alert_already_reviewed")
         if action == "link_existing":
             if candidate["kind"] != "purchase":
