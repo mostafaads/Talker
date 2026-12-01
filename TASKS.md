@@ -10,9 +10,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-alert-review`. Use the existing synthetic bank-alert fixtures to publish and implement an authenticated review contract for minimized alert candidates. Verify exact replay, source and ownership checks, matched evidence, and rejection of raw message text, OTPs and unreviewed ledger writes. Keep transfers, reversals and refunds as review candidates until the required links are confirmed.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads). The S9 passed synthetic HTTPS receipt approval, linking, interrupted backup resume, byte-identical restore and the linked export with [the combined desktop service](https://github.com/mostafaads/Talker/pull/23). A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route. Next integrate the Android bank-alert review flow after the desktop delivers the contract.
-- [Android category review](https://github.com/mostafaads/Talker/pull/20) passed live correction, retry and undo on the S9. [Android export](https://github.com/mostafaads/Talker/pull/22) passed physical CSV save and cancellation. [Desktop export](https://github.com/mostafaads/Talker/pull/21) passed read-back of all three formats.
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-reconciliation`. Publish and test the review contract for matching a refund or reversal to its original expense and pairing an internal transfer's two owner-confirmed account legs. Require explicit review. Verify exact replay, conflicts, currency and amount checks, source ownership, and exclusion of unconfirmed items from ledger totals.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-bank-alert-review`. Integrate [desktop bank-alert review](https://github.com/mostafaads/Talker/pull/24) with Android using synthetic candidates. Verify persisted evidence and decision IDs, explicit matching and dismissal, and recovery after interruption. Enrollment and real native capture need separate device and provider verification.
+- The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore with the [combined backend](https://github.com/mostafaads/Talker/pull/23). A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
 
