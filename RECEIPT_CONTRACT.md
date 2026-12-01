@@ -39,4 +39,14 @@ The desktop extraction path accepts a normalized OCR transcript in memory. Its f
 
 Matching uses the confirmed expense's merchant, Cairo calendar date, currency and total. The ledger caller supplies the local date. Missing information produces no proposal. Multiple eligible rows are returned for review. A proposal never changes the ledger.
 
-Send one confirmed decision per evidence item, with `decision_id` (stable UUIDv4), `evidence_id`, `transaction_id`, `action` equal to `link_existing`, and `decided_at` in UTC. The desktop must verify the referenced expense and owner approval before calling its link store. The store resolves aliases to the canonical evidence ID, persists the append-only decision and accepts an exact retry without writing it twice. Reusing a decision ID for a different link conflicts. The ledger transaction is unchanged. The HTTP endpoint and Android approval wiring can use this payload after joint review.
+Send one confirmed decision per evidence item, with `decision_id` (stable UUIDv4), `evidence_id`, `transaction_id`, `action` equal to `link_existing`, and `decided_at` in UTC. The desktop must verify the referenced expense and owner approval before calling its link store. The store resolves aliases to the canonical evidence ID, persists the append-only decision and accepts an exact retry without writing it twice. Reusing a decision ID for a different link conflicts. The ledger transaction is unchanged. Android can use this payload after joint review.
+
+## Authenticated HTTP exchanges
+
+Enable the receipt sidecar with `python -m desktop.server --receipt-db data/receipts.sqlite3`. The listener stays on IPv4 loopback by default and uses the existing bearer token. Non-loopback binds require TLS. The receipt routes are available only when the sidecar is configured.
+
+- `POST /v1/receipt-candidates` takes JSON with `approved: true` and the minimized `candidate` envelope. Return the canonical `evidence_id`, with 201 for a first approval and 200 for an exact replay or second alias of the same bytes. The server rejects raw OCR and unapproved candidates.
+- `POST /v1/receipt-decisions` takes the link payload above. The server checks that the evidence was approved and the target is an existing confirmed expense before a new link. It returns `decision_id` and `transaction_id`, with 201 for a committed decision and 200 for an exact replay.
+- A changed submission or decision under the same ID returns 409 `receipt_conflict`. A missing approved evidence item or confirmed expense returns 404 `receipt_target_missing`. Retain the pending decision and retry with the same ID after its dependency arrives. Invalid payloads return 400, and transient storage errors return 503.
+
+See the [receipt HTTP fixture](tests/fixtures/receipt_http.json) for complete requests, responses and a server restart.
