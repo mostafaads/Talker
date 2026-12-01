@@ -117,6 +117,15 @@ internal class ReceiptInbox(private val context: Context) :
         if (rows.moveToFirst()) File(directory, rows.getString(0)).takeIf(File::isFile) else null
     }
 
+    fun backupSource(id: String): Map<String, Any>? = readableDatabase.rawQuery(
+        "SELECT filename, size_bytes, sha256 FROM receipt WHERE id = ?", arrayOf(id),
+    ).use { rows ->
+        if (!rows.moveToFirst()) return@use null
+        val file = File(directory, rows.getString(0))
+        if (!file.isFile) return@use null
+        mapOf("path" to file.absolutePath, "bytes" to rows.getLong(1), "sha256" to rows.getString(2))
+    }
+
     fun list(): List<Map<String, Any?>> {
         // A complete file may exist if Android stopped before the SQLite insert.
         val db = writableDatabase

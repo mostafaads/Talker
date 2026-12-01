@@ -3,6 +3,8 @@ package com.talkerapp.talker
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
@@ -13,11 +15,13 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val cashFlow by lazy { CashFlowCache(applicationContext) }
+    private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
@@ -173,6 +177,51 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.success(pending) }
                         } catch (_: Exception) {
                             runOnUiThread { result.error("RECEIPTS", "Could not read the inbox", null) }
+                        }
+                    }
+                    "backupSettings" -> result.success(backupPreferences.getBoolean("mobileData", false))
+                    "backupAllowData" -> result.success(
+                        backupPreferences.edit().putBoolean("mobileData", call.argument<Boolean>("allow") == true).commit(),
+                    )
+                    "backupNetworkAllowed" -> {
+                        val manager = getSystemService(ConnectivityManager::class.java)
+                        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+                        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+                        val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                        val allowData = backupPreferences.getBoolean("mobileData", false)
+                        result.success(if (allowData) wifi || cellular else wifi && !cellular && !vpn)
+                    }
+                    "backupStatus", "backupPrepare", "backupVerified" -> receiptWorker.execute {
+                        try {
+                            val id = checkNotNull(call.argument<String>("id"))
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val prefix = "$id|$origin"
+                            val transferKey = "$prefix|transfer"
+                            val verifiedKey = "$prefix|verified"
+                            val value: Any? = when (call.method) {
+                                "backupStatus" -> mapOf(
+                                    "verified" to backupPreferences.getString(verifiedKey, null),
+                                    "pending" to backupPreferences.contains(transferKey),
+                                )
+                                "backupPrepare" -> {
+                                    val source = checkNotNull(receipts.backupSource(id))
+                                    val transferId = backupPreferences.getString(transferKey, null)
+                                        ?: UUID.randomUUID().toString().also {
+                                            check(backupPreferences.edit().putString(transferKey, it).commit())
+                                        }
+                                    source + ("transferId" to transferId)
+                                }
+                                else -> {
+                                    check(backupPreferences.contains(transferKey))
+                                    val verified = checkNotNull(call.argument<String>("verified"))
+                                    check(backupPreferences.edit().putString(verifiedKey, verified).commit())
+                                    null
+                                }
+                            }
+                            runOnUiThread { result.success(value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("BACKUP", "Could not access the local backup record", null) }
                         }
                     }
                     else -> result.notImplemented()

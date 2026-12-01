@@ -5,11 +5,19 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'ledger.dart';
+import 'receipt_backup_page.dart';
 
 const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
 
 class ReceiptInboxView extends StatefulWidget {
-  const ReceiptInboxView({super.key});
+  const ReceiptInboxView({
+    super.key,
+    this.backupEndpoint,
+    this.backupToken = '',
+  });
+
+  final Uri? backupEndpoint;
+  final String backupToken;
 
   @override
   State<ReceiptInboxView> createState() => _ReceiptInboxViewState();
@@ -136,6 +144,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   key: ValueKey(items[index]['id']),
                   id: items[index]['id'] as String,
                   path: items[index]['path'] as String?,
+                  backupEndpoint: widget.backupEndpoint,
+                  backupToken: widget.backupToken,
                   received: DateTime.fromMillisecondsSinceEpoch(
                     items[index]['receivedAt'] as int,
                     isUtc: true,
@@ -160,12 +170,16 @@ class _ReceiptTile extends StatelessWidget {
     required this.received,
     required this.bytes,
     required this.fromCamera,
+    required this.backupEndpoint,
+    required this.backupToken,
   });
   final String id;
   final String? path;
   final DateTime received;
   final int bytes;
   final bool fromCamera;
+  final Uri? backupEndpoint;
+  final String backupToken;
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +219,25 @@ class _ReceiptTile extends StatelessWidget {
               : () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
                     builder: (context) => Scaffold(
-                      appBar: AppBar(title: Text(label)),
+                      appBar: AppBar(
+                        title: Text(label),
+                        actions: [
+                          IconButton(
+                            icon: const Icon(Icons.cloud_upload_outlined),
+                            tooltip: 'Back up receipt',
+                            onPressed: () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) => ReceiptBackupPage(
+                                  channel: receiptChannel,
+                                  id: id,
+                                  endpoint: backupEndpoint,
+                                  token: backupToken,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       bottomNavigationBar: SafeArea(
                         minimum: const EdgeInsets.all(20),
                         child: FilledButton.icon(

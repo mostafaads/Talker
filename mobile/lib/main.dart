@@ -221,7 +221,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
           constraints: const BoxConstraints(maxWidth: 680),
           child: switch (_tab) {
             3 => _buildSync(status),
-            2 => ReceiptInboxView(key: ValueKey(_receiptRevision)),
+            2 => ReceiptInboxView(
+              key: ValueKey(_receiptRevision),
+              backupEndpoint: desktopEndpoint(_desktop.text, debug: false),
+              backupToken: _token.text.trim(),
+            ),
             _ when entries == null => Center(
               child: _localError
                   ? OutlinedButton(

@@ -27,3 +27,9 @@ From Gallery or Files, share a PNG or JPEG to Talker. The Review tab opens with 
 This intake stage leaves the source image in place and adds nothing to the ledger. The app accepts images up to 15 MiB. Open an inbox image and select **Read text** to read text directly on the phone without a desktop connection. Choose **Arabic only** when the default English and Arabic setting misses an Arabic line. The text stays in the preview. Check it against the original image before using it. Structured suggestions, approval, matching and the verified Gallery move follow in the receipt pipeline.
 
 Use **Take receipt photo** in Review to open the phone's camera. Talker gives the camera access to one private output file. A completed photo joins the offline inbox and is labelled **Camera photo**. If staging fails, Talker keeps the photo in private storage and offers **Retry saved photo**. Automatic detection of photos taken outside Talker is a separate opt-in task.
+
+## Back up a receipt
+
+Enter the HTTPS desktop URL and sync token in **Sync**. Open an image in **Review**, tap **Back up receipt**, then **Back up this receipt**. Talker uses Wi-Fi by default. Enable **Allow mobile data for backups** to use cellular data as well.
+
+If a transfer stops, reopen the same receipt with the same desktop URL and tap **Resume backup**. Talker reuses its local transfer ID and continues from the desktop's durable byte offset. The image stays on the phone after success. This screen verifies the desktop's receipt against the image identity, size and original SHA-256. Backups in this build start and resume from the receipt screen.
