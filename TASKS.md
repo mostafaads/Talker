@@ -30,3 +30,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+
+## Desktop cash-flow handoff
+
+- [x] **Second desktop** (@mostafaads) · \`feature/desktop-cashflow-assets\`. Serve the authenticated v2 feed and reusable income sources. Desktop loopback tests verified expense-only v1, independent checkpoint reset, and the published EGP and USD totals.
+- [ ] **Primary laptop** · Integrate the Android reader and income-source queue against the live desktop routes, then verify restart and resumed paging on the S9.
+- [ ] **Second desktop** (@mostafaads) · \`feature/desktop-cashflow-assets\`. Serve asset metadata and immutable valuation snapshots with replay, revision checks and paged history.

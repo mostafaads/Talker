@@ -1,6 +1,6 @@
 # Proposed cash-flow and safety-net API
 
-This is the desktop handoff for review with the primary laptop. [Synthetic contract fixtures](tests/fixtures/cashflow_contract.json) cover the legacy path, lost acknowledgements, linked refunds, transfers and mixed currencies. Implementation and UI wiring follow agreement on this contract.
+The desktop implements the transaction feed, event relations and income-source routes. The Safety net HTTP exchanges below specify the asset increment. [Synthetic contract fixtures](tests/fixtures/cashflow_contract.json) cover the legacy path, lost acknowledgements, linked refunds, transfers and mixed currencies.
 
 ## Compatibility and transaction kinds
 

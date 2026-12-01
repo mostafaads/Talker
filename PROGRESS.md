@@ -17,3 +17,9 @@
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
+
+## 2026-12-01 · Live cash-flow feed
+
+- On the desktop cash-flow branch, ran all 13 ledger base tests from PR #5 before implementing the feed. All 16 tests then passed with the live feed and income-source routes.
+- The loopback fixture produced EGP 1,000 income, EGP 150 spending and EGP 850 net. USD 125 remained separate. The v1 feed stayed expense-only, cross-version cursors reset, and a migrated v1 checkpoint and event replay retained their original identities.
+- Verified source prerequisites, exact replay, conflicting changes and a concurrent refund limit. The primary laptop can now integrate the Android feed and reusable income sources. The live Android integration and independent PR review are pending.

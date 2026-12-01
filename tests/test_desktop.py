@@ -9,13 +9,14 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from desktop.server import MIGRATIONS, connect, create_server, ingest, ledger_page, migrate
+from desktop.server import MIGRATIONS, connect, create_server, encode_cursor, ingest, ledger_page, migrate
 
 TOKEN = "synthetic-test-token-aaaaaaaaaaaaaaaa"
 FIXTURES = Path(__file__).with_name("fixtures")
 FIXTURE = json.loads(
     (FIXTURES / "manual_cash.json").read_text(encoding="utf-8")
 )
+CASHFLOW = json.loads((FIXTURES / "cashflow_contract.json").read_text(encoding="utf-8"))
 
 
 class DesktopTest(unittest.TestCase):
@@ -48,7 +49,7 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual(self.request("POST", "/v1/events", FIXTURE, token="wrong")[0], 401)
         migrate(self.path)
         with closing(connect(self.path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (3,))
             self.assertEqual(db.execute("SELECT COUNT(*) FROM source_events").fetchone(), (0,))
 
     def test_concurrent_duplicate_retries_and_conflict(self):
@@ -64,7 +65,7 @@ class DesktopTest(unittest.TestCase):
             self.assertEqual(db.execute("SELECT COUNT(*) FROM source_events").fetchone(), (1,))
             self.assertEqual(
                 db.execute(
-                    """SELECT transaction_id, merchant, amount_minor, currency, occurred_at,
+                    """SELECT transaction_id, label, amount_minor, currency, occurred_at,
                               time_zone, status FROM transactions"""
                 ).fetchall(),
                 [(acknowledgements[0]["transaction_id"], FIXTURE["merchant"], 29705, "EGP",
@@ -133,6 +134,118 @@ class DesktopTest(unittest.TestCase):
             self.request("GET", exchanges["second_page"]["path"]),
             (200, exchanges["second_page"]["response"]["body"]),
         )
+
+    def test_live_cashflow_fixture(self):
+        cases = CASHFLOW["event_cases"]
+        events = {case["name"]: case["request"] for case in cases}
+        exchanges = CASHFLOW["http_exchanges"]
+
+        def exchange(name):
+            case = exchanges[name]
+            status, body = self.request(case["method"], case["path"], case.get("request"))
+            self.assertEqual((status, body), (case["response"]["status"], case["response"]["body"]))
+
+        self.assertEqual(self.request("GET", "/v2/transactions", token=None)[0], 401)
+        self.assertEqual(self.request("GET", "/v1/income-sources", token=None)[0], 401)
+        self.assertEqual(self.request("PUT", exchanges["income_source_create"]["path"],
+                                      {"label": "Synthetic blocked source"}, token=None)[0], 401)
+        self.assertEqual(self.submit(events["salary_offline_replay"]),
+                         (409, {"error": "relation_not_ready"}))
+        exchange("refund_dependency_pending")
+        exchange("income_source_create")
+        exchange("income_source_replay")
+        self.assertEqual(self.request("PUT", exchanges["income_source_create"]["path"],
+                                      {"label": "Synthetic changed source"}),
+                         (409, {"error": "income_source_id_conflict"}))
+        other_source = CASHFLOW["income_sources"][1]
+        self.assertEqual(self.request("PUT", "/v1/income-sources/" + other_source["source_id"],
+                                      {"label": other_source["label"]}), (201, other_source))
+        exchange("income_source_read")
+
+        ids = [UUID(case["expected"]["transaction_id"]) for case in cases]
+        with patch("desktop.server.uuid4", side_effect=ids):
+            for case in cases:
+                expected = case["expected"]
+                body = {"event_id": case["request"]["event_id"], "transaction_id": expected["transaction_id"]}
+                self.assertEqual(self.submit(case["request"]), (expected["first_status"], body))
+                self.assertEqual(self.submit(case["request"]), (expected["replay_status"], body))
+        exchange("refund_conflicting_replay")
+
+        status, legacy = self.request("GET", "/v1/transactions")
+        self.assertEqual(status, 200)
+        self.assertEqual([row["transaction_id"] for row in legacy["records"]], [str(ids[0])])
+        self.assertNotIn("kind", legacy["records"][0])
+        status, first = self.request("GET", "/v2/transactions?limit=2")
+        self.assertEqual(status, 200)
+        self.assertTrue(first["has_more"])
+        expected_first = next(case["response"]["body"] for case in exchanges.values()
+                              if case["path"] == "/v2/transactions?limit=2")
+        self.assertEqual(first["records"], expected_first["records"])
+        status, second = self.request("GET", "/v2/transactions?after=" + first["next_cursor"])
+        self.assertEqual(status, 200)
+        self.assertFalse(second["has_more"])
+        for version, cursor in [(1, first["next_cursor"]), (2, legacy["next_cursor"])]:
+            self.assertEqual(self.request("GET", f"/v{version}/transactions?after={cursor}"),
+                             (409, {"error": "cursor_reset_required"}))
+        rows = first["records"] + second["records"]
+        self.assertEqual([row["transaction_id"] for row in rows], [str(key) for key in ids])
+        self.assertEqual([row["kind"] for row in rows], [case["expected"]["kind"] for case in cases])
+        self.assertEqual(rows[-1]["transfer_id"], events["owned_account_transfer"]["transfer_id"])
+        self.assertEqual(rows[-2]["refund_of_transaction_id"], str(ids[0]))
+        actual = {}
+        for row in rows:
+            totals = actual.setdefault(row["currency"], {"income_minor": 0, "spending_minor": 0})
+            if row["kind"] == "income":
+                totals["income_minor"] += row["amount_minor"]
+            elif row["kind"] == "expense":
+                totals["spending_minor"] += row["amount_minor"]
+            elif row["kind"] == "refund":
+                totals["spending_minor"] -= row["amount_minor"]
+        for totals in actual.values():
+            totals["net_minor"] = totals["income_minor"] - totals["spending_minor"]
+        self.assertEqual(actual, CASHFLOW["expected"]["cashflow"])
+
+    def test_refund_limit_is_atomic_and_replay_precedes_balance_check(self):
+        expense = self.submit()[1]
+        refund = {
+            **{key: FIXTURE[key] for key in ("occurred_at", "time_zone", "currency")},
+            "type": "manual_refund", "label": "Synthetic refund",
+            "refund_of_transaction_id": expense["transaction_id"], "amount_minor": 20000,
+        }
+        attempts = [{**refund, "event_id": str(uuid4())} for _ in range(2)]
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(self.submit, attempts))
+        self.assertEqual(sorted(status for status, _ in results), [201, 400])
+        winner = next(index for index, (status, _) in enumerate(results) if status == 201)
+        self.assertEqual(self.submit({**refund, "event_id": str(uuid4()), "amount_minor": 9705})[0], 201)
+        self.assertEqual(self.submit(attempts[winner]), (200, results[winner][1]))
+        self.assertEqual(self.submit({**refund, "event_id": str(uuid4()), "amount_minor": 1})[0], 400)
+
+    def test_cashflow_upgrade_retains_legacy_checkpoint(self):
+        migration_path = MIGRATIONS
+        legacy_path = Path(self.temp.name) / "v2.sqlite3"
+        with patch("desktop.server.MIGRATIONS") as migrations:
+            migrations.glob.return_value = sorted(migration_path.glob("*.sql"))[:2]
+            migrate(legacy_path)
+        with closing(connect(legacy_path)) as db, db:
+            transaction_id = str(uuid4())
+            db.execute("INSERT INTO source_events VALUES (?, ?, ?)",
+                       (FIXTURE["event_id"], json.dumps(FIXTURE), FIXTURE["occurred_at"]))
+            db.execute(
+                """INSERT INTO transactions (transaction_id, event_id, occurred_at, time_zone,
+                            merchant, amount_minor, currency, category_id, source, status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, 'uncategorized', 'manual_cash', 'confirmed')""",
+                (transaction_id, FIXTURE["event_id"], FIXTURE["occurred_at"], FIXTURE["time_zone"],
+                 FIXTURE["merchant"], FIXTURE["amount_minor"], FIXTURE["currency"]),
+            )
+            database_id = db.execute("SELECT database_id FROM ledger_identity").fetchone()[0]
+        checkpoint = encode_cursor(database_id, 1, transaction_id)
+        migrate(legacy_path)
+        self.assertEqual(ledger_page(legacy_path, None, 1)["next_cursor"], checkpoint)
+        self.assertEqual(ledger_page(legacy_path, (database_id, 1, transaction_id), 1)["records"], [])
+        self.assertEqual(ingest(legacy_path, FIXTURE), (transaction_id, False))
+        with closing(connect(legacy_path)) as db:
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_category_validation_and_replay(self):
         for category in [None, [], 1, "Groceries", "unknown"]:
