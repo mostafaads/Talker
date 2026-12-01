@@ -27,4 +27,5 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
+- [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.

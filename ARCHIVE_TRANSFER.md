@@ -17,11 +17,11 @@ The SQLite archive uses WAL and full synchronous commits. It keeps the manifest,
 
 `restore` reads validated chunks from the archive, verifies the count and hash again, and atomically publishes a new file alongside its temporary staging file on a local filesystem with hard-link support. The caller chooses a new destination in its authorized restore directory. A corrupt archive or an existing destination leaves the destination alone. The source archive and evidence ID remain intact.
 
-This local core uses synthetic bytes during verification. Authenticated encrypted transport, user-approved encrypted storage for real images, Android network policy and cleanup integration are separate from this implementation.
+The routes were verified with synthetic bytes on loopback. A non-loopback bind requires TLS. User-approved encrypted storage for real images, Android network policy and cleanup integration remain separate.
 
-## Proposed authenticated HTTP exchanges
+## Authenticated HTTP exchanges
 
-The [wire fixture](tests/fixtures/archive_transfer.json) shows the status and JSON shape for each operation plus synthetic binary examples. All routes use the shared bearer authorization and a transport approved by the owner. Production receipt delivery requires authenticated TLS. Only synthetic fixtures use loopback cleartext in development.
+Enable the archive with `python -m desktop.server --archive-db data/archive.sqlite3` and the existing bearer token. The [wire fixture](tests/fixtures/archive_transfer.json) shows the status and JSON shape for each operation plus synthetic binary examples. All routes use the shared bearer authorization and a transport approved by the owner. Production receipt delivery requires authenticated TLS. Only synthetic fixtures use loopback cleartext in development.
 
 | Method and route | Result |
 | --- | --- |
@@ -29,6 +29,6 @@ The [wire fixture](tests/fixtures/archive_transfer.json) shows the status and JS
 | `GET /v1/archive/transfers/{transfer_id}` | Return the last durable `next_offset` and `receipt` or null. Use this after a reconnect. |
 | `PATCH /v1/archive/transfers/{transfer_id}?offset=N` | Send 1 byte to 1 MiB with `application/octet-stream`. Return the current status after committing bytes or replaying an identical chunk. A gap or changed replay returns `409 archive_offset_mismatch` and the authoritative `next_offset`. |
 | `POST /v1/archive/transfers/{transfer_id}/finish` | Verify the complete byte count and checksum. Return 200 with the durable receipt and final offset, also on an exact retry. An incomplete upload returns the authoritative offset. A failed verification returns `422 archive_verification_failed` and a null receipt. |
-| `GET /v1/archive/transfers/{transfer_id}/restore` | Verify the archived bytes before returning 200 with `application/octet-stream`. Unknown IDs return 404, and unverified or corrupt archives never return a successful byte stream. |
+| `GET /v1/archive/transfers/{transfer_id}/restore` | Verify the archived bytes before returning 200 with `application/octet-stream`. Unknown IDs return 404. Unverified archives return `409 archive_unverified` and corrupt archives return `422 archive_verification_failed`. Neither returns an image stream. |
 
 A receipt contains the manifest and UTC `verified_at`. Keep original evidence through offset conflicts, outages and verification failure. The `synthetic_utf8` key in the fixture is only a JSON representation of example bytes. Actual binary requests and responses carry bytes directly. The hash mismatch fixture is an alternative to a successful finish, not a step preceding it.

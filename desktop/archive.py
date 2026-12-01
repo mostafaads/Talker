@@ -14,6 +14,14 @@ from uuid import UUID
 MAX_CHUNK_BYTES = 1024 * 1024
 
 
+class TransferNotFound(ValueError):
+    """The transfer ID is not registered."""
+
+
+class TransferUnverified(ValueError):
+    """The transfer does not have a verified receipt."""
+
+
 class TransferConflict(ValueError):
     """A stable identity was reused for different contents."""
 
@@ -100,7 +108,7 @@ class EvidenceArchive:
             "SELECT * FROM archive_transfer WHERE transfer_id = ?", (transfer_id,),
         ).fetchone()
         if row is None:
-            raise ValueError("Unknown archive transfer")
+            raise TransferNotFound("Unknown archive transfer")
         return row
 
     @staticmethod
@@ -112,7 +120,14 @@ class EvidenceArchive:
         receipt = Receipt(self.manifest(row), verified_at) if verified_at is not None else None
         return TransferStatus(row["next_offset"], receipt)
 
+    def get_status(self, transfer_id: str) -> TransferStatus:
+        with closing(self.connect()) as db:
+            return self.status(self.find(db, transfer_id))
+
     def start(self, manifest: Manifest) -> TransferStatus:
+        return self.register(manifest)[0]
+
+    def register(self, manifest: Manifest) -> tuple[TransferStatus, bool]:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             ids = (manifest.transfer_id, manifest.evidence_id)
@@ -122,12 +137,12 @@ class EvidenceArchive:
             if rows:
                 if len(rows) != 1 or self.manifest(rows[0]) != manifest:
                     raise TransferConflict("Archive transfer or evidence already has a different manifest")
-                return self.status(rows[0])
+                return self.status(rows[0]), False
             db.execute(
                 "INSERT INTO archive_transfer (transfer_id, evidence_id, byte_count, sha256) VALUES (?, ?, ?, ?)",
                 (*ids, manifest.byte_count, manifest.sha256),
             )
-            return TransferStatus(0, None)
+            return TransferStatus(0, None), True
 
     def append(self, transfer_id: str, offset: int, data: bytes) -> TransferStatus:
         if type(offset) is not int or not 0 <= offset <= 2**63 - 1:
@@ -183,7 +198,7 @@ class EvidenceArchive:
             if row["next_offset"] != manifest.byte_count:
                 raise OffsetMismatch(row["next_offset"])
             self.verify_chunks(db, manifest)
-            verified_at = datetime.now(timezone.utc).isoformat()
+            verified_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
             db.execute("UPDATE archive_transfer SET verified_at = ? WHERE transfer_id = ?",
                        (verified_at, transfer_id))
             return Receipt(manifest, verified_at)
@@ -206,7 +221,7 @@ class EvidenceArchive:
             row = self.find(db, transfer_id)
             receipt = self.status(row).receipt
             if receipt is None:
-                raise ValueError("Archive transfer has no verified receipt")
+                raise TransferUnverified("Archive transfer has no verified receipt")
             with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".talker-restore-") as work:
                 staged = Path(work) / "verified-bytes"
                 with staged.open("wb") as output:
