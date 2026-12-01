@@ -58,3 +58,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-integration`. Publish the combined service, run the complete desktop suite and smoke-test the synthetic flow over HTTPS with both sidecars.
 - [ ] **Primary laptop** · Follow the [combined verification runbook](DESKTOP_INTEGRATION.md) for the joint S9 HTTPS verification. Record receipt replay, Wi-Fi to mobile-data resume, and each export format separately.
+
+## Synthetic bank alert review handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-alert-review`. Publish the [bank review contract](BANK_ALERT_REVIEW.md) and synthetic wire exchanges.
+- [ ] **Second desktop** (@mostafaads) · Implement the authenticated inbox, explicit links and replay without automatic ledger writes.
