@@ -11,7 +11,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Current assignments
 
 - **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-ledger-exports`. Implement CSV, JSON and XLSX ledger exports using synthetic fixtures. Start with a shared export schema and sample output. Preserve stable transaction and evidence IDs, Cairo dates and original currencies. Verify range filters, refunds and transfers, safe spreadsheet cell values, and a successful import or read-back of each format.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-category-correction`. Integrate correction, undo and explicitly applied merchant suggestions with the desktop routes at `0bd3d3c`. Verify that conflicts refresh review state and that accepted changes reappear in the expense and cash-flow feeds.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-category-correction`. Integrate correction, undo and explicitly applied merchant suggestions with the desktop routes at `0bd3d3c`. The [Android category review](https://github.com/mostafaads/Talker/pull/20) passed the live S9 correction, restart, retry and undo test. Both desktop feeds kept the original IDs and amount. Pair on the Android export workflow after the desktop posts its export schema.
 - The [Android backup client](https://github.com/mostafaads/Talker/pull/17) and [offline receipt approval](https://github.com/mostafaads/Talker/pull/18) passed desktop loopback tests. Phone HTTPS and Wi-Fi to cellular transitions remain joint verification work.
 
 ## Milestone 1 · Manual cash and offline sync
