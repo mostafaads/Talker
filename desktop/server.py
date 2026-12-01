@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from contextlib import closing
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,10 +14,18 @@ from pathlib import Path
 import re
 import sqlite3
 import ssl
+from urllib.parse import parse_qs
 from uuid import UUID, uuid4
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 MAX_BODY = 8192
+DEFAULT_PAGE_SIZE = 100
+MAX_PAGE_SIZE = 200
+UNCATEGORIZED = "uncategorized"
+CATEGORIES = {
+    "groceries", "dining", "transport", "bills", "shopping", "health",
+    "entertainment", "other", UNCATEGORIZED,
+}
 EVENT_FIELDS = {
     "event_id", "type", "occurred_at", "time_zone", "merchant",
     "amount_minor", "currency",
@@ -25,6 +34,10 @@ EVENT_FIELDS = {
 
 class EventConflict(Exception):
     """An existing event ID carries different data."""
+
+
+class CursorReset(Exception):
+    """The requested checkpoint does not belong to this ledger history."""
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -60,8 +73,11 @@ def migrate(path: Path) -> None:
 
 
 def validate_event(value: object) -> dict:
-    if not isinstance(value, dict) or value.keys() != EVENT_FIELDS:
+    if not isinstance(value, dict) or value.keys() - {"category_id"} != EVENT_FIELDS:
         raise ValueError("Unexpected event fields")
+    category = value.get("category_id", UNCATEGORIZED)
+    if not isinstance(category, str) or category not in CATEGORIES:
+        raise ValueError("Unknown category")
     event_id = value["event_id"]
     if not isinstance(event_id, str):
         raise ValueError("Invalid event ID")
@@ -102,7 +118,10 @@ def ingest(path: Path, event: dict) -> tuple[str, bool]:
         ).fetchone()
         if existing:
             if existing[0] != payload:
-                raise EventConflict
+                original = json.loads(existing[0])
+                original.setdefault("category_id", UNCATEGORIZED)
+                if original != {"category_id": UNCATEGORIZED, **event}:
+                    raise EventConflict
             return existing[1], False
         transaction_id = str(uuid4())
         db.execute(
@@ -110,11 +129,80 @@ def ingest(path: Path, event: dict) -> tuple[str, bool]:
             (event_id, payload, datetime.now(timezone.utc).isoformat()),
         )
         db.execute(
-            """INSERT INTO transactions VALUES (?, ?, ?, ?, ?, ?, ?, 'manual_cash', 'confirmed')""",
+            """INSERT INTO transactions (transaction_id, event_id, occurred_at, time_zone,
+                       merchant, amount_minor, currency, category_id, source, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual_cash', 'confirmed')""",
             (transaction_id, event_id, event["occurred_at"], event["time_zone"],
-             event["merchant"], event["amount_minor"], event["currency"]),
+             event["merchant"], event["amount_minor"], event["currency"],
+             event.get("category_id", UNCATEGORIZED)),
         )
     return transaction_id, True
+
+
+def encode_cursor(database_id: str, sequence: int, anchor: str) -> str:
+    data = f"1.{database_id}.{sequence}.{anchor}".encode("ascii")
+    return urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[str, int, str]:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,124}", cursor):
+        raise ValueError("Invalid ledger cursor")
+    data = urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode("ascii")
+    match = re.fullmatch(r"1\.([0-9a-f]{32})\.(0|[1-9][0-9]{0,18})\.([0-9a-f-]{36}|-)", data)
+    if not match:
+        raise ValueError("Invalid ledger cursor")
+    database_id, position, anchor = match.groups()
+    sequence = int(position)
+    if sequence > 2**63 - 1 or (sequence == 0) != (anchor == "-"):
+        raise ValueError("Invalid ledger cursor")
+    if anchor != "-" and str(UUID(anchor)) != anchor:
+        raise ValueError("Invalid ledger cursor")
+    if encode_cursor(database_id, sequence, anchor) != cursor:
+        raise ValueError("Invalid ledger cursor")
+    return database_id, sequence, anchor
+
+
+def ledger_page(
+    path: Path, after: tuple[str, int, str] | None, limit: int,
+) -> dict:
+    with closing(connect(path)) as db:
+        db.row_factory = sqlite3.Row
+        db.execute("BEGIN")
+        identity = db.execute("SELECT database_id FROM ledger_identity WHERE singleton = 1").fetchone()
+        if identity is None:
+            raise sqlite3.DatabaseError("Ledger identity is missing")
+        database_id = identity["database_id"]
+        sequence, anchor = 0, "-"
+        if after is not None:
+            cursor_id, sequence, anchor = after
+            if cursor_id != database_id:
+                raise CursorReset
+            if sequence:
+                checkpoint = db.execute(
+                    "SELECT transaction_id FROM transaction_feed WHERE sequence = ?",
+                    (sequence,),
+                ).fetchone()
+                if checkpoint is None or checkpoint["transaction_id"] != anchor:
+                    raise CursorReset
+        rows = db.execute(
+            """SELECT feed.sequence, t.transaction_id, t.event_id, t.occurred_at, t.time_zone,
+                      t.merchant, t.amount_minor, t.currency, t.category_id, t.source, t.status
+               FROM transaction_feed AS feed JOIN transactions AS t USING (transaction_id)
+               WHERE feed.sequence > ? ORDER BY feed.sequence LIMIT ?""",
+            (sequence, limit + 1),
+        ).fetchall()
+
+    records = []
+    for row in rows[:limit]:
+        record = dict(row)
+        sequence = record.pop("sequence")
+        anchor = record["transaction_id"]
+        records.append(record)
+    return {
+        "records": records,
+        "next_cursor": encode_cursor(database_id, sequence, anchor),
+        "has_more": len(rows) > limit,
+    }
 
 
 def create_server(
@@ -146,7 +234,52 @@ def create_server(
             self.end_headers()
             self.wfile.write(data)
 
+        def authorized(self) -> bool:
+            auth = self.headers.get("Authorization", "").encode("latin-1")
+            if hmac.compare_digest(auth, expected_auth):
+                return True
+            self.respond(401, {"error": "unauthorized"})
+            return False
+
+        def transactions(self, query: str) -> None:
+            if not self.authorized():
+                return
+            try:
+                params = parse_qs(
+                    query, keep_blank_values=True, strict_parsing=True, max_num_fields=2,
+                )
+                if params.keys() - {"after", "limit"} or any(len(v) != 1 for v in params.values()):
+                    raise ValueError("Unexpected query parameters")
+            except ValueError:
+                self.respond(400, {"error": "invalid_query"})
+                return
+            limit = DEFAULT_PAGE_SIZE
+            if "limit" in params:
+                raw_limit = params["limit"][0]
+                if not re.fullmatch(r"[1-9][0-9]{0,2}", raw_limit) or int(raw_limit) > MAX_PAGE_SIZE:
+                    self.respond(400, {"error": "invalid_limit"})
+                    return
+                limit = int(raw_limit)
+            try:
+                after = decode_cursor(params["after"][0]) if "after" in params else None
+            except ValueError:
+                self.respond(400, {"error": "invalid_cursor"})
+                return
+            try:
+                page = ledger_page(database, after, limit)
+            except CursorReset:
+                self.respond(409, {"error": "cursor_reset_required"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(200, page)
+
         def do_GET(self) -> None:
+            path, _, query = self.path.partition("?")
+            if path == "/v1/transactions":
+                self.transactions(query)
+                return
             if self.path != "/health":
                 self.respond(404, {"error": "not_found"})
                 return
@@ -162,9 +295,7 @@ def create_server(
             if self.path != "/v1/events":
                 self.respond(404, {"error": "not_found"})
                 return
-            auth = self.headers.get("Authorization", "").encode("latin-1")
-            if not hmac.compare_digest(auth, expected_auth):
-                self.respond(401, {"error": "unauthorized"})
+            if not self.authorized():
                 return
             if self.headers.get_content_type() != "application/json":
                 self.respond(415, {"error": "expected_json"})

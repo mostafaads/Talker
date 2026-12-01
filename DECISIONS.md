@@ -9,3 +9,9 @@
 - Run a foreground sync poll with persisted per-event backoff for transient ingestion failures. On health check failure, leave the queue untouched and try again on the next foreground poll. Show permanent API rejections as blocked so later events can proceed. Blocked records stay in SQLite for a future review workflow.
 - Keep connection details in memory for this prototype. Accept HTTPS with system certificate validation for non-loopback connections and allow debug cleartext only at IPv4 loopback for ADB reverse. Use environment-supplied bearer auth and avoid printing headers or event payloads in server logs. Persistent device credentials and encrypted exports are later work.
 - Track source, coordination documents and synthetic fixtures in Git. Keep the supplied handoff in the local workspace. Use a private GitHub repository and short-lived branches for coordination between the two machines.
+
+## 2026-11-30 · Desktop ledger contract
+
+- Preserve the original manual cash event and acknowledgement. Treat an absent category and an explicit `uncategorized` as equivalent for replay. A changed category on the same event is a conflict. Category corrections will need a separate revision and incremental-read contract.
+- Page by an append-only SQLite sequence generated in the same commit as each transaction. This keeps backdated arrivals visible and avoids relying on timestamps or SQLite's implicit row IDs for checkpoints.
+- Bind each opaque cursor to the local database identity and its last transaction. A replaced database or a restored copy without the checkpoint returns `cursor_reset_required` so the phone can refresh its downloaded ledger while keeping unsent events.
