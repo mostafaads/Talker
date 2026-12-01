@@ -93,3 +93,5 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added the debug synthetic alert inbox. Candidates and decisions preserve their IDs and minimized payloads across restart. The user explicitly submits a candidate and chooses a matching confirmed expense or dismissal.
 - Flutter analysis and all 23 tests passed. The Android contract test uses the desktop fixture to check submission replay, source refusal, the match list and explicit linking. Real SMS capture and enrollment remain separate.
+- Built and signature-checked Android 0.12.0. On the physical Galaxy S9, interrupted a synthetic link, restarted Talker and confirmed the identical saved decision replayed against desktop bank review commit 107061e. Dismissed a separate synthetic decline. The desktop retained exactly one expense and the two explicit review decisions. The temporary tunnel was removed and the S9 remained awake over USB.
+- Reran all 49 desktop tests at reconciliation commit 44edee8 on the primary laptop.
