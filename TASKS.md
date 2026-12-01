@@ -10,9 +10,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-reconciliation`. Publish and test the review contract for matching a refund or reversal to its original expense and pairing an internal transfer's two owner-confirmed account legs. Require explicit review. Verify exact replay, conflicts, currency and amount checks, source ownership, and exclusion of unconfirmed items from ledger totals.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-bank-alert-review`. Integrate [desktop bank-alert review](https://github.com/mostafaads/Talker/pull/24) with Android using synthetic candidates. Verify persisted evidence and decision IDs, explicit matching and dismissal, and recovery after interruption. Enrollment and real native capture need separate device and provider verification.
-- The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore with the [combined backend](https://github.com/mostafaads/Talker/pull/23). A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-source-enrollment`. Define and implement the owner-confirmed synthetic source enrollment and revocation workflow. Return opaque binding IDs to the Android client, require explicit authorization before activating a source, and audit activation and revocation. Verify idempotency, rejection of revoked or mismatched sources, and preservation of previously confirmed evidence. Use synthetic fixtures and keep capture disabled by default.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-bank-alert-review`. Finish the physical synthetic review and retry test. The desktop reconciliation routes at `44edee8` are ready for a separate Android integration increment.
+- The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
 
