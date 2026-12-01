@@ -10,9 +10,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-cashflow-assets`. Implement the live authenticated v2 transaction feed and its own cursor. Verify that v1 stays expense-only, a stale v2 cursor resets, and the fixture yields EGP 1,000 in, EGP 150 out and EGP 850 net. Continue with income-source and asset writes after the feed.
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-category-correction`. Publish the authenticated category-correction and reversible learning contract with synthetic request and response fixtures. Then implement an append-only correction and undo, stable decision-ID replay and a change-feed update. Verify that corrections and undo preserve transaction IDs and amounts, and that any suggestion requires explicit review before it changes the ledger.
 - **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-archive-transfer`. Take the Android side of the completed archive HTTP handoff. Verify interrupted uploads resume from the desktop checkpoint, Wi-Fi and mobile-data preferences govern transfer, and the phone retains the evidence until it verifies a durable receipt. Continue Android receipt approval work in its own branch.
-- The desktop archive HTTP routes are ready at `51540ac`. The receipt approval HTTP routes are ready at `4c41278`.
+- The desktop cash-flow, income-source and Safety net routes are ready at `7510e48`. The desktop archive HTTP routes are ready at `51540ac`. The receipt approval HTTP routes are ready at `4c41278`.
 
 ## Milestone 1 · Manual cash and offline sync
 
