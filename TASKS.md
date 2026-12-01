@@ -8,11 +8,11 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 2. The receiving machine checks the latest branches and open pull requests, picks the next ready task for the machine that finished, and records its owner, branch and acceptance check here.
 3. If the first task depends on unfinished work, assign the next independent task. Record the dependency when every ready task is blocked.
 
-## Ready for the second desktop
+## Current assignments
 
-1. Continue `feature/desktop-cashflow-assets`. Implement the authenticated v2 transaction feed and its independent cursor first. The Android reader and its synthetic fixture test are ready on `feature/mobile-cashflow-feed`. Then add income sources, linked refunds, internal transfers and asset valuations using the same contract.
-2. Take `feature/desktop-verified-archive` once the live cash-flow feed is available. Wire authenticated start, status, append, finish and restore to the existing archive core. Verify offset repair, exact replay, process restart and hash failure with the published fixtures.
-3. The receipt approval and link routes are implemented on `feature/desktop-receipt-pipeline`. Keep the HTTP fixtures current and coordinate the next integration test while the primary laptop adds the offline Android approval queue.
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-cashflow-assets`. Implement the live authenticated v2 transaction feed and its own cursor. Verify that v1 stays expense-only, a stale v2 cursor resets, and the fixture yields EGP 1,000 in, EGP 150 out and EGP 850 net. Continue with income-source and asset writes after the feed.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-archive-transfer`. Take the Android side of the completed archive HTTP handoff. Verify interrupted uploads resume from the desktop checkpoint, Wi-Fi and mobile-data preferences govern transfer, and the phone retains the evidence until it verifies a durable receipt. Continue Android receipt approval work in its own branch.
+- The desktop archive HTTP routes are ready at `51540ac`. The receipt approval HTTP routes are ready at `4c41278`.
 
 ## Milestone 1 · Manual cash and offline sync
 

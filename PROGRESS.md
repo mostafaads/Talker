@@ -31,3 +31,7 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Reviewed the desktop receipt HTTP increment at 4c41278 and the archive wire contract at c77466d. All 16 receipt-branch tests and all 11 archive-branch tests passed on the primary laptop.
 - The next desktop task is the live cash-flow feed. The Android client passed the desktop fixture, including separate versioned cursors, resume after interruption and EGP and USD reporting. After the feed, the desktop can implement the authenticated archive routes while Android wires receipt approval and link decisions.
+
+## 2026-12-01 · Desktop archive handoff
+
+- Verified all 14 desktop archive tests at 51540ac on the primary laptop. Assign the next desktop increment to the live cash-flow feed. The archive HTTP client and its Android transfer policy are ready for primary-laptop implementation.
