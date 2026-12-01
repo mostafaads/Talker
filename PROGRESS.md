@@ -87,3 +87,4 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added an authenticated export from Transactions with a Cairo date range, CSV, JSON or Excel selection, and an explicit Android document destination. The app clears its temporary download after the picker completes.
 - Flutter analysis and all 22 Flutter tests passed, including the selected range and format, wrong content type and oversized-export response. All 34 Python tests passed from desktop export commit f57557b. Built and signature-checked Android 0.11.0.
+- On the Galaxy S9, canceled one synthetic export and confirmed the app removed the temporary file. Saved a second CSV from the desktop export API in Android Downloads, checked the UTF-8 BOM and known synthetic row, confirmed the private cache was empty and removed the device test file. USB stay-awake remained active. CSV is the physical-device format covered by this check.
