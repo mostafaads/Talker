@@ -10,10 +10,10 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-[Desktop pickup ticket](https://github.com/mostafaads/Talker/issues/27) is visible from the repository's Issues tab on any branch. Post desktop completion and the tested commit there.
+[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/29) is visible from the repository Issues tab.
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-source-enrollment`. Define and implement the owner-confirmed synthetic source enrollment and revocation workflow. Return opaque binding IDs to the Android client, require explicit authorization before activating a source, and audit activation and revocation. Verify idempotency, rejection of revoked or mismatched sources, and preservation of previously confirmed evidence. Use synthetic fixtures and keep capture disabled by default.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-bank-alert-review`. The [Android bank-alert PR](https://github.com/mostafaads/Talker/pull/26) passed physical S9 linking, dismissal and restart-safe retry with synthetic data. The desktop reconciliation routes at `44edee8` are ready for a separate Android integration increment.
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-integration`. Start from `origin/feature/desktop-integration` at `8424c27` and integrate the bank changes through `fb6d358`. Verify migration from the prior combined database, default-off enrollment, local approval, duplicate-safe reconciliation, revocation after restart, and preservation of confirmed evidence in exports. Run the full Python suite and combined loopback HTTPS smoke. Publish the PR and results in issue #29.
+- **Primary laptop** · Android bank reconciliation and enrollment integration with physical Galaxy S9 verification. Use the reconciliation contract in [PR #25](https://github.com/mostafaads/Talker/pull/25) and the enrollment contract in [PR #28](https://github.com/mostafaads/Talker/pull/28). The earlier Android link, dismissal, and restart-safe retry checks passed in [PR #26](https://github.com/mostafaads/Talker/pull/26).
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
