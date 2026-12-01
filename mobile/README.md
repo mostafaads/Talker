@@ -39,3 +39,9 @@ If a transfer stops, reopen the same receipt with the same desktop URL and tap *
 Set the HTTPS desktop address in **Sync**. Open a receipt in **Review** and choose **Approve receipt**. Enter the merchant, date, currency and total you can verify. Leave unknown fields blank. Select a confirmed expense if this image belongs to one already recorded.
 
 Talker saves the approval locally even when the configured desktop is offline. During foreground sync it sends only the approved metadata and any chosen link. The link attaches the receipt to an existing expense. Use the separate backup action to send the original image.
+
+## Review an expense category
+
+Open a confirmed expense in **Transactions** and choose **Review category**. Pick a category and apply it. Enable the merchant switch to offer the same category for similar expenses in future reviews. Applying a suggestion is a separate action. **Undo last correction** restores the previous category.
+
+If the connection drops after you apply a change, reopen the expense and choose **Retry category change**. Talker keeps the pending decision ID and payload on the phone. If the desktop reports a conflict, the screen reloads the latest category and asks you to choose again.

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
 import 'cash_flow_page.dart';
+import 'category_review_page.dart';
 import 'ledger.dart';
 import 'receipt_approval_sync.dart';
 import 'receipt_view.dart';
@@ -249,6 +250,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               category: _category,
               onSelectPeriod: _selectPeriod,
               onOpenHistory: _openHistory,
+              onReviewCategory: (expense) => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => CategoryReviewPage(
+                    expense: expense,
+                    endpoint: desktopEndpoint(_desktop.text, debug: kDebugMode),
+                    token: _token.text.trim(),
+                    onAccepted: _check,
+                  ),
+                ),
+              ),
               onOpenCashFlow: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => CashFlowPage(

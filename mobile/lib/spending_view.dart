@@ -15,6 +15,7 @@ class SpendingView extends StatelessWidget {
     required this.onOpenHistory,
     required this.onOpenSafetyNet,
     required this.onOpenCashFlow,
+    required this.onReviewCategory,
     required this.localError,
   });
 
@@ -27,6 +28,7 @@ class SpendingView extends StatelessWidget {
   final void Function([String? category]) onOpenHistory;
   final VoidCallback onOpenSafetyNet;
   final VoidCallback onOpenCashFlow;
+  final ValueChanged<LedgerEntry> onReviewCategory;
   final bool localError;
 
   @override
@@ -187,7 +189,7 @@ class SpendingView extends StatelessWidget {
                         style: text.labelMedium?.copyWith(color: mutedInk),
                       ),
                     ),
-                  _LedgerRow(entry: row),
+                  _LedgerRow(entry: row, onReviewCategory: onReviewCategory),
                   const SizedBox(height: 8),
                 ],
               );
@@ -561,8 +563,9 @@ class _CategoryBreakdown extends StatelessWidget {
 }
 
 class _LedgerRow extends StatelessWidget {
-  const _LedgerRow({required this.entry});
+  const _LedgerRow({required this.entry, required this.onReviewCategory});
   final LedgerEntry entry;
+  final ValueChanged<LedgerEntry> onReviewCategory;
 
   String get _statusLabel => switch (entry.status) {
     'confirmed' => 'Confirmed',
@@ -630,6 +633,15 @@ class _LedgerRow extends StatelessWidget {
                       Text(_statusLabel),
                       if (entry.source == 'manual_cash')
                         const Text('Manual cash'),
+                      if (entry.status == 'confirmed' &&
+                          entry.transactionId != null)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onReviewCategory(entry);
+                          },
+                          child: const Text('Review category'),
+                        ),
                     ],
                   ),
                 ),

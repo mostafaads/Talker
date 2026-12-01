@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val cashFlow by lazy { CashFlowCache(applicationContext) }
+    private val categoryPreferences by lazy { getSharedPreferences("category-decisions", MODE_PRIVATE) }
     private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
@@ -270,6 +271,33 @@ class MainActivity : FlutterActivity() {
                             checkNotNull(call.argument<String>("category")),
                         )
                         "status" -> database.status()
+
+                        "categoryPending", "categoryStage", "categoryClear" -> {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val transaction = checkNotNull(call.argument<String>("transactionId"))
+                            val key = "$origin|$transaction"
+                            val saved = categoryPreferences.getString(key, null)
+                            when (call.method) {
+                                "categoryPending" -> saved
+                                "categoryStage" -> {
+                                    val payload = checkNotNull(call.argument<String>("payload"))
+                                    val entry = saved ?: org.json.JSONObject()
+                                        .put("id", UUID.randomUUID().toString())
+                                        .put("payload", payload)
+                                        .toString().also {
+                                            check(categoryPreferences.edit().putString(key, it).commit())
+                                        }
+                                    entry
+                                }
+                                else -> {
+                                    val expected = checkNotNull(call.argument<String>("decisionId"))
+                                    if (saved != null && org.json.JSONObject(saved).getString("id") == expected) {
+                                        check(categoryPreferences.edit().remove(key).commit())
+                                    }
+                                    null
+                                }
+                            }
+                        }
                         "cashFlowCheckpoint" -> cashFlow.checkpoint(
                             checkNotNull(call.argument<String>("endpoint")),
                         )

@@ -75,3 +75,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Foreground sync sends approved metadata before the link decision. Missing targets keep the original decision queued, permanent rejections are shown as needing attention, and the original image remains available separately.
 - Flutter analysis and all 20 tests passed. The signed Android 0.9.0 build completed. A separate Flutter integration run against the actual desktop receipt API at 4c41278 replayed both requests and verified one approval, one link and one expense. Phone HTTPS against a deployed desktop remains to be verified.
 - Upgraded the Galaxy S9 to Android build 0.9.0 in place. The receipt inbox migrated to version 3 and kept its three synthetic images. Saved a synthetic camera receipt approval while offline and verified the identical queued payload after force-stop and relaunch. USB stay-awake remains active.
+
+## 2026-12-01 · Android category review
+
+- Added category review to confirmed expense details, including explicit correction, undo and a versioned merchant suggestion. A correction can opt into learning for future reviews.
+- Android persists the decision ID and body before the first request. Reopening the expense shows a pending retry. A revision or suggestion conflict reloads the server state for a new decision. After acknowledgement the existing ledger sync picks up the changed expense.
+- Flutter analysis and 21 tests passed, including the desktop category contract fixture. All 21 Python tests passed from desktop category commit 0bd3d3c. Built and signature-checked Android 0.10.0.
