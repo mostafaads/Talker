@@ -17,6 +17,7 @@ FIXTURE = json.loads(
     (FIXTURES / "manual_cash.json").read_text(encoding="utf-8")
 )
 CASHFLOW = json.loads((FIXTURES / "cashflow_contract.json").read_text(encoding="utf-8"))
+CATEGORY_REVIEW = json.loads((FIXTURES / "category_correction.json").read_text(encoding="utf-8"))
 
 
 class DesktopTest(unittest.TestCase):
@@ -49,7 +50,7 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual(self.request("POST", "/v1/events", FIXTURE, token="wrong")[0], 401)
         migrate(self.path)
         with closing(connect(self.path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (5,))
             self.assertEqual(db.execute("SELECT COUNT(*) FROM source_events").fetchone(), (0,))
 
     def test_concurrent_duplicate_retries_and_conflict(self):
@@ -204,6 +205,114 @@ class DesktopTest(unittest.TestCase):
         for totals in actual.values():
             totals["net_minor"] = totals["income_minor"] - totals["spending_minor"]
         self.assertEqual(actual, CASHFLOW["expected"]["cashflow"])
+
+    def test_category_review_fixture_preserves_ledger_identity_and_checkpoints(self):
+        ids = CATEGORY_REVIEW["ids"]
+        exchanges = CATEGORY_REVIEW["exchanges"]
+        original = {**FIXTURE, "merchant": "Synthetic Market"}
+        peer = {**original, "event_id": str(uuid4()), "merchant": " synthetic  MARKET "}
+        with patch("desktop.server.uuid4", side_effect=[UUID(ids["tx"]), UUID(ids["peer"])]):
+            self.assertEqual(self.submit(original)[0], 201)
+            self.assertEqual(self.submit(peer)[0], 201)
+
+        def exchange(name):
+            case = exchanges[name]
+            actual = self.request(case["method"], case["path"], case.get("request"))
+            self.assertEqual(actual, (case["response"]["status"], case["response"]["body"]))
+
+        initial = {version: self.request("GET", f"/v{version}/transactions")[1] for version in (1, 2)}
+        with closing(connect(self.path)) as db:
+            stored_payload = db.execute(
+                "SELECT payload FROM source_events WHERE event_id = ?", (original["event_id"],),
+            ).fetchone()[0]
+        route = exchanges["correction"]["path"]
+        correction = exchanges["correction"]["request"]
+        self.assertEqual(self.request("PUT", route, correction, token=None)[0], 401)
+        self.assertEqual(self.request("GET", exchanges["initial"]["path"], token=None)[0], 401)
+        self.assertEqual(self.request("PUT", route, {**correction, "learn": "yes"})[0], 400)
+        self.assertEqual(self.request("PUT", route, {**correction, "transaction_id": str(uuid4())}),
+                         (404, {"error": "transaction_not_found"}))
+        exchange("initial")
+        exchange("correction")
+        self.assertEqual(self.request("PUT", route, {**correction, "category_id": "dining"}),
+                         (409, {"error": "category_decision_id_conflict"}))
+        exchange("peer_suggestion")
+        exchange("stale_revision")
+
+        corrected = {}
+        for version, page in initial.items():
+            status, update = self.request("GET", f"/v{version}/transactions?after=" + page["next_cursor"])
+            self.assertEqual(status, 200)
+            self.assertEqual(update["records"], [{**page["records"][0], "category_id": "groceries"}])
+            corrected[version] = update
+        exchange("undo")
+        exchange("peer_after_undo")
+        exchange("replay_correction")
+        for version, page in corrected.items():
+            status, update = self.request("GET", f"/v{version}/transactions?after=" + page["next_cursor"])
+            self.assertEqual(status, 200)
+            self.assertEqual(update["records"], [initial[version]["records"][0]])
+            status, fresh = self.request("GET", f"/v{version}/transactions")
+            self.assertEqual(status, 200)
+            self.assertEqual(fresh["records"], list(reversed(initial[version]["records"])))
+        self.assertEqual(self.submit(original),
+                         (200, {"event_id": original["event_id"], "transaction_id": ids["tx"]}))
+        with closing(connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM category_decisions").fetchone(), (2,))
+            self.assertEqual(db.execute("SELECT payload FROM source_events WHERE event_id = ?", (original["event_id"],))
+                             .fetchone()[0], stored_payload)
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_category_suggestions_need_explicit_review_and_undo_restores_prior_rule(self):
+        original = {**FIXTURE, "merchant": "Synthetic merchant"}
+        source = self.submit(original)[1]["transaction_id"]
+        peer = self.submit({**original, "event_id": str(uuid4())})[1]["transaction_id"]
+
+        def record(key, body):
+            return self.request("PUT", "/v1/category-decisions/" + key, body)
+
+        def review(key):
+            return self.request("GET", f"/v1/transactions/{key}/category-review")[1]
+
+        first, second, undo, accepted = (str(uuid4()) for _ in range(4))
+        edit = {"transaction_id": source, "action": "correct", "expected_revision": None, "learn": True}
+        self.assertEqual(record(first, {**edit, "category_id": "dining"})[0], 201)
+        self.assertEqual(record(second, {**edit, "expected_revision": first, "category_id": "groceries"})[0], 201)
+        self.assertEqual(review(peer)["category_id"], "uncategorized")
+        self.assertEqual(review(peer)["suggestion"]["rule_version"], second)
+        revert = {"transaction_id": source, "action": "undo", "expected_revision": second}
+        self.assertEqual(record(str(uuid4()), {**revert, "undo_decision_id": first}),
+                         (409, {"error": "category_undo_unavailable"}))
+        self.assertEqual(record(undo, {**revert, "undo_decision_id": second})[0], 201)
+        self.assertEqual(review(source)["undo_decision_id"], first)
+        self.assertEqual(review(peer)["suggestion"]["rule_version"], first)
+        explicit = {"transaction_id": peer, "action": "correct", "expected_revision": None}
+        self.assertEqual(record(accepted, {**explicit, "category_id": "groceries", "suggestion_rule_version": second}),
+                         (409, {"error": "category_suggestion_changed"}))
+        self.assertEqual(record(accepted, {**explicit, "category_id": "dining", "suggestion_rule_version": first})[0], 201)
+        self.assertEqual(review(peer)["category_id"], "dining")
+        self.assertIsNone(review(peer)["suggestion"])
+        self.assertEqual(record(str(uuid4()), {**revert, "expected_revision": undo, "undo_decision_id": first})[0], 201)
+        self.assertEqual(review(source)["category_id"], "uncategorized")
+        self.assertIsNone(review(source)["suggestion"])
+
+    def test_category_writes_serialize_review_revision(self):
+        transaction = self.submit()[1]["transaction_id"]
+
+        def record(category_id):
+            return self.request("PUT", "/v1/category-decisions/" + str(uuid4()), {
+                "action": "correct", "transaction_id": transaction, "category_id": category_id,
+                "expected_revision": None,
+            })
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(record, ["dining", "shopping"]))
+        self.assertEqual(sorted(status for status, _ in results), [201, 409])
+        winning_revision = next(body["revision"] for status, body in results if status == 201)
+        self.assertIn((409, {"error": "category_revision_conflict", "current_revision": winning_revision}), results)
+        with closing(connect(self.path)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM category_decisions").fetchone(), (1,))
+            self.assertEqual(db.execute("SELECT count(*) FROM transaction_feed").fetchone(), (2,))
 
     def test_safety_net_fixture_and_revision_replay(self):
         exchanges = CASHFLOW["http_exchanges"]

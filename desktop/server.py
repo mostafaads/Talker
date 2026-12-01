@@ -6,6 +6,7 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from contextlib import closing
 from datetime import date, datetime, timezone
 import desktop.assets as assets
+import desktop.category_review as categories
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import ipaddress
@@ -267,6 +268,10 @@ def ledger_page(
                       t.from_account_ref, t.to_account_ref
                FROM transaction_feed AS feed JOIN transactions AS t USING (transaction_id)
                WHERE feed.sequence > ? AND (? = 2 OR t.kind = 'expense')
+                 AND NOT EXISTS (
+                     SELECT 1 FROM transaction_feed AS newer
+                     WHERE newer.transaction_id = feed.transaction_id AND newer.sequence > feed.sequence
+                 )
                ORDER BY feed.sequence LIMIT ?""",
             (sequence, version, limit + 1),
         ).fetchall()
@@ -287,6 +292,34 @@ def ledger_page(
         "next_cursor": encode_cursor(database_id, sequence, anchor, version),
         "has_more": len(rows) > limit,
     }
+
+
+def validate_category_decision(body: object) -> dict:
+    if not isinstance(body, dict):
+        raise ValueError("Expected a decision object")
+    fields = {"transaction_id", "action", "expected_revision"}
+    action = body.get("action")
+    if action == "correct":
+        if body.keys() - {"learn", "suggestion_rule_version"} != fields | {"category_id"}:
+            raise ValueError("Unexpected correction fields")
+        category_id = body["category_id"]
+        if not isinstance(category_id, str) or category_id not in CATEGORIES:
+            raise ValueError("Unknown category")
+        if type(body.get("learn", False)) is not bool:
+            raise ValueError("Invalid learning choice")
+        if "suggestion_rule_version" in body:
+            validate_id(body["suggestion_rule_version"])
+        body = {**body, "learn": body.get("learn", False)}
+    elif action == "undo":
+        if body.keys() != fields | {"undo_decision_id"}:
+            raise ValueError("Unexpected undo fields")
+        validate_id(body["undo_decision_id"])
+    else:
+        raise ValueError("Unknown decision action")
+    validate_id(body["transaction_id"])
+    if body["expected_revision"] is not None:
+        validate_id(body["expected_revision"])
+    return body
 
 
 def validate_asset(body: object) -> dict:
@@ -460,7 +493,40 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
+        def category_review(self, target: str, *, write: bool = False) -> None:
+            if not self.authorized() or (write and not self.json_request()):
+                return
+            try:
+                target = validate_id(target)
+                if write:
+                    decision = validate_category_decision(self.read_json())
+                    with closing(connect(database)) as db, db:
+                        db.execute("BEGIN IMMEDIATE")
+                        result, created = categories.commit(db, target, decision)
+                else:
+                    with closing(connect(database)) as db:
+                        db.execute("BEGIN")
+                        result = categories.review(db, target)
+                    created = False
+            except categories.TransactionMissing:
+                self.respond(404, {"error": "transaction_not_found"})
+                return
+            except categories.CategoryConflict as error:
+                self.respond(409, error.body)
+                return
+            except (ValueError, TimeoutError):
+                self.respond(400, {"error": "invalid_category_decision"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def do_PUT(self) -> None:
+            decision = re.fullmatch(r"/v1/category-decisions/([^/?]+)", self.path)
+            if decision:
+                self.category_review(decision[1], write=True)
+                return
             asset = re.fullmatch(r"/v1/assets/([^/?]+)(?:/valuations/([^/?]+))?", self.path)
             if asset:
                 self.write_asset(asset[1], asset[2])
@@ -519,6 +585,10 @@ def create_server(
             path, _, query = self.path.partition("?")
             if path in ("/v1/transactions", "/v2/transactions"):
                 self.transactions(query, int(path[2]))
+                return
+            category = re.fullmatch(r"/v1/transactions/([^/?]+)/category-review", self.path)
+            if category:
+                self.category_review(category[1])
                 return
             if self.path == "/v1/income-sources":
                 self.income_sources()

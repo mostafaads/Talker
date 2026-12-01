@@ -20,3 +20,9 @@
 
 - Use the existing transaction feed's durable sequence for both projections with independently versioned checkpoints. A schema upgrade preserves the ledger identity, transaction IDs, existing feed positions and source-event payloads. Income, refunds and transfers appear only in v2.
 - Run relation validation after replay detection and inside the transaction that commits a new event. This keeps partial-refund limits atomic and lets the client retry pending dependencies with the original UUID.
+
+## 2026-12-01 · Category review
+
+- Use the last decision ID as the expense's optimistic revision. Keep the original event immutable and record undo as another decision. Validate revisions and any selected suggestion inside the same transaction that changes the expense projection and appends a feed position.
+- Preserve historical feed positions as cursor anchors. When a transaction changed more than once during a gap, serve its current state at its latest position. Both feed versions keep their existing wire shape.
+- Derive the initial exact-merchant suggestion from the newest effective correction that explicitly opted into learning. Undo can remove that version or restore the earlier correction. Applying a suggestion requires a separate explicit correction.

@@ -29,3 +29,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - All 18 desktop tests passed. The loopback fixture verified stale revision rejection, replay after a later asset edit, immutable snapshots, an unvalued asset, EGP and USD availability subtotals, and an unchanged cash-flow checkpoint after valuation writes.
 - Valuation history kept its date order across pages, with commit order for equal dates. A fresh read included the backdated valuation committed during an earlier walk. Android Safety net integration remains to be verified.
 - All 38 desktop tests passed in an unpublished combined checkout of the cash-flow, receipt, archive and synthetic bank-alert branches. The same server CLI exposed both archive and receipt configuration.
+
+## 2026-12-01 · Desktop category corrections
+
+- All 21 desktop tests passed. Authenticated loopback tests verified correction, undo, stable decision replay after undo, and concurrent revision conflicts. Both feed versions reported the changed expense after the original checkpoints with the same IDs and amounts. The stored source event was unchanged.
+- The normalized merchant suggestion appeared only after an explicit learning choice. It left the peer category unchanged until applied, rejected a withdrawn rule version, and reverted to the previous rule when its newer correction was undone. Android integration and the underlying PR #7 review remain pending.
+- All 41 desktop tests passed in an unpublished combined checkout with receipt approval, archive transfer and synthetic bank-alert parsing.
