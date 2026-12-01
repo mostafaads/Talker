@@ -75,3 +75,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-source-enrollment`. Implement and verify the [source enrollment contract](BANK_SOURCE_ENROLLMENT.md) for issue #27.
 - [ ] **Primary laptop** · Integrate synthetic enrollment requests and status checks using the published contract. Keep capture gated on explicit approval and treat a revoked binding as unavailable.
+
+## Combined bank backend handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-integration`. Verify the bank stack over a copy of the original combined service database and publish results in [issue #29](https://github.com/mostafaads/Talker/issues/29).
+- [ ] **Primary laptop** · Verify the synthetic Android enrollment and reconciliation flow against the combined backend and record the physical S9 results.

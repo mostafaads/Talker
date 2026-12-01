@@ -44,3 +44,15 @@ The primary laptop coordinates the physical phone and the owner-approved test HT
 5. Remove test downloads, stop the relay and disposable service, and restore the prior phone test settings. Record the APK version, format outcomes, network transition and any blocked step in `PROGRESS.md`.
 
 The desktop loopback HTTPS result and the S9 HTTPS result are separate acceptance checks. Record the phone result after running the steps on the device.
+
+## Verify the bank backend upgrade
+
+Install the same Python dependencies and locate the temporary loopback certificate and key from the synthetic setup. Run this command from the combined bank branch when the baseline commit is present in Git.
+
+```powershell
+python -m tools.smoke_bank_upgrade --baseline 8424c27 --cert "$run/tls.pem" --key "$run/tls.key" --ca-cert "$run/tls.pem"
+```
+
+The command starts the original combined backend with a temporary synthetic dataset, copies its three SQLite databases, and starts this branch against the copies. It verifies schema 5 to 8, existing feed checkpoints, linked exports and restored bytes with enrollment off. It then enables enrollment in the test service, requests owner approval, reconciles and retries one refund, revokes the binding and restarts. Each listener binds to a separate loopback port. The command uses its own disposable token and temporary data.
+
+For the S9 integration, use the [enrollment contract](BANK_SOURCE_ENROLLMENT.md) and [reconciliation contract](BANK_RECONCILIATION.md) with the owner-approved synthetic HTTPS test route described above.

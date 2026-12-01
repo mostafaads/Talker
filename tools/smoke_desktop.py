@@ -22,7 +22,7 @@ def require(condition: bool, step: str) -> None:
         raise RuntimeError(f"Smoke check failed: {step}")
 
 
-def run(port: int, ca_cert: Path, token: str) -> None:
+def https_request(port: int, ca_cert: Path, token: str):
     tls = ssl.create_default_context(cafile=str(ca_cert))
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
 
@@ -39,6 +39,11 @@ def run(port: int, ca_cert: Path, token: str) -> None:
             require(response.status == expected, f"{method} {path.split('?')[0]} returned HTTP {response.status}")
             return json.loads(data) if response.getheader("Content-Type") == "application/json" else data
 
+    return request
+
+
+def run(port: int, ca_cert: Path, token: str) -> None:
+    request = https_request(port, ca_cert, token)
     require(request("GET", "/health", 200) == {"status": "ok"}, "health")
     cash = fixture("manual_cash.json")
     cash.update(event_id=str(uuid4()), occurred_at="2026-11-29T22:15:00Z", merchant="Synthetic HTTPS smoke")

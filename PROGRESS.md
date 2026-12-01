@@ -67,3 +67,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - All 51 desktop tests passed. Live HTTP and local owner command checks verified default-off enrollment, opaque IDs after approval, exact replay, activation and revocation audit rows, rejection of mismatched and revoked bindings, and preservation of confirmed export evidence after revocation and restart.
 - The combined loopback HTTPS smoke also passed with managed enrollment enabled. Android integration and live bank sources remain separate. All tests used synthetic data.
+
+## 2026-12-01 · Combined bank backend upgrade
+
+- Started the actual combined backend at 8424c27, created a synthetic ledger, receipt link and verified archive, then copied all three SQLite databases into the upgrade run. The upgraded service migrated the ledger from schema 5 to 8 and preserved the legacy feed, v2 checkpoint, filtered export and original archived bytes.
+- All 51 desktop tests passed. The combined loopback HTTPS smoke passed with enrollment off. When enabled, the smoke verified local owner approval and opaque bindings, one reconciliation despite replay, revocation retained across restart and preservation of original and reviewed evidence IDs in export.
+- The runnable upgrade workflow is in DESKTOP_INTEGRATION.md. The physical S9 bank enrollment and reconciliation checks belong to the primary laptop.
