@@ -6,6 +6,7 @@ from base64 import urlsafe_b64decode, urlsafe_b64encode
 from contextlib import closing
 from datetime import date, datetime, timezone
 import desktop.assets as assets
+import desktop.bank_alert_review as bank_review
 import desktop.category_review as categories
 import desktop.ledger_export as ledger_export
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -377,6 +378,7 @@ def pagination(query: str) -> tuple[str | None, int]:
 def create_server(
     host: str, port: int, database: Path, token: str,
     tls: ssl.SSLContext | None = None, *, receipt_database: Path | None = None,
+    bank_sources: dict | None = None,
 ) -> ThreadingHTTPServer:
     if not ipaddress.ip_address(host).is_loopback and tls is None:
         raise ValueError("A non-loopback bind requires TLS")
@@ -536,7 +538,47 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
+        def handle_bank_review(self, route: str, target: str, *, write: bool = False) -> None:
+            if bank_sources is None:
+                self.respond(404, {"error": "not_found"})
+                return
+            if not self.authorized() or (write and not self.json_request()):
+                return
+            created = False
+            try:
+                target = bank_review.validate_id(target)
+                if write:
+                    body = self.read_json()
+                    if route == "bank-alerts":
+                        candidate = bank_review.validate_candidate(body)
+                    else:
+                        decision = bank_review.validate_decision(body)
+                    with closing(connect(database)) as db, db:
+                        db.execute("BEGIN IMMEDIATE")
+                        if route == "bank-alerts":
+                            result, created = bank_review.submit(db, target, candidate, bank_sources)
+                        else:
+                            result, created = bank_review.decide(db, target, decision, bank_sources)
+                else:
+                    with closing(connect(database)) as db:
+                        db.execute("BEGIN")
+                        result = bank_review.review(db, target, bank_sources)
+            except bank_review.ReviewError as error:
+                self.respond(error.status, {"error": error.code})
+                return
+            except (ValueError, TimeoutError):
+                self.respond(400, {"error": "invalid_bank_alert" if route == "bank-alerts" else "invalid_bank_decision"})
+                return
+            except (sqlite3.Error, ZoneInfoNotFoundError):
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def do_PUT(self) -> None:
+            bank = re.fullmatch(r"/v1/(bank-alerts|bank-alert-decisions)/([^/?]+)", self.path)
+            if bank:
+                self.handle_bank_review(bank[1], bank[2], write=True)
+                return
             decision = re.fullmatch(r"/v1/category-decisions/([^/?]+)", self.path)
             if decision:
                 self.category_review(decision[1], write=True)
@@ -583,9 +625,13 @@ def create_server(
                 return
             try:
                 with closing(connect(database)) as db:
+                    db.execute("BEGIN")
                     records = ledger_export.ledger_records(db, start, end)
+                    ledger_export.add_evidence_links(db, records, "bank_alert_decisions")
                 if receipts is not None and records:
-                    ledger_export.add_evidence_links(receipts.connect, records)
+                    with closing(receipts.connect()) as db:
+                        db.execute("BEGIN")
+                        ledger_export.add_evidence_links(db, records, "receipt_link")
                 data = ledger_export.encode_export(file_format, start, end, records)
             except ledger_export.ExportTooLarge:
                 self.respond(413, {"error": "export_too_large"})
@@ -629,6 +675,10 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
+            bank = re.fullmatch(r"/v1/bank-alerts/([^/?]+)", self.path)
+            if bank:
+                self.handle_bank_review("bank-alerts", bank[1])
+                return
             if path == "/v1/ledger/export":
                 self.export_ledger(query)
                 return
@@ -752,6 +802,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", type=Path, default=Path("data/talker.sqlite3"))
     parser.add_argument("--receipt-db", type=Path)
+    parser.add_argument("--bank-source-config", type=Path)
     parser.add_argument("--tls-cert")
     parser.add_argument("--tls-key")
     args = parser.parse_args()
@@ -765,10 +816,16 @@ def main() -> None:
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(args.tls_cert, args.tls_key)
+    bank_sources = None
+    if args.bank_source_config is not None:
+        try:
+            bank_sources = bank_review.load_bindings(json.loads(args.bank_source_config.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            parser.error("Supply a readable, valid bank source configuration")
     try:
         server = create_server(
             args.host, args.port, args.db, os.environ.get("TALKER_TOKEN", ""), tls,
-            receipt_database=args.receipt_db,
+            receipt_database=args.receipt_db, bank_sources=bank_sources,
         )
     except ValueError as error:
         parser.error(str(error))

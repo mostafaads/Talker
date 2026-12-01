@@ -1,5 +1,4 @@
 """One ledger projection shared by the JSON, CSV and XLSX downloads."""
-from contextlib import closing
 import csv
 from datetime import date, datetime
 from io import BytesIO, StringIO
@@ -81,26 +80,30 @@ def ledger_records(db: sqlite3.Connection, start: date, end: date) -> list[dict]
     return [record for _, _, record in entries]
 
 
-def add_evidence_links(receipt_connect, records: list[dict]) -> None:
-    by_id = {record["transaction_id"]: record["evidence_ids"] for record in records}
-    receipt_ids = list(by_id)
-    total = 0
-    with closing(receipt_connect()) as db:
-        db.execute("BEGIN")
-        for start in range(0, len(receipt_ids), 500):
-            batch = receipt_ids[start:start + 500]
-            placeholders = ",".join("?" for _ in batch)
-            rows = db.execute(
-                f"""SELECT DISTINCT transaction_id, evidence_id FROM receipt_link
-                    WHERE transaction_id IN ({placeholders})
-                    ORDER BY transaction_id, evidence_id LIMIT ?""",
-                (*batch, MAX_LINKS - total + 1),
-            )
-            for transaction_id, evidence_id in rows:
-                if total == MAX_LINKS:
-                    raise ExportTooLarge
-                by_id[transaction_id].append(evidence_id)
-                total += 1
+def add_evidence_links(db: sqlite3.Connection, records: list[dict], table: str) -> None:
+    # The caller selects one of the two known link stores, never a user-provided table.
+    if table not in ("bank_alert_decisions", "receipt_link"):
+        raise ValueError("Unknown evidence link store")
+    by_id = {record["transaction_id"]: set(record["evidence_ids"]) for record in records}
+    transaction_ids = list(by_id)
+    total = sum(len(links) for links in by_id.values())
+    for start in range(0, len(transaction_ids), 500):
+        batch = transaction_ids[start:start + 500]
+        placeholders = ",".join("?" for _ in batch)
+        rows = db.execute(
+            f"SELECT DISTINCT transaction_id, evidence_id FROM {table} WHERE transaction_id IN ({placeholders})",
+            batch,
+        )
+        for transaction_id, evidence_id in rows:
+            links = by_id[transaction_id]
+            if evidence_id in links:
+                continue
+            if total == MAX_LINKS:
+                raise ExportTooLarge
+            links.add(evidence_id)
+            total += 1
+    for record in records:
+        record["evidence_ids"] = sorted(by_id[record["transaction_id"]])
 
 
 def csv_cell(value: str | int | list | None) -> str | int:

@@ -31,3 +31,8 @@
 
 - Project a single confirmed ledger row per transaction with signed spending contributions and a separate canonical evidence mapping. Resolve dates using Cairo's timezone rules and retain original currency and stable transaction relationships.
 - Quote spreadsheet-sensitive CSV text and write XLSX labels as literal cells. Keep signed amounts numeric and keep raw text in JSON. Read receipt links from the existing configured store and generate the download in memory under per-request row and link limits.
+
+## 2026-12-01 · Synthetic bank review
+
+- The desktop binds the minimized payload to a locally permitted source, account alias and channel. It stores no message or reference field. The Android adapter still verifies its own capture allowlist. Revocation gates candidate access without erasing prior confirmed evidence.
+- Review is append-only. A confirmed purchase link extends the canonical expense's evidence mapping without rewriting ledger values or advancing transaction checkpoints. Other candidate kinds await their reconciliation links.

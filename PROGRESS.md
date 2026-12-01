@@ -52,3 +52,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - All 44 Python tests passed on the combined desktop branch. The actual CLI rejected a shared database path for the receipt and archive sidecars. A loopback TLS client rejected the temporary certificate until its trust anchor was explicitly configured.
 - One authenticated HTTPS service accepted a new expense and exact replay, a category correction, a receipt approval and canonical link, a resumed chunked archive upload and byte-identical restore, and a Cairo-filtered export with the linked evidence ID. The cash-flow and asset routes also responded successfully. The three test databases and credentials remained local.
 - The [verification runbook](DESKTOP_INTEGRATION.md) is ready for the primary laptop's S9 HTTPS and Wi-Fi to mobile-data tests. No physical phone was tested on this desktop.
+
+## 2026-12-01 · Synthetic bank alert review
+
+- All 46 tests passed. The new loopback tests covered minimized NBE and valU candidates, exact and conflicting replay, source and account binding, binding revocation, explicit matching, and rejection of raw message and OTP fields. Pending candidates did not change the ledger. Confirmed purchase evidence appeared on the existing export row.
+- The combined HTTPS CLI accepted the synthetic binding configuration, replayed a candidate and rejected an unapproved account while the existing archive, receipt, ledger and export checks still passed. Android bank review and any real capture remain outside this desktop test.

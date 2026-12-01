@@ -62,4 +62,5 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Synthetic bank alert review handoff
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-alert-review`. Publish the [bank review contract](BANK_ALERT_REVIEW.md) and synthetic wire exchanges.
-- [ ] **Second desktop** (@mostafaads) · Implement the authenticated inbox, explicit links and replay without automatic ledger writes.
+- [x] **Second desktop** (@mostafaads) · Implement authenticated review, explicit links and replay without automatic ledger writes.
+- [ ] **Primary laptop** · Integrate the [synthetic Android bank review flow](https://github.com/mostafaads/Talker/pull/24) with the source-binding fixture and the live desktop contract. Coordinate with the owner before any native capture permissions or real-source tests.

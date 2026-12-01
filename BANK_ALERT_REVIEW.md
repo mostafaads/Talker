@@ -2,7 +2,7 @@
 
 This desktop increment accepts minimized synthetic NBE and valU SMS candidates. Android verifies the sender with its explicitly enabled local allowlist before parsing. The desktop checks that the structured source is one of the owner's configured bindings. A source binding is a local owner authorization, with an opaque source UUID, an opaque account UUID, provider and capture channel. The shared bearer token grants access to this single owner's desktop. A caller-provided sender label is never treated as authentication.
 
-Start the development server with `--bank-source-config` pointing to a local JSON file. Use [the synthetic test configuration](tests/fixtures/bank_alert_review.json) as the shape. The bank review routes are disabled when the option is omitted. Remove a binding or change its account UUID to block further reads and decisions for its old submissions. Previously confirmed ledger evidence stays in the export. Real sources and device pairing require a separate owner decision.
+Start the development server with `--bank-source-config` pointing to a local JSON file. Extract the top-level config object from [the synthetic fixture](tests/fixtures/bank_alert_review.json) into an ignored local file. Its sources array contains the configured source bindings. The bank review routes are disabled when the option is omitted. Remove a binding or change its account UUID to block further reads and decisions for its old submissions. Previously confirmed ledger evidence stays in the export. Real sources and device pairing require a separate owner decision.
 
 ## Submit a candidate
 
@@ -24,6 +24,6 @@ Do the parsing before submission. Omit raw or truncated messages, sender strings
 
 Neither submission nor review creates or changes transactions. A confirmed purchase link adds the bank evidence UUID to the existing expense's export evidence IDs. Declines can be dismissed. Transfer legs, reversal candidates and refunds remain pending unless explicitly dismissed. Confirming the paired accounts and legs, original expense, or reversal relationship belongs to the subsequent reconciliation workflow.
 
-Malformed input returns `400 invalid_bank_alert` or `400 invalid_bank_decision`. The wrong owner source/account/provider/channel combination returns `403 bank_source_not_allowed`. Missing evidence returns `404 bank_alert_not_found`. A nonexistent or inconsistent link target returns `409 bank_match_not_confirmed`. A non-purchase cannot be linked through this endpoint and returns `409 bank_reconciliation_required`.
+Malformed input returns `400 invalid_bank_alert` or `400 invalid_bank_decision`. A valid candidate that does not match its configured source binding returns `403 bank_source_not_allowed`. Missing evidence returns `404 bank_alert_not_found`. A nonexistent or inconsistent link target returns `409 bank_match_not_confirmed`. A non-purchase cannot be linked through this endpoint and returns `409 bank_reconciliation_required`.
 
 [Wire fixtures](tests/fixtures/bank_alert_review.json) include synthetic configurations and request/response pairs for submission, replay, source rejection, match suggestion and explicit linkage. The [synthetic bank parser fixtures](tests/fixtures/synthetic_bank_alerts.json) are for local normalization.
