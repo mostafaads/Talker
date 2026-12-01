@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
     private val ledgerDocuments by lazy { LedgerDocuments(this) }
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val cashFlow by lazy { CashFlowCache(applicationContext) }
+    private val bankPreferences by lazy { getSharedPreferences("bank-review", MODE_PRIVATE) }
     private val categoryPreferences by lazy { getSharedPreferences("category-decisions", MODE_PRIVATE) }
     private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
@@ -293,6 +294,19 @@ class MainActivity : FlutterActivity() {
                         )
                         "status" -> database.status()
 
+
+                        "bankId" -> UUID.randomUUID().toString()
+                        "bankList" -> {
+                            val prefix = checkNotNull(call.argument<String>("origin")) + "|"
+                            bankPreferences.all.filterKeys { it.startsWith(prefix) }.values.filterIsInstance<String>()
+                        }
+                        "bankSave" -> {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val id = checkNotNull(call.argument<String>("id"))
+                            val row = checkNotNull(call.argument<String>("row"))
+                            require(row.length <= 8192)
+                            check(bankPreferences.edit().putString("$origin|$id", row).commit())
+                        }
                         "categoryPending", "categoryStage", "categoryClear" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val transaction = checkNotNull(call.argument<String>("transactionId"))

@@ -49,3 +49,7 @@ If the connection drops after you apply a change, reopen the expense and choose 
 ## Export transactions
 
 Open **Transactions** and tap the export icon. Confirm the Cairo date range and choose CSV, JSON or Excel. **Save export** downloads the file from the configured desktop and opens Android's document picker. The picker lets you choose the destination. Talker clears its temporary download after a save or cancellation.
+
+## Synthetic bank-alert review
+
+The debug build has a **Synthetic bank alerts** button in **Review**. Set a desktop endpoint and token in **Sync** and start the desktop with the published synthetic source bindings. Add a sample and choose **Submit and check matches**. Link to a matching confirmed expense or dismiss the alert. A pending decision keeps its ID and payload so **Retry bank alert decision** can repeat it after a restart. This screen uses synthetic data, and the app requests no SMS permission.

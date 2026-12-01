@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
+import 'bank_alert_review_page.dart';
 import 'cash_flow_page.dart';
 import 'category_review_page.dart';
 import 'ledger.dart';
@@ -205,6 +206,20 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const TalkerMark(),
         actions: [
+          if (_tab == 2 && kDebugMode)
+            IconButton(
+              tooltip: 'Synthetic bank alerts',
+              icon: const Icon(Icons.account_balance_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => BankAlertReviewPage(
+                    endpoint: desktopEndpoint(_desktop.text, debug: kDebugMode),
+                    token: _token.text.trim(),
+                    expenses: _entries ?? const [],
+                  ),
+                ),
+              ),
+            ),
           if (_tab == 1)
             IconButton(
               tooltip: 'Export ledger',
