@@ -8,6 +8,7 @@ from datetime import date, datetime, timezone
 import desktop.assets as assets
 import desktop.bank_alert_review as bank_review
 import desktop.bank_reconciliation as bank_reconciliation
+import desktop.bank_source_enrollment as enrollment
 import desktop.category_review as categories
 import desktop.ledger_export as ledger_export
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -386,12 +387,14 @@ def pagination(query: str) -> tuple[str | None, int]:
 def create_server(
     host: str, port: int, database: Path, token: str,
     tls: ssl.SSLContext | None = None, *, receipt_database: Path | None = None,
-    bank_sources: dict | None = None,
+    bank_sources: dict | None = None, enable_bank_enrollment: bool = False,
 ) -> ThreadingHTTPServer:
     if not ipaddress.ip_address(host).is_loopback and tls is None:
         raise ValueError("A non-loopback bind requires TLS")
     if not token.isascii() or len(token) < 32 or any(not 33 <= ord(c) <= 126 for c in token):
         raise ValueError("Set TALKER_TOKEN to a random token of at least 32 characters")
+    if enable_bank_enrollment and bank_sources is not None:
+        raise ValueError("Select either managed enrollment or a static bank source configuration")
     migrate(database)
     expected_auth = f"Bearer {token}".encode("ascii")
     receipts = ReceiptStore(receipt_database) if receipt_database is not None else None
@@ -546,8 +549,40 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
+        def bank_bindings(self, db: sqlite3.Connection) -> dict:
+            return enrollment.active_bindings(db) if enable_bank_enrollment else (bank_sources or {})
+
+        def bank_enrollment(self, enrollment_id: str, *, write: bool = False) -> None:
+            if not enable_bank_enrollment:
+                self.respond(404, {"error": "not_found"})
+                return
+            if not self.authorized() or (write and not self.json_request()):
+                return
+            created = False
+            try:
+                bank_review.validate_id(enrollment_id)
+                if write:
+                    body = enrollment.validate_request(self.read_json())
+                    with closing(connect(database)) as db, db:
+                        db.execute("BEGIN IMMEDIATE")
+                        result, created = enrollment.request(db, enrollment_id, body)
+                else:
+                    with closing(connect(database)) as db:
+                        db.execute("BEGIN")
+                        result = enrollment.describe(db, enrollment_id)
+            except bank_review.ReviewError as error:
+                self.respond(error.status, {"error": error.code})
+                return
+            except (ValueError, TimeoutError):
+                self.respond(400, {"error": "invalid_bank_enrollment"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def handle_bank_review(self, route: str, target: str, *, write: bool = False) -> None:
-            if bank_sources is None:
+            if bank_sources is None and not enable_bank_enrollment:
                 self.respond(404, {"error": "not_found"})
                 return
             if not self.authorized() or (write and not self.json_request()):
@@ -564,13 +599,13 @@ def create_server(
                     with closing(connect(database)) as db, db:
                         db.execute("BEGIN IMMEDIATE")
                         if route == "bank-alerts":
-                            result, created = bank_review.submit(db, target, candidate, bank_sources)
+                            result, created = bank_review.submit(db, target, candidate, self.bank_bindings(db))
                         else:
-                            result, created = bank_review.decide(db, target, decision, bank_sources)
+                            result, created = bank_review.decide(db, target, decision, self.bank_bindings(db))
                 else:
                     with closing(connect(database)) as db:
                         db.execute("BEGIN")
-                        result = bank_review.review(db, target, bank_sources)
+                        result = bank_review.review(db, target, self.bank_bindings(db))
             except bank_review.ReviewError as error:
                 self.respond(error.status, {"error": error.code})
                 return
@@ -583,7 +618,7 @@ def create_server(
             self.respond(201 if created else 200, result)
 
         def reconcile_bank_alert(self, decision_id: str) -> None:
-            if bank_sources is None:
+            if bank_sources is None and not enable_bank_enrollment:
                 self.respond(404, {"error": "not_found"})
                 return
             if not self.authorized() or not self.json_request():
@@ -595,7 +630,7 @@ def create_server(
                 with closing(connect(database)) as db, db:
                     db.execute("BEGIN IMMEDIATE")
                     result, created = bank_reconciliation.commit(
-                        db, decision_id, body, occurred, bank_sources, ingest_in_transaction,
+                        db, decision_id, body, occurred, self.bank_bindings(db), ingest_in_transaction,
                     )
             except bank_review.ReviewError as error:
                 self.respond(error.status, {"error": error.code})
@@ -609,6 +644,10 @@ def create_server(
             self.respond(201 if created else 200, result)
 
         def do_PUT(self) -> None:
+            request_id = re.fullmatch(r"/v1/bank-source-enrollments/([^/?]+)", self.path)
+            if request_id:
+                self.bank_enrollment(request_id[1], write=True)
+                return
             reconciliation = re.fullmatch(r"/v1/bank-reconciliation/([^/?]+)", self.path)
             if reconciliation:
                 self.reconcile_bank_alert(reconciliation[1])
@@ -714,6 +753,10 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
+            request_id = re.fullmatch(r"/v1/bank-source-enrollments/([^/?]+)", self.path)
+            if request_id:
+                self.bank_enrollment(request_id[1])
+                return
             bank = re.fullmatch(r"/v1/bank-alerts/([^/?]+)", self.path)
             if bank:
                 self.handle_bank_review("bank-alerts", bank[1])
@@ -841,7 +884,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", type=Path, default=Path("data/talker.sqlite3"))
     parser.add_argument("--receipt-db", type=Path)
-    parser.add_argument("--bank-source-config", type=Path)
+    source_mode = parser.add_mutually_exclusive_group()
+    source_mode.add_argument("--bank-source-config", type=Path)
+    source_mode.add_argument("--enable-bank-enrollment", action="store_true")
     parser.add_argument("--tls-cert")
     parser.add_argument("--tls-key")
     args = parser.parse_args()
@@ -865,6 +910,7 @@ def main() -> None:
         server = create_server(
             args.host, args.port, args.db, os.environ.get("TALKER_TOKEN", ""), tls,
             receipt_database=args.receipt_db, bank_sources=bank_sources,
+            enable_bank_enrollment=args.enable_bank_enrollment,
         )
     except ValueError as error:
         parser.error(str(error))

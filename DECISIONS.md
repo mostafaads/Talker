@@ -41,3 +41,8 @@
 
 - Require a prior same-account purchase-evidence link before confirming a refund or full reversal. Treat a reversal as the existing v2 refund projection and retain the explicit reversal decision for traceability.
 - Require two currently allowed accounts with opposite transfer legs and equal original amounts and currencies. Reuse the existing v2 transfer projection. Commit the canonical event, evidence mappings and reconciliation decision together.
+
+## 2026-12-01 · Synthetic source enrollment
+
+- Keep activation and revocation in an explicit local owner command. The Android bearer can request and read enrollment, and the server allocates opaque binding IDs after approval.
+- Read active bindings inside each bank review or reconciliation transaction. Keep the audit append-only and preserve previously confirmed evidence when the source is revoked.

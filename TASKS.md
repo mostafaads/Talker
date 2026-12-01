@@ -70,3 +70,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-reconciliation`. Publish the [bank reconciliation contract](BANK_RECONCILIATION.md) and synthetic wire examples.
 - [x] **Second desktop** (@mostafaads) · Verify explicit reconciliation, exact retry, ownership and amount constraints, and ledger contributions.
 - [ ] **Primary laptop** · Integrate the [bank reconciliation contract](https://github.com/mostafaads/Talker/pull/25) after the synthetic alert review flow. Verify pending candidates, reviewed refunds and paired transfers with the shared fixture.
+
+## Synthetic source enrollment handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-source-enrollment`. Implement and verify the [source enrollment contract](BANK_SOURCE_ENROLLMENT.md) for issue #27.
+- [ ] **Primary laptop** · Integrate synthetic enrollment requests and status checks using the published contract. Keep capture gated on explicit approval and treat a revoked binding as unavailable.

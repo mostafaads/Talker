@@ -62,3 +62,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - All 49 desktop tests and the combined loopback HTTPS smoke passed. The authenticated reconciliation test verified a partial refund, an explicitly confirmed full reversal, and opposite legs of a transfer between two allowed accounts. Pending candidates leave totals unchanged. Confirmed offsets reduce spending and a confirmed transfer contributes zero.
 - Verified exact retry after restart, decision conflicts, revoked and mismatched ownership, currency and amount checks, concurrent refund limits, and rollback if the evidence link fails. Export retained original transaction IDs and the stable reviewed evidence. Android integration remains pending.
+
+## 2026-12-01 · Synthetic bank source enrollment
+
+- All 51 desktop tests passed. Live HTTP and local owner command checks verified default-off enrollment, opaque IDs after approval, exact replay, activation and revocation audit rows, rejection of mismatched and revoked bindings, and preservation of confirmed export evidence after revocation and restart.
+- The combined loopback HTTPS smoke also passed with managed enrollment enabled. Android integration and live bank sources remain separate. All tests used synthetic data.

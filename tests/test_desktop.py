@@ -50,7 +50,7 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual(self.request("POST", "/v1/events", FIXTURE, token="wrong")[0], 401)
         migrate(self.path)
         with closing(connect(self.path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (7,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (8,))
             self.assertEqual(db.execute("SELECT COUNT(*) FROM source_events").fetchone(), (0,))
 
     def test_concurrent_duplicate_retries_and_conflict(self):
