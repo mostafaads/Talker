@@ -8,6 +8,7 @@ import 'app_theme.dart';
 import 'cash_flow_page.dart';
 import 'category_review_page.dart';
 import 'ledger.dart';
+import 'ledger_export_page.dart';
 import 'receipt_approval_sync.dart';
 import 'receipt_view.dart';
 import 'safety_net.dart';
@@ -204,6 +205,20 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const TalkerMark(),
         actions: [
+          if (_tab == 1)
+            IconButton(
+              tooltip: 'Export ledger',
+              icon: const Icon(Icons.file_download_outlined),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => LedgerExportPage(
+                    endpoint: desktopEndpoint(_desktop.text, debug: kDebugMode),
+                    token: _token.text.trim(),
+                    initialRange: range,
+                  ),
+                ),
+              ),
+            ),
           if (_tab < 2)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 20),

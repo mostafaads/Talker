@@ -45,3 +45,7 @@ Talker saves the approval locally even when the configured desktop is offline. D
 Open a confirmed expense in **Transactions** and choose **Review category**. Pick a category and apply it. Enable the merchant switch to offer the same category for similar expenses in future reviews. Applying a suggestion is a separate action. **Undo last correction** restores the previous category.
 
 If the connection drops after you apply a change, reopen the expense and choose **Retry category change**. Talker keeps the pending decision ID and payload on the phone. If the desktop reports a conflict, the screen reloads the latest category and asks you to choose again.
+
+## Export transactions
+
+Open **Transactions** and tap the export icon. Confirm the Cairo date range and choose CSV, JSON or Excel. **Save export** downloads the file from the configured desktop and opens Android's document picker. The picker lets you choose the destination. Talker clears its temporary download after a save or cancellation.

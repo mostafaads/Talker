@@ -19,6 +19,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private val ledgerDocuments by lazy { LedgerDocuments(this) }
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val cashFlow by lazy { CashFlowCache(applicationContext) }
     private val categoryPreferences by lazy { getSharedPreferences("category-decisions", MODE_PRIVATE) }
@@ -72,6 +73,10 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LedgerDocuments.REQUEST) {
+            ledgerDocuments.finish(resultCode, data?.data)
+            return
+        }
         if (requestCode != CAMERA_REQUEST) return
         takingPhoto = false
         revokeUriPermission(cameraUri(cameraOutput), CAMERA_GRANT)
@@ -258,6 +263,22 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.talkerapp.talker/export")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "prepare" -> result.success(ledgerDocuments.prepare())
+                        "save" -> ledgerDocuments.chooseDestination(
+                            checkNotNull(call.argument<String>("path")),
+                            checkNotNull(call.argument<String>("name")),
+                            result,
+                        )
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("EXPORT", "Could not open the export destination", null)
+                }
+            }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.talkerapp.talker/outbox",
@@ -361,6 +382,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.talkerapp.talker/export")
+            .setMethodCallHandler(null)
         reviewChannel?.setMethodCallHandler(null)
         reviewChannel = null
         receiptWorker.execute { receipts.close() }

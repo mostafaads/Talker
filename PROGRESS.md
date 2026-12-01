@@ -82,3 +82,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Android persists the decision ID and body before the first request. Reopening the expense shows a pending retry. A revision or suggestion conflict reloads the server state for a new decision. After acknowledgement the existing ledger sync picks up the changed expense.
 - Flutter analysis and 21 tests passed, including the desktop category contract fixture. All 21 Python tests passed from desktop category commit 0bd3d3c. Built and signature-checked Android 0.10.0.
 - On the physical Galaxy S9 the app saved a synthetic category decision after the desktop tunnel disconnected. It preserved the same ID and payload across a restart, retried against the live desktop and received the correction through both feeds with the original IDs and amount. Undo restored the previous category. The temporary tunnel was removed and USB stay-awake remained enabled.
+
+## 2026-12-01 · Android ledger exports
+
+- Added an authenticated export from Transactions with a Cairo date range, CSV, JSON or Excel selection, and an explicit Android document destination. The app clears its temporary download after the picker completes.
+- Flutter analysis and all 22 Flutter tests passed, including the selected range and format, wrong content type and oversized-export response. All 34 Python tests passed from desktop export commit f57557b. Built and signature-checked Android 0.11.0.
