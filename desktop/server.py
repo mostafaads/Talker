@@ -755,8 +755,9 @@ def main() -> None:
     parser.add_argument("--tls-cert")
     parser.add_argument("--tls-key")
     args = parser.parse_args()
-    if args.archive_db is not None and args.archive_db.resolve() == args.db.resolve():
-        parser.error("Use a separate database for the archive")
+    databases = [path.resolve() for path in (args.db, args.receipt_db, args.archive_db) if path is not None]
+    if len(databases) != len(set(databases)):
+        parser.error("Use separate database paths for the ledger, receipts and archive")
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error("Provide both --tls-cert and --tls-key")
     tls = None

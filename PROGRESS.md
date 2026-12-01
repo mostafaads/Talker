@@ -46,3 +46,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Published authenticated CSV, JSON and XLSX downloads and a synthetic Android contract. All three read back from the loopback endpoint. Verified Cairo date boundaries in summer and winter, original currencies, refund and transfer contributions, deduplicated canonical evidence IDs, and literal spreadsheet labels. Independently imported the synthetic workbook and rendered both sheets.
 - All 34 desktop branch tests and all 44 combined tests passed. The initial full run hit a Windows socket abort in the pre-existing receipt authorization test. It passed on the branch rerun and in the combined suite. Android export integration remains pending.
+
+## 2026-12-01 · Combined desktop verification
+
+- All 44 Python tests passed on the combined desktop branch. The actual CLI rejected a shared database path for the receipt and archive sidecars. A loopback TLS client rejected the temporary certificate until its trust anchor was explicitly configured.
+- One authenticated HTTPS service accepted a new expense and exact replay, a category correction, a receipt approval and canonical link, a resumed chunked archive upload and byte-identical restore, and a Cairo-filtered export with the linked evidence ID. The cash-flow and asset routes also responded successfully. The three test databases and credentials remained local.
+- The [verification runbook](DESKTOP_INTEGRATION.md) is ready for the primary laptop's S9 HTTPS and Wi-Fi to mobile-data tests. No physical phone was tested on this desktop.
