@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
+import 'cash_flow_page.dart';
 import 'ledger.dart';
 import 'receipt_view.dart';
 import 'safety_net.dart';
@@ -39,7 +40,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   final _desktop = TextEditingController(
     text: kDebugMode ? 'http://127.0.0.1:8765' : '',
   );
-  late final DesktopSync _sync = DesktopSync(widget.outbox);
+  final _cashFlow = const AndroidCashFlow();
+  late final DesktopSync _sync = DesktopSync(
+    widget.outbox,
+    cashFlow: widget.outbox is AndroidOutbox ? _cashFlow : null,
+  );
   late final Timer _timer;
   QueueStatus? _status;
   List<LedgerEntry>? _entries;
@@ -234,6 +239,18 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               category: _category,
               onSelectPeriod: _selectPeriod,
               onOpenHistory: _openHistory,
+              onOpenCashFlow: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => CashFlowPage(
+                    store: _cashFlow,
+                    outbox: widget.outbox,
+                    endpoint: desktopEndpoint(_desktop.text, debug: kDebugMode),
+                    period: _period,
+                    range: range,
+                    refreshSync: _check,
+                  ),
+                ),
+              ),
               onOpenSafetyNet: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(builder: (_) => const SafetyNetPage()),
               ),

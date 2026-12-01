@@ -14,6 +14,7 @@ class SpendingView extends StatelessWidget {
     required this.onSelectPeriod,
     required this.onOpenHistory,
     required this.onOpenSafetyNet,
+    required this.onOpenCashFlow,
     required this.localError,
   });
 
@@ -25,6 +26,7 @@ class SpendingView extends StatelessWidget {
   final ValueChanged<SpendingPeriod> onSelectPeriod;
   final void Function([String? category]) onOpenHistory;
   final VoidCallback onOpenSafetyNet;
+  final VoidCallback onOpenCashFlow;
   final bool localError;
 
   @override
@@ -84,10 +86,20 @@ class SpendingView extends StatelessWidget {
                 _SummaryCard(summary: summary),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: onOpenSafetyNet,
-                    icon: const Icon(Icons.savings_outlined, size: 19),
-                    label: const Text('Safety net'),
+                  child: Wrap(
+                    spacing: 6,
+                    children: [
+                      TextButton.icon(
+                        onPressed: onOpenCashFlow,
+                        icon: const Icon(Icons.swap_vert, size: 19),
+                        label: const Text('Cash flow'),
+                      ),
+                      TextButton.icon(
+                        onPressed: onOpenSafetyNet,
+                        icon: const Icon(Icons.savings_outlined, size: 19),
+                        label: const Text('Safety net'),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 8),

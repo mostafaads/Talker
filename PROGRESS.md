@@ -54,3 +54,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - The mobile outbox retries the proposed desktop `relation_not_ready` conflict with its original event ID and lets other queued records sync. An event-ID conflict still blocks that record.
 - The Flutter loopback test covers the retry, another event completing in the same pass, a permanent replay conflict, and a successful replay after the prerequisite is ready. This prepares the worker for cash-flow events while desktop endpoints and mobile entry screens are under development.
+
+## 2026-12-01 · Android cash-flow statement
+
+- Added a Cash flow page with Cairo period filters, confirmed money in, money out, net cash flow and separate original currencies. Linked refunds offset spending. Transfers stay in history. Pending and blocked expenses remain visible separately.
+- The v2 feed uses a private SQLite cache and checkpoint scoped to the desktop origin. Accepted pages move the checkpoint in the same transaction. A reset replaces that origin's cached v2 records and keeps the expense feed and phone outbox independent.
+- Flutter analysis and all 18 tests passed. The version-2 integration test used the shared desktop fixture, expired a checkpoint, interrupted the next page and resumed from the durable checkpoint. It verified EGP 1,000.00 in, EGP 150.00 out and EGP 850.00 net, plus the separate USD amount. Built and signature-verified Android 0.7.0. The desktop cash-flow branch currently provides HTTP fixtures for this client integration.

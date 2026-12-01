@@ -8,6 +8,12 @@ The local ledger keeps entries visible after sync and while the desktop is offli
 
 Changing the category of an existing expense uses a separate desktop write contract. The category picker on this build applies to new manual expenses.
 
+## Cash flow
+
+Open **Cash flow** from Spending to see money in, money out and net cash flow for a Cairo day, week, month or custom range. The statement groups by original currency. Linked refunds offset spending and transfers appear in the history. Locally queued and blocked expenses are displayed separately.
+
+Sync requires a desktop with the v2 cash-flow feed. The app retains complete downloaded statements on the phone. If the initial download is interrupted, it continues from its saved checkpoint and shows confirmed totals after all pages are available. Older desktop versions can continue using expense sync.
+
 ## Safety net
 
 Open **Safety net** from Spending to list reserves, investments, property and other assets. Set how readily the asset is available, then open it to record a dated EGP or USD valuation. Assets can be listed before a value is known. Each group uses the latest dated valuation per asset and keeps currency totals separate. Earlier valuations remain in the asset history.

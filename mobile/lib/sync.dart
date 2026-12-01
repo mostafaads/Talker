@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import 'cash_flow.dart';
 import 'ledger.dart';
 
 typedef QueueRow = ({String id, String payload, int attempts});
@@ -113,6 +114,65 @@ class AndroidOutbox implements Outbox {
       });
 }
 
+typedef CashFlowCheckpoint = ({String? cursor, bool complete});
+typedef CashFlowStatement = ({List<CashFlowRecord> entries, bool complete});
+
+abstract interface class CashFlowStore {
+  Future<CashFlowCheckpoint> checkpoint(String endpoint);
+  Future<void> applyPage(
+    String endpoint,
+    String? cursor,
+    List<CashFlowRecord> records, {
+    required bool replace,
+    required bool complete,
+  });
+}
+
+class AndroidCashFlow implements CashFlowStore {
+  const AndroidCashFlow();
+
+  @override
+  Future<CashFlowCheckpoint> checkpoint(String endpoint) async {
+    final data = (await AndroidOutbox.channel.invokeMapMethod<String, Object?>(
+      'cashFlowCheckpoint',
+      {'endpoint': endpoint},
+    ))!;
+    return (
+      cursor: data['cursor'] as String?,
+      complete: data['complete'] as bool,
+    );
+  }
+
+  Future<CashFlowStatement> statement(String endpoint) async {
+    final data = (await AndroidOutbox.channel.invokeMapMethod<String, Object?>(
+      'cashFlowStatement',
+      {'endpoint': endpoint},
+    ))!;
+    return (
+      entries: (data['records'] as List<Object?>)
+          .cast<String>()
+          .map((row) => CashFlowRecord.fromMap(jsonDecode(row) as Map))
+          .toList(),
+      complete: data['complete'] as bool,
+    );
+  }
+
+  @override
+  Future<void> applyPage(
+    String endpoint,
+    String? cursor,
+    List<CashFlowRecord> records, {
+    required bool replace,
+    required bool complete,
+  }) => AndroidOutbox.channel.invokeMethod<void>('applyCashFlowPage', {
+    'endpoint': endpoint,
+    'cursor': cursor,
+    'records': jsonEncode(records.map((record) => record.data).toList()),
+    'replace': replace,
+    'complete': complete,
+  });
+}
+
 int? parseEgp(String input) => parseDecimalAmount(input, maxWholeDigits: 7);
 
 int? parseDecimalAmount(
@@ -155,8 +215,9 @@ Uri? desktopEndpoint(String input, {required bool debug}) {
 enum _LedgerRead { ready, unsupported, offline, unauthorized }
 
 class DesktopSync {
-  DesktopSync(this.outbox);
+  DesktopSync(this.outbox, {this.cashFlow});
   final Outbox outbox;
+  final CashFlowStore? cashFlow;
   bool _running = false;
 
   Future<String> run(Uri endpoint, String token) async {
@@ -205,6 +266,9 @@ class DesktopSync {
           await _retry(row);
           return 'Sync timed out. Changes are saved on this phone.';
         }
+      }
+      if (cashFlow case final store?) {
+        await _pullCashFlow(client, endpoint, token, store);
       }
       return switch (history) {
         _LedgerRead.ready => 'Desktop reachable',
@@ -260,14 +324,67 @@ class DesktopSync {
     HttpClient client,
     Uri endpoint,
     String token,
-  ) async {
+  ) => _pullHistory(
+    client,
+    endpoint,
+    token,
+    '/v1/transactions',
+    load: () async =>
+        (cursor: await outbox.ledgerCursor(endpoint.origin), complete: null),
+    parse: (record) {
+      final entry = LedgerEntry.fromMap(record);
+      if (entry.transactionId == null) {
+        throw const FormatException('Missing transaction ID');
+      }
+      return entry;
+    },
+    write: (cursor, entries, replace, _) => outbox.applyLedgerPage(
+      endpoint.origin,
+      cursor,
+      entries,
+      replace: replace,
+    ),
+  );
+
+  Future<_LedgerRead> _pullCashFlow(
+    HttpClient client,
+    Uri endpoint,
+    String token,
+    CashFlowStore store,
+  ) => _pullHistory(
+    client,
+    endpoint,
+    token,
+    '/v2/transactions',
+    load: () => store.checkpoint(endpoint.origin),
+    parse: CashFlowRecord.fromMap,
+    write: (cursor, entries, replace, complete) => store.applyPage(
+      endpoint.origin,
+      cursor,
+      entries,
+      replace: replace,
+      complete: complete,
+    ),
+  );
+
+  Future<_LedgerRead> _pullHistory<T>(
+    HttpClient client,
+    Uri endpoint,
+    String token,
+    String path, {
+    required Future<({String? cursor, bool? complete})> Function() load,
+    required T Function(Map<Object?, Object?>) parse,
+    required Future<void> Function(String?, List<T>, bool, bool) write,
+  }) async {
     try {
-      var cursor = await outbox.ledgerCursor(endpoint.origin);
+      final checkpoint = await load();
+      var cursor = checkpoint.cursor;
+      var complete = checkpoint.complete;
       var resetUsed = false;
       var replace = false;
       for (var page = 0; page < 8; page++) {
         final uri = endpoint
-            .resolve('/v1/transactions')
+            .resolve(path)
             .replace(
               queryParameters: cursor == null ? null : {'after': cursor},
             );
@@ -306,24 +423,21 @@ class DesktopSync {
             (more && (next == null || next == cursor))) {
           return _LedgerRead.offline;
         }
-        final entries = <LedgerEntry>[];
+        final entries = <T>[];
         for (final record in records) {
           if (record is! Map) return _LedgerRead.offline;
-          final entry = LedgerEntry.fromMap(record);
-          if (entry.transactionId == null) return _LedgerRead.offline;
-          entries.add(entry);
+          entries.add(parse(record));
         }
         final nextCursor = (next as String?) ?? cursor;
-        if (entries.isNotEmpty || nextCursor != cursor || replace) {
-          await outbox.applyLedgerPage(
-            endpoint.origin,
-            nextCursor,
-            entries,
-            replace: replace,
-          );
+        if (entries.isNotEmpty ||
+            nextCursor != cursor ||
+            replace ||
+            (complete != null && complete != !more)) {
+          await write(nextCursor, entries, replace, !more);
         }
         replace = false;
         cursor = nextCursor;
+        if (complete != null) complete = !more;
         if (!more) return _LedgerRead.ready;
       }
       return _LedgerRead.ready;

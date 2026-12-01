@@ -17,6 +17,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
+    private val cashFlow by lazy { CashFlowCache(applicationContext) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
@@ -191,6 +192,19 @@ class MainActivity : FlutterActivity() {
                             checkNotNull(call.argument<String>("category")),
                         )
                         "status" -> database.status()
+                        "cashFlowCheckpoint" -> cashFlow.checkpoint(
+                            checkNotNull(call.argument<String>("endpoint")),
+                        )
+                        "cashFlowStatement" -> cashFlow.statement(
+                            checkNotNull(call.argument<String>("endpoint")),
+                        )
+                        "applyCashFlowPage" -> cashFlow.applyPage(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            call.argument<String>("cursor"),
+                            checkNotNull(call.argument<String>("records")),
+                            checkNotNull(call.argument<Boolean>("replace")),
+                            checkNotNull(call.argument<Boolean>("complete")),
+                        )
                         "safetyNet" -> safetyNet.overview()
                         "addAsset" -> safetyNet.addAsset(
                             checkNotNull(call.argument<String>("label")),
@@ -250,6 +264,7 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler(null)
         worker.execute {
             database.close()
+            cashFlow.close()
             safetyNet.close()
         }
         super.cleanUpFlutterEngine(flutterEngine)
