@@ -7,6 +7,7 @@ from contextlib import closing
 from datetime import date, datetime, timezone
 import desktop.assets as assets
 import desktop.category_review as categories
+import desktop.ledger_export as ledger_export
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import ipaddress
@@ -18,6 +19,7 @@ import sqlite3
 import ssl
 from urllib.parse import parse_qs
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfoNotFoundError
 
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
 
@@ -571,6 +573,38 @@ def create_server(
                 return
             self.respond(201 if row is None else 200, {"source_id": key, "label": label})
 
+        def export_ledger(self, query: str) -> None:
+            if not self.authorized():
+                return
+            try:
+                file_format, start, end = ledger_export.export_options(query)
+            except ValueError:
+                self.respond(400, {"error": "invalid_export_query"})
+                return
+            try:
+                with closing(connect(database)) as db:
+                    records = ledger_export.ledger_records(db, start, end)
+                if receipts is not None and records:
+                    ledger_export.add_evidence_links(receipts.connect, records)
+                data = ledger_export.encode_export(file_format, start, end, records)
+            except ledger_export.ExportTooLarge:
+                self.respond(413, {"error": "export_too_large"})
+                return
+            except (ZoneInfoNotFoundError, ModuleNotFoundError):
+                self.respond(503, {"error": "export_dependencies_unavailable"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", ledger_export.FORMATS[file_format])
+            self.send_header("Content-Disposition", f'attachment; filename="talker-ledger-{start}-{end}.{file_format}"')
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
         def transactions(self, query: str, version: int) -> None:
             if not self.authorized():
                 return
@@ -595,6 +629,9 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
+            if path == "/v1/ledger/export":
+                self.export_ledger(query)
+                return
             if path in ("/v1/transactions", "/v2/transactions"):
                 self.transactions(query, int(path[2]))
                 return

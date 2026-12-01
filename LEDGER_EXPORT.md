@@ -21,3 +21,9 @@ The XLSX `Ledger` sheet uses the same columns through transfer ID, with dates an
 An empty range returns an empty JSON array or spreadsheet headers. Invalid format, dates or query fields return `400 invalid_export_query`. A result exceeding 10,000 transactions or 50,000 distinct links returns `413 export_too_large`. A client can request a narrower range. Downloads require the same bearer authentication and TLS policy as the ledger.
 
 [Sample JSON output](tests/fixtures/ledger_export.json) uses synthetic data for every kind and includes a canonical evidence link. Generate CSV and XLSX examples from the same fixture in a local export directory.
+
+## Desktop setup and verification
+
+Install the export packages with `python -m pip install -r requirements.txt`. The existing server loads the XLSX writer only for XLSX downloads. On Windows the timezone package supplies the IANA rules for Cairo. Launch the development server as usual. Include `--receipt-db` with the existing receipt store to include its confirmed evidence links. Without that store every evidence list is empty.
+
+Run `python -m unittest discover -s tests -v` after installing the dependencies. Export tests read all formats from the actual loopback route with synthetic records and linked receipts. All local export files are ignored by Git.

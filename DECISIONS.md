@@ -26,3 +26,8 @@
 - Use the last decision ID as the expense's optimistic revision. Keep the original event immutable and record undo as another decision. Validate revisions and any selected suggestion inside the same transaction that changes the expense projection and appends a feed position.
 - Preserve historical feed positions as cursor anchors. When a transaction changed more than once during a gap, serve its current state at its latest position. Both feed versions keep their existing wire shape.
 - Derive the initial exact-merchant suggestion from the newest effective correction that explicitly opted into learning. Undo can remove that version or restore the earlier correction. Applying a suggestion requires a separate explicit correction.
+
+## 2026-12-01 · Ledger exports
+
+- Project a single confirmed ledger row per transaction with signed spending contributions and a separate canonical evidence mapping. Resolve dates using Cairo's timezone rules and retain original currency and stable transaction relationships.
+- Quote spreadsheet-sensitive CSV text and write XLSX labels as literal cells. Keep signed amounts numeric and keep raw text in JSON. Read receipt links from the existing configured store and generate the download in memory under per-request row and link limits.

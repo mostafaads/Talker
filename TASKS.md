@@ -48,4 +48,5 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Desktop ledger exports handoff
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-exports`. Publish the shared [ledger export schema](LEDGER_EXPORT.md) and synthetic output.
-- [ ] **Second desktop** (@mostafaads) · Implement authenticated exports and read back all three formats.
+- [x] **Second desktop** (@mostafaads) · Implement authenticated exports and read back all three formats.
+- [ ] **Primary laptop** · Use the [authenticated ledger export handoff](https://github.com/mostafaads/Talker/pull/21) for the Android range, format and explicit save or share workflow.

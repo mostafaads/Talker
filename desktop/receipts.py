@@ -245,6 +245,7 @@ class ReceiptStore:
                     evidence_id TEXT NOT NULL REFERENCES receipt_evidence(evidence_id),
                     transaction_id TEXT NOT NULL, decided_at TEXT NOT NULL
                 ) STRICT;
+                CREATE INDEX IF NOT EXISTS receipt_link_transaction ON receipt_link(transaction_id, evidence_id);
             """)
 
     def connect(self) -> sqlite3.Connection:

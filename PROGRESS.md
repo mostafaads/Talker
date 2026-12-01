@@ -38,3 +38,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - All 21 desktop tests passed. Authenticated loopback tests verified correction, undo, stable decision replay after undo, and concurrent revision conflicts. Both feed versions reported the changed expense after the original checkpoints with the same IDs and amounts. The stored source event was unchanged.
 - The normalized merchant suggestion appeared only after an explicit learning choice. It left the peer category unchanged until applied, rejected a withdrawn rule version, and reverted to the previous rule when its newer correction was undone. Android integration and the underlying PR #7 review remain pending.
 - All 41 desktop tests passed in an unpublished combined checkout with receipt approval, archive transfer and synthetic bank-alert parsing.
+
+## 2026-12-01 · Desktop ledger exports
+
+- Published authenticated CSV, JSON and XLSX downloads and a synthetic Android contract. All three read back from the loopback endpoint. Verified Cairo date boundaries in summer and winter, original currencies, refund and transfer contributions, deduplicated canonical evidence IDs, and literal spreadsheet labels. Independently imported the synthetic workbook and rendered both sheets.
+- All 34 desktop branch tests and all 44 combined tests passed. The initial full run hit a Windows socket abort in the pre-existing receipt authorization test. It passed on the branch rerun and in the combined suite. Android export integration remains pending.
