@@ -19,11 +19,20 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Milestone 3 · Receipt review and ledger
 
+- [x] Implement the initial desktop ledger read API, category migration and shared wire fixtures. @mostafaads · `feature/desktop-ledger-api`
+- [x] Verify the spending upgrade, offline ledger and live sync on the second desktop Android 16 emulator. @mostafaads · `feature/desktop-ledger-api`
 - [ ] Add receipt parsing, inbox decisions, evidence matching, safe Gallery moves and explicit WTF saves.
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
 
 ## Milestone 4 · Reconciliation and archival
 
+- [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+
+## Desktop cash-flow handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-cashflow-assets`. Serve the authenticated v2 feed and reusable income sources. Desktop loopback tests verified expense-only v1, independent checkpoint reset, and the published EGP and USD totals.
+- [ ] **Primary laptop** · Integrate the Android reader and income-source queue against the live desktop routes, then verify restart and resumed paging on the S9.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-cashflow-assets`. Serve asset metadata and immutable valuation snapshots with replay, revision checks and paged history. The live desktop routes are ready for the Android Safety net integration.

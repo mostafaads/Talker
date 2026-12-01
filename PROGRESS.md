@@ -6,6 +6,9 @@
 - Verified the station has Windows 10 Home 22H2 (build 19045), Git 2.53.0, Python 3.13.0 with SQLite 3.45.3, Flutter 3.41.4 with Dart 3.11.1, Android SDK platform 36 and build tools 36.1.0, Android Studio JDK 21.0.8, and Android Emulator 36.3.10.0. `flutter doctor -v` reports some Android SDK licenses remain unaccepted. Chrome web tooling is outside the current build targets.
 - Implemented the manual cash workflow, native SQLite outbox, foreground retry and sync status, plus desktop health and authenticated idempotent ingestion. Desktop migrations create separate source event and transaction tables.
 - Desktop verification: `python -m unittest discover -s tests -v` passed all six tests. Coverage includes concurrent replay, mismatched replay conflict, service restart, atomic rollback, authentication and input validation.
+- Desktop spending ledger. Added category-aware cash ingestion, a non-destructive database upgrade, authenticated incremental reads and shared synthetic fixtures. All 13 desktop tests passed, including migration, replay, bounded pagination and ledger checkpoint resets.
+- Second-desktop Android 16 emulator. Tested mobile code at `54a1000` with desktop API `4435d23`. Flutter analysis and all nine Flutter tests passed, and the Android 0.2.0 debug APK signature verified. Upgrading from 0.1.0 preserved a queued expense and its event ID, original payload and default category. A new categorized expense also survived force-stop.
+- Real ADB sync drained both queued expenses, downloaded 103 unique confirmed records across two ledger pages, and reopened the full cache offline. Replacing the desktop database refreshed desktop-only history and preserved a third unsent expense until acknowledgement. Offline Day, Week and Month all showed the expected synthetic EGP 132.01, and the Groceries filter showed exactly its two entries. The primary laptop recorded the separate physical Galaxy S9 upgrade in PR #6.
 - Flutter verification: `flutter analyze --no-pub` reported zero issues and `flutter test --no-pub` passed all five tests. Coverage includes amount parsing, backoff, endpoint policy, cash entry and acknowledgement handling.
 - `flutter build apk --debug --no-pub` produced the debug APK. The README covers installation with ADB and the desktop loopback tunnel.
 - The primary checkout tracks `origin/main` on the private `mostafaads/Talker` repository. The coordination files define branch ownership, pull requests and milestone handoffs. The staged-path check and GitHub Actions use the versioned ignore rules.
@@ -14,3 +17,15 @@
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
+
+## 2026-12-01 · Live cash-flow feed
+
+- On the desktop cash-flow branch, ran all 13 ledger base tests from PR #5 before implementing the feed. All 16 tests then passed with the live feed and income-source routes.
+- The loopback fixture produced EGP 1,000 income, EGP 150 spending and EGP 850 net. USD 125 remained separate. The v1 feed stayed expense-only, cross-version cursors reset, and a migrated v1 checkpoint and event replay retained their original identities.
+- Verified source prerequisites, exact replay, conflicting changes and a concurrent refund limit. The primary laptop can now integrate the Android feed and reusable income sources. The live Android integration and independent PR review are pending.
+
+## 2026-12-01 · Live Safety net routes
+
+- All 18 desktop tests passed. The loopback fixture verified stale revision rejection, replay after a later asset edit, immutable snapshots, an unvalued asset, EGP and USD availability subtotals, and an unchanged cash-flow checkpoint after valuation writes.
+- Valuation history kept its date order across pages, with commit order for equal dates. A fresh read included the backdated valuation committed during an earlier walk. Android Safety net integration remains to be verified.
+- All 38 desktop tests passed in an unpublished combined checkout of the cash-flow, receipt, archive and synthetic bank-alert branches. The same server CLI exposed both archive and receipt configuration.
