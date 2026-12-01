@@ -49,7 +49,7 @@ class DesktopTest(unittest.TestCase):
         self.assertEqual(self.request("POST", "/v1/events", FIXTURE, token="wrong")[0], 401)
         migrate(self.path)
         with closing(connect(self.path)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (3,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (4,))
             self.assertEqual(db.execute("SELECT COUNT(*) FROM source_events").fetchone(), (0,))
 
     def test_concurrent_duplicate_retries_and_conflict(self):
@@ -204,6 +204,83 @@ class DesktopTest(unittest.TestCase):
         for totals in actual.values():
             totals["net_minor"] = totals["income_minor"] - totals["spending_minor"]
         self.assertEqual(actual, CASHFLOW["expected"]["cashflow"])
+
+    def test_safety_net_fixture_and_revision_replay(self):
+        exchanges = CASHFLOW["http_exchanges"]
+        assets = CASHFLOW["asset_cases"]
+        ledger_before = self.request("GET", "/v2/transactions")
+        self.assertEqual(self.request("GET", "/v1/assets", token=None)[0], 401)
+        valuation = exchanges["valuation_create"]
+        self.assertEqual(self.request("PUT", valuation["path"], valuation["request"]),
+                         (409, {"error": "relation_not_ready"}))
+        for name in ("asset_create", "asset_mutation_replay", "asset_revision_conflict",
+                     "valuation_create", "valuation_replay"):
+            exchange = exchanges[name]
+            with self.subTest(name=name):
+                self.assertEqual(self.request("PUT", exchange["path"], exchange["request"]),
+                                 (exchange["response"]["status"], exchange["response"]["body"]))
+        for asset in assets[1:]:
+            metadata = {key: asset[key] for key in ("label", "asset_type", "availability")}
+            metadata.update(expected_revision=0, mutation_id=str(uuid4()))
+            self.assertEqual(self.request("PUT", "/v1/assets/" + asset["asset_id"], metadata)[0], 201)
+        for asset, snapshot in ((assets[0], assets[0]["snapshots"][0]), (assets[1], assets[1]["snapshots"][0])):
+            path = "/v1/assets/" + asset["asset_id"] + "/valuations/" + snapshot["snapshot_id"]
+            body = {key: snapshot[key] for key in ("valuation_date", "amount_minor", "currency")}
+            self.assertEqual(self.request("PUT", path, body)[0], 201)
+            self.assertEqual(self.request("PUT", path, {**body, "amount_minor": 1}),
+                             (409, {"error": "asset_snapshot_id_conflict"}))
+        creation = exchanges["asset_create"]
+        update = {**creation["request"], "expected_revision": 1, "mutation_id": str(uuid4()),
+                  "label": "Synthetic renamed reserve"}
+        self.assertEqual(self.request("PUT", creation["path"], update),
+                         (200, {"asset_id": assets[0]["asset_id"], "mutation_id": update["mutation_id"], "revision": 2}))
+        self.assertEqual(self.request("PUT", creation["path"], creation["request"]),
+                         (200, creation["response"]["body"]))
+        self.assertEqual(self.request("PUT", creation["path"], {**update, "label": "Synthetic changed payload"}),
+                         (409, {"error": "asset_mutation_id_conflict"}))
+
+        _, listing = self.request("GET", "/v1/assets")
+        totals = {}
+        for record in listing["records"]:
+            latest = record["latest_valuation"]
+            if latest is not None:
+                totals.setdefault(record["availability"], {})[latest["currency"]] = latest["amount_minor"]
+        self.assertEqual(totals, CASHFLOW["expected"]["asset_current_subtotals"])
+        self.assertEqual(sum(record["latest_valuation"] is None for record in listing["records"]), 1)
+        self.assertEqual(self.request("GET", "/v2/transactions"), ledger_before)
+        with closing(connect(self.path)) as db:
+            count = db.execute("SELECT count(*) FROM asset_valuations").fetchone()[0]
+            self.assertEqual(count, CASHFLOW["expected"]["asset_snapshot_count_after_replays"])
+
+    def test_valuation_history_checkpoint_keeps_a_stable_date_order(self):
+        asset_id, other_asset = (item["asset_id"] for item in CASHFLOW["asset_cases"][:2])
+        for key in (asset_id, other_asset):
+            self.assertEqual(self.request("PUT", "/v1/assets/" + key, {
+                "label": "Synthetic asset", "asset_type": "savings", "expected_revision": 0, "mutation_id": str(uuid4()),
+            })[0], 201)
+        path = f"/v1/assets/{asset_id}/valuations"
+        ids = [str(uuid4()) for _ in range(4)]
+        for snapshot_id, day in zip(ids, ("2026-11-01", "2026-11-30", "2026-11-30")):
+            self.assertEqual(self.request("PUT", path + "/" + snapshot_id, {
+                "valuation_date": day, "amount_minor": 0, "currency": "EGP",
+            })[0], 201)
+        status, page = self.request("GET", path + "?limit=1")
+        self.assertEqual(status, 200)
+        self.assertTrue(page["has_more"])
+        self.assertEqual(page["records"][0]["snapshot_id"], ids[2])
+        cursor = page["next_cursor"]
+        self.assertEqual(self.request("GET", f"/v1/assets/{other_asset}/valuations?after=" + cursor),
+                         (409, {"error": "cursor_reset_required"}))
+        self.assertEqual(self.request("PUT", path + "/" + ids[3], {
+            "valuation_date": "2026-11-15", "amount_minor": 1, "currency": "EGP",
+        })[0], 201)
+        status, page = self.request("GET", path + "?after=" + cursor)
+        self.assertEqual(status, 200)
+        self.assertFalse(page["has_more"])
+        self.assertEqual([row["snapshot_id"] for row in page["records"]], [ids[1], ids[0]])
+        status, fresh = self.request("GET", path)
+        self.assertEqual(status, 200)
+        self.assertEqual([row["snapshot_id"] for row in fresh["records"]], [ids[2], ids[1], ids[3], ids[0]])
 
     def test_refund_limit_is_atomic_and_replay_precedes_balance_check(self):
         expense = self.submit()[1]

@@ -4,7 +4,8 @@ from __future__ import annotations
 import argparse
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+import desktop.assets as assets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hmac
 import ipaddress
@@ -288,6 +289,54 @@ def ledger_page(
     }
 
 
+def validate_asset(body: object) -> dict:
+    fields = {"label", "asset_type", "expected_revision", "mutation_id"}
+    if not isinstance(body, dict) or body.keys() - {"availability"} != fields:
+        raise ValueError("Unexpected asset fields")
+    validate_label(body["label"])
+    validate_id(body["mutation_id"])
+    asset_type = body["asset_type"]
+    if not isinstance(asset_type, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", asset_type):
+        raise ValueError("Invalid asset type")
+    if body.get("availability") not in (None, "readily_available", "less_liquid"):
+        raise ValueError("Invalid availability")
+    revision = body["expected_revision"]
+    if type(revision) is not int or not 0 <= revision < 2**63 - 1:
+        raise ValueError("Invalid asset revision")
+    return {**body, "availability": body.get("availability")}
+
+
+def validate_valuation(body: object) -> dict:
+    if not isinstance(body, dict) or body.keys() != {"valuation_date", "amount_minor", "currency"}:
+        raise ValueError("Unexpected valuation fields")
+    day = body["valuation_date"]
+    if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+        raise ValueError("Expected a Cairo calendar date")
+    date.fromisoformat(day)
+    amount, currency = body["amount_minor"], body["currency"]
+    if type(amount) is not int or not 0 <= amount <= MAX_AMOUNT:
+        raise ValueError("Invalid valuation amount")
+    if not isinstance(currency, str) or currency not in CURRENCIES:
+        raise ValueError("Invalid valuation currency")
+    return body
+
+
+def pagination(query: str) -> tuple[str | None, int]:
+    try:
+        params = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=2)
+    except ValueError as error:
+        raise ValueError("invalid_query") from error
+    if params.keys() - {"after", "limit"} or any(len(values) != 1 for values in params.values()):
+        raise ValueError("invalid_query")
+    limit = DEFAULT_PAGE_SIZE
+    if "limit" in params:
+        raw_limit = params["limit"][0]
+        if not re.fullmatch(r"[1-9][0-9]{0,2}", raw_limit) or int(raw_limit) > MAX_PAGE_SIZE:
+            raise ValueError("invalid_limit")
+        limit = int(raw_limit)
+    return params.get("after", [None])[0], limit
+
+
 def create_server(
     host: str, port: int, database: Path, token: str,
     tls: ssl.SSLContext | None = None,
@@ -324,58 +373,6 @@ def create_server(
             self.respond(401, {"error": "unauthorized"})
             return False
 
-        def transactions(self, query: str, version: int) -> None:
-            if not self.authorized():
-                return
-            try:
-                params = parse_qs(
-                    query, keep_blank_values=True, strict_parsing=True, max_num_fields=2,
-                )
-                if params.keys() - {"after", "limit"} or any(len(v) != 1 for v in params.values()):
-                    raise ValueError("Unexpected query parameters")
-            except ValueError:
-                self.respond(400, {"error": "invalid_query"})
-                return
-            limit = DEFAULT_PAGE_SIZE
-            if "limit" in params:
-                raw_limit = params["limit"][0]
-                if not re.fullmatch(r"[1-9][0-9]{0,2}", raw_limit) or int(raw_limit) > MAX_PAGE_SIZE:
-                    self.respond(400, {"error": "invalid_limit"})
-                    return
-                limit = int(raw_limit)
-            try:
-                after = decode_cursor(params["after"][0], version) if "after" in params else None
-                page = ledger_page(database, after, limit, version)
-            except ValueError:
-                self.respond(400, {"error": "invalid_cursor"})
-                return
-            except CursorReset:
-                self.respond(409, {"error": "cursor_reset_required"})
-                return
-            except sqlite3.Error:
-                self.respond(503, {"error": "storage_unavailable"})
-                return
-            self.respond(200, page)
-
-        def do_GET(self) -> None:
-            path, _, query = self.path.partition("?")
-            if path in ("/v1/transactions", "/v2/transactions"):
-                self.transactions(query, int(path[2]))
-                return
-            if self.path == "/v1/income-sources":
-                self.income_sources()
-                return
-            if self.path != "/health":
-                self.respond(404, {"error": "not_found"})
-                return
-            try:
-                with closing(connect(database)) as db:
-                    db.execute("SELECT event_id FROM source_events LIMIT 1").fetchone()
-            except sqlite3.Error:
-                self.respond(503, {"status": "unavailable"})
-                return
-            self.respond(200, {"status": "ok"})
-
         def income_sources(self) -> None:
             if not self.authorized():
                 return
@@ -403,7 +400,71 @@ def create_server(
                 return False
             return True
 
+        def read_asset_routes(self, asset_id: str | None, query: str) -> None:
+            if not self.authorized():
+                return
+            if asset_id is not None:
+                try:
+                    validate_id(asset_id)
+                except ValueError:
+                    self.respond(400, {"error": "invalid_asset"})
+                    return
+                try:
+                    after, limit = pagination(query)
+                except ValueError as error:
+                    self.respond(400, {"error": str(error)})
+                    return
+            try:
+                with closing(connect(database)) as db:
+                    db.execute("BEGIN")
+                    result = assets.read_assets(db) if asset_id is None else assets.read_history(db, asset_id, after, limit)
+            except assets.AssetMissing:
+                self.respond(404, {"error": "asset_not_found"})
+                return
+            except assets.AssetConflict as error:
+                self.respond(409, error.body)
+                return
+            except ValueError:
+                self.respond(400, {"error": "invalid_cursor"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(200, result)
+
+        def write_asset(self, asset_id: str, snapshot_id: str | None) -> None:
+            if not self.authorized() or not self.json_request():
+                return
+            try:
+                validate_id(asset_id)
+                if snapshot_id is not None:
+                    validate_id(snapshot_id)
+                body = self.read_json()
+                with closing(connect(database)) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    if snapshot_id is None:
+                        result, created = assets.put_asset(db, asset_id, validate_asset(body))
+                    else:
+                        result, created = assets.put_valuation(db, asset_id, snapshot_id, validate_valuation(body))
+            except assets.AssetMissing:
+                self.respond(409, {"error": "relation_not_ready"})
+                return
+            except assets.AssetConflict as error:
+                self.respond(409, error.body)
+                return
+            except (ValueError, TimeoutError):
+                self.respond(400, {"error": "invalid_asset" if snapshot_id is None else "invalid_valuation"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def do_PUT(self) -> None:
+            asset = re.fullmatch(r"/v1/assets/([^/?]+)(?:/valuations/([^/?]+))?", self.path)
+            if asset:
+                self.write_asset(asset[1], asset[2])
+                return
             match = re.fullmatch(r"/v1/income-sources/([^/?]+)", self.path)
             if match is None:
                 self.respond(404, {"error": "not_found"})
@@ -431,6 +492,51 @@ def create_server(
                 self.respond(503, {"error": "storage_unavailable"})
                 return
             self.respond(201 if row is None else 200, {"source_id": key, "label": label})
+
+        def transactions(self, query: str, version: int) -> None:
+            if not self.authorized():
+                return
+            try:
+                cursor, limit = pagination(query)
+            except ValueError as error:
+                self.respond(400, {"error": str(error)})
+                return
+            try:
+                after = decode_cursor(cursor, version) if cursor is not None else None
+                page = ledger_page(database, after, limit, version)
+            except ValueError:
+                self.respond(400, {"error": "invalid_cursor"})
+                return
+            except CursorReset:
+                self.respond(409, {"error": "cursor_reset_required"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(200, page)
+
+        def do_GET(self) -> None:
+            path, _, query = self.path.partition("?")
+            if path in ("/v1/transactions", "/v2/transactions"):
+                self.transactions(query, int(path[2]))
+                return
+            if self.path == "/v1/income-sources":
+                self.income_sources()
+                return
+            history = re.fullmatch(r"/v1/assets/([^/]+)/valuations", path)
+            if self.path == "/v1/assets" or history:
+                self.read_asset_routes(history[1] if history else None, query)
+                return
+            if self.path != "/health":
+                self.respond(404, {"error": "not_found"})
+                return
+            try:
+                with closing(connect(database)) as db:
+                    db.execute("SELECT event_id FROM source_events LIMIT 1").fetchone()
+            except sqlite3.Error:
+                self.respond(503, {"status": "unavailable"})
+                return
+            self.respond(200, {"status": "ok"})
 
         def do_POST(self) -> None:
             if self.path != "/v1/events":

@@ -23,3 +23,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - On the desktop cash-flow branch, ran all 13 ledger base tests from PR #5 before implementing the feed. All 16 tests then passed with the live feed and income-source routes.
 - The loopback fixture produced EGP 1,000 income, EGP 150 spending and EGP 850 net. USD 125 remained separate. The v1 feed stayed expense-only, cross-version cursors reset, and a migrated v1 checkpoint and event replay retained their original identities.
 - Verified source prerequisites, exact replay, conflicting changes and a concurrent refund limit. The primary laptop can now integrate the Android feed and reusable income sources. The live Android integration and independent PR review are pending.
+
+## 2026-12-01 · Live Safety net routes
+
+- All 18 desktop tests passed. The loopback fixture verified stale revision rejection, replay after a later asset edit, immutable snapshots, an unvalued asset, EGP and USD availability subtotals, and an unchanged cash-flow checkpoint after valuation writes.
+- Valuation history kept its date order across pages, with commit order for equal dates. A fresh read included the backdated valuation committed during an earlier walk. Android Safety net integration remains to be verified.
+- All 38 desktop tests passed in an unpublished combined checkout of the cash-flow, receipt, archive and synthetic bank-alert branches. The same server CLI exposed both archive and receipt configuration.

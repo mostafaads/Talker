@@ -1,12 +1,12 @@
-# Proposed cash-flow and safety-net API
+# Cash-flow and safety-net API
 
-The desktop implements the transaction feed, event relations and income-source routes. The Safety net HTTP exchanges below specify the asset increment. [Synthetic contract fixtures](tests/fixtures/cashflow_contract.json) cover the legacy path, lost acknowledgements, linked refunds, transfers and mixed currencies.
+The desktop implements the transaction feed, event relations, income sources and Safety net routes. [Synthetic contract fixtures](tests/fixtures/cashflow_contract.json) cover the legacy path, lost acknowledgements, linked refunds, transfers and mixed currencies.
 
 ## Compatibility and transaction kinds
 
 Retain bearer authorization, the existing `POST /v1/events` acknowledgement and event UUID replay behavior. Requests from existing and offline clients with `type: manual_cash` stay valid. An existing row becomes an `expense` without changing its IDs, amount, date, original currency, category or source payload.
 
-Use an opt-in `GET /v2/transactions` for cash-flow clients. Keep `GET /v1/transactions` as the existing expense-only feed so a spending-only app cannot interpret income, refunds or transfers as expenses. The v2 response keeps `records`, `next_cursor` and `has_more`. Use a distinct cursor scope for each version, ordered by durable changes. Every v2 record has the existing stable transaction and event IDs, UTC occurrence time, Cairo time zone, integer amount, original currency, source and status, plus `kind` and a display `label`. Keep the category ID on expenses. Include the relation attributes described below when applicable.
+Use `GET /v2/transactions` for cash-flow clients. Keep `GET /v1/transactions` as the existing expense-only feed so a spending-only app cannot interpret income, refunds or transfers as expenses. The v2 response keeps `records`, `next_cursor` and `has_more`. Use a distinct cursor scope for each version, ordered by durable changes. Every v2 record has the existing stable transaction and event IDs, UTC occurrence time, Cairo time zone, integer amount, original currency, source and status, plus `kind` and a display `label`. Keep the category ID on expenses. Include the relation attributes described below when applicable.
 
 | Event type | Ledger kind | Additional fields and behavior |
 | --- | --- | --- |
@@ -36,18 +36,18 @@ Maintain assets and valuation snapshots separately from the transaction ledger. 
 
 - Use authenticated `PUT /v1/assets/{asset_id}` to create or update metadata with an `expected_revision` and stable mutation UUID. Check an already committed mutation before comparing revisions so lost acknowledgements replay safely.
 - Use `PUT /v1/assets/{asset_id}/valuations/{snapshot_id}` for an immutable dated valuation. Require `valuation_date` as a Cairo calendar date, `amount_minor` as a nonnegative integer and `currency`. An exact retry returns the original acknowledgement and a different payload under the same ID conflicts. Keep old snapshots, including when a newly added valuation is backdated.
-- `GET /v1/assets` provides metadata and each asset's latest dated snapshot or null. `GET /v1/assets/{asset_id}/valuations` returns paged snapshot history. Order valuations by date with durable commit order as the tie-breaker. Scope asset cursors to the asset store and apply staged pages with their checkpoints in one local transaction.
+- `GET /v1/assets` returns `records` with metadata, `revision` and `latest_valuation`. The valuation is a snapshot record or null. `GET /v1/assets/{asset_id}/valuations` returns paged snapshot history. The response has records, next_cursor and has_more. Pages are newest date first and newest commit first for equal dates. The checkpoint binds the walk to the asset and database and fixes the latest included commit. Start a fresh walk for valuations added since the first page. Apply staged pages with their checkpoints in one local transaction.
 
 Display readily available reserves separately from less liquid assets, and keep subtotals in the original currencies. Values stay dated snapshots. Asset creation and valuation changes never write income, expense or transfer events. Queue asset metadata and snapshots offline in dependency order, and protect unacknowledged edits when an endpoint changes.
 
 ## HTTP fixtures for Android integration
 
-The fixture's `http_exchanges` includes method, path, JSON request where applicable, status and JSON response. Use those pairs to test the client before the desktop routes are available.
+The fixture's `http_exchanges` includes method, path, JSON request where applicable, status and JSON response. Use those pairs to test client handling, then repeat the flow against the live routes.
 
 - Treat the v1 and v2 feed checkpoints as independent. A v1 checkpoint sent to v2 receives `409 cursor_reset_required`. Start that feed again without `after`, and preserve queued or blocked local entries and any independent v1 checkpoint.
 - Keep an event queued on `409 relation_not_ready` and retry its identical UUID and payload after the dependency commits. `409 event_id_conflict` means the UUID was reused for a changed payload and requires review.
 - Income-source creation returns 201 with the ID and label, and an identical retry returns 200. Discovery returns those records in a `records` array.
-- Asset creation uses `expected_revision: 0` and `mutation_id`. A new asset returns 201 with its ID, mutation ID and revision 1. Metadata updates use the expected current revision. A replay returns the original acknowledgement with 200. A stale revision with a new mutation ID returns `409 asset_revision_conflict` and `current_revision`.
+- Asset creation uses `expected_revision: 0` and `mutation_id`. A new asset returns 201 with its ID, mutation ID and revision 1. Metadata updates use the expected current revision. A metadata update returns 200 with the new revision. A replay returns the original acknowledgement with 200. A stale revision with a new mutation ID returns `409 asset_revision_conflict` and `current_revision`.
 - Valuation creation returns 201 with its asset ID, snapshot ID, valuation date, amount and currency. An identical retry returns that same record with 200. It leaves the ledger feed unchanged.
 
 ## Joint acceptance
