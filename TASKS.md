@@ -19,11 +19,34 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Milestone 3 · Receipt review and ledger
 
+- [x] Implement the initial desktop ledger read API, category migration and shared wire fixtures. @mostafaads · `feature/desktop-ledger-api`
+- [x] Verify the spending upgrade, offline ledger and live sync on the second desktop Android 16 emulator. @mostafaads · `feature/desktop-ledger-api`
 - [ ] Add receipt parsing, inbox decisions, evidence matching, safe Gallery moves and explicit WTF saves.
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
+- [x] Publish the shared receipt-candidate contract and synthetic OCR examples. @mostafaads · `feature/desktop-receipt-pipeline`
+- [x] Normalize synthetic OCR, persist exact-image replay and publish confirmed evidence link decisions. @mostafaads · `feature/desktop-receipt-pipeline`
 
 ## Milestone 4 · Reconciliation and archival
 
+- [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+
+## Desktop cash-flow handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-cashflow-assets`. Serve the authenticated v2 feed and reusable income sources. Desktop loopback tests verified expense-only v1, independent checkpoint reset, and the published EGP and USD totals.
+- [ ] **Primary laptop** · Integrate the Android reader and income-source queue against the live desktop routes, then verify restart and resumed paging on the S9.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-cashflow-assets`. Serve asset metadata and immutable valuation snapshots with replay, revision checks and paged history. The live desktop routes are ready for the Android Safety net integration.
+
+## Desktop category correction handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-category-correction`. Publish the authenticated [category review and correction contract](CATEGORY_CORRECTION.md) with synthetic responses for correction, undo, replay and review-only suggestions.
+- [x] **Second desktop** (@mostafaads) · Implement and verify the category review routes, append-only decisions and checkpoint updates. This branch builds on PR #7.
+- [ ] **Primary laptop** · Review the [category correction handoff](https://github.com/mostafaads/Talker/pull/19) and validate queued decisions and transaction upserts against the desktop routes. Keep category suggestions in the review flow until the owner applies one.
+
+## Desktop ledger exports handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-exports`. Publish the shared [ledger export schema](LEDGER_EXPORT.md) and synthetic output.
+- [x] **Second desktop** (@mostafaads) · Implement authenticated exports and read back all three formats.
+- [ ] **Primary laptop** · Use the [authenticated ledger export handoff](https://github.com/mostafaads/Talker/pull/21) for the Android range, format and explicit save or share workflow.
