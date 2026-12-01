@@ -1,15 +1,284 @@
 package com.talkerapp.talker
 
+import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Bundle
+import android.os.Parcelable
+import android.provider.MediaStore
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private val ledgerDocuments by lazy { LedgerDocuments(this) }
     private val database by lazy { OutboxDatabase(applicationContext) }
+    private val cashFlow by lazy { CashFlowCache(applicationContext) }
+    private val categoryPreferences by lazy { getSharedPreferences("category-decisions", MODE_PRIVATE) }
+    private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
+    private val receipts by lazy { ReceiptInbox(applicationContext) }
+    private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
+    private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
+    private var reviewChannel: MethodChannel? = null
+    private var takingPhoto = false
+    private var importingPhoto = false
+    private val cameraFolder by lazy { File(filesDir, "receipt-camera") }
+    private val cameraOutput get() = File(cameraFolder, "capture.jpg")
+    private val savedPhoto get() = File(cameraFolder, "ready.jpg")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) receiveImage(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(CAMERA_ACTIVE, takingPhoto)
+        super.onSaveInstanceState(outState)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun takePhoto() {
+        check(!takingPhoto && !importingPhoto && !savedPhoto.exists())
+        check(cameraFolder.isDirectory || cameraFolder.mkdirs())
+        if (cameraOutput.exists()) {
+            check(cameraOutput.length() == 0L && cameraOutput.delete())
+        }
+        check(cameraOutput.createNewFile())
+        val uri = cameraUri(cameraOutput)
+        val capture = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+            clipData = ClipData.newRawUri("Talker receipt photo", uri)
+            addFlags(CAMERA_GRANT)
+        }
+        try {
+            takingPhoto = true
+            startActivityForResult(capture, CAMERA_REQUEST)
+        } catch (error: Exception) {
+            takingPhoto = false
+            revokeUriPermission(uri, CAMERA_GRANT)
+            if (cameraOutput.length() == 0L) cameraOutput.delete()
+            throw error
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == LedgerDocuments.REQUEST) {
+            ledgerDocuments.finish(resultCode, data?.data)
+            return
+        }
+        if (requestCode != CAMERA_REQUEST) return
+        takingPhoto = false
+        revokeUriPermission(cameraUri(cameraOutput), CAMERA_GRANT)
+        if (resultCode != Activity.RESULT_OK || cameraOutput.length() == 0L) {
+            cameraOutput.delete()
+            return
+        }
+        retryCameraPhoto()
+    }
+
+    private fun cameraUri(file: File): Uri =
+        FileProvider.getUriForFile(this, "${packageName}.receipt_camera", file)
+
+    private fun retryCameraPhoto() {
+        if (takingPhoto || importingPhoto) return
+        importingPhoto = true
+        receiptWorker.execute {
+            val message = try {
+                if (!savedPhoto.isFile && !cameraOutput.renameTo(savedPhoto)) {
+                    throw IllegalStateException("No completed camera photo")
+                }
+                val added = receipts.receive(cameraUri(savedPhoto), "camera_photo")
+                savedPhoto.delete()
+                if (added) "Photo added to Talker review" else "This photo is already in review"
+            } catch (_: Exception) {
+                "Could not add the photo. Its local copy is available for retry."
+            }
+            runOnUiThread {
+                importingPhoto = false
+                notifyReview(message)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveImage(intent)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun receiveImage(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND) return
+        val uri = intent.getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) as? Uri
+        if (uri == null) {
+            Toast.makeText(this, "Choose a PNG or JPEG to share with Talker", Toast.LENGTH_SHORT).show()
+            return
+        }
+        receiptWorker.execute {
+            val message = try {
+                if (receipts.receive(uri)) "Image added to Talker review"
+                else "This image is already in Talker review"
+            } catch (_: ReceiptInbox.ImageTooLarge) {
+                "Share an image under 15 MB"
+            } catch (_: ReceiptInbox.InvalidImage) {
+                "Share a valid PNG or JPEG"
+            } catch (_: Exception) {
+                "Could not open the shared image"
+            }
+            notifyReview(message)
+        }
+    }
+
+    private fun notifyReview(message: String) = runOnUiThread {
+        if (isDestroyed) return@runOnUiThread
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        reviewChannel?.invokeMethod("inboxChanged", null)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        reviewChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, REVIEW_CHANNEL,
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openedFromShare" -> result.success(intent.action == Intent.ACTION_SEND)
+                    "pendingPhoto" -> result.success(
+                        !takingPhoto && (savedPhoto.isFile || cameraOutput.length() > 0L),
+                    )
+                    "takePhoto" -> {
+                        try {
+                            takePhoto()
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("CAMERA", "Could not open the camera", null)
+                        }
+                    }
+                    "retryPhoto" -> {
+                        if (!takingPhoto) retryCameraPhoto()
+                        result.success(null)
+                    }
+                    "readReceiptText" -> {
+                        val id = call.argument<String>("id")
+                        if (id == null) {
+                            result.error("RECEIPT_TEXT", "Receipt is unavailable", null)
+                        } else {
+                            readReceiptText(id, call.argument<String>("language") ?: "mixed", result)
+                        }
+                    }
+
+                    "approveEvidence", "approvalState", "dueApprovals", "updateApproval" -> receiptWorker.execute {
+                        try {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val id = call.argument<String>("id")
+                            val value = when (call.method) {
+                                "approveEvidence" -> receipts.approve(
+                                    checkNotNull(id),
+                                    origin,
+                                    call.argument<String>("merchant"),
+                                    call.argument<String>("date"),
+                                    call.argument<String>("currency"),
+                                    call.argument<Number>("amount")?.toLong(),
+                                    call.argument<String>("transactionId"),
+                                )
+                                "approvalState" -> receipts.approvalState(checkNotNull(id), origin)
+                                "dueApprovals" -> receipts.dueApprovals(origin)
+                                else -> receipts.updateApproval(
+                                    checkNotNull(id), origin,
+                                    call.argument<Boolean>("candidateSent") == true,
+                                    checkNotNull(call.argument<String>("state")),
+                                    call.argument<Boolean>("postpone") == true,
+                                )
+                            }
+                            runOnUiThread { result.success(if (value is Unit) null else value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("RECEIPTS", "Could not access receipt approval", null) }
+                        }
+                    }
+                    "list" -> receiptWorker.execute {
+                        try {
+                            val pending = receipts.list()
+                            runOnUiThread { result.success(pending) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("RECEIPTS", "Could not read the inbox", null) }
+                        }
+                    }
+                    "backupSettings" -> result.success(backupPreferences.getBoolean("mobileData", false))
+                    "backupAllowData" -> result.success(
+                        backupPreferences.edit().putBoolean("mobileData", call.argument<Boolean>("allow") == true).commit(),
+                    )
+                    "backupNetworkAllowed" -> {
+                        val manager = getSystemService(ConnectivityManager::class.java)
+                        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+                        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+                        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+                        val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+                        val allowData = backupPreferences.getBoolean("mobileData", false)
+                        result.success(if (allowData) wifi || cellular else wifi && !cellular && !vpn)
+                    }
+                    "backupStatus", "backupPrepare", "backupVerified" -> receiptWorker.execute {
+                        try {
+                            val id = checkNotNull(call.argument<String>("id"))
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val prefix = "$id|$origin"
+                            val transferKey = "$prefix|transfer"
+                            val verifiedKey = "$prefix|verified"
+                            val value: Any? = when (call.method) {
+                                "backupStatus" -> mapOf(
+                                    "verified" to backupPreferences.getString(verifiedKey, null),
+                                    "pending" to backupPreferences.contains(transferKey),
+                                )
+                                "backupPrepare" -> {
+                                    val source = checkNotNull(receipts.backupSource(id))
+                                    val transferId = backupPreferences.getString(transferKey, null)
+                                        ?: UUID.randomUUID().toString().also {
+                                            check(backupPreferences.edit().putString(transferKey, it).commit())
+                                        }
+                                    source + ("transferId" to transferId)
+                                }
+                                else -> {
+                                    check(backupPreferences.contains(transferKey))
+                                    val verified = checkNotNull(call.argument<String>("verified"))
+                                    check(backupPreferences.edit().putString(verifiedKey, verified).commit())
+                                    null
+                                }
+                            }
+                            runOnUiThread { result.success(value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("BACKUP", "Could not access the local backup record", null) }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.talkerapp.talker/export")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "prepare" -> result.success(ledgerDocuments.prepare())
+                        "save" -> ledgerDocuments.chooseDestination(
+                            checkNotNull(call.argument<String>("path")),
+                            checkNotNull(call.argument<String>("name")),
+                            result,
+                        )
+                        else -> result.notImplemented()
+                    }
+                } catch (_: Exception) {
+                    result.error("EXPORT", "Could not open the export destination", null)
+                }
+            }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.talkerapp.talker/outbox",
@@ -20,11 +289,78 @@ class MainActivity : FlutterActivity() {
                         "enqueue" -> database.enqueue(
                             checkNotNull(call.argument<String>("merchant")),
                             checkNotNull(call.argument<Number>("amount")).toInt(),
+                            checkNotNull(call.argument<String>("category")),
                         )
                         "status" -> database.status()
-                        "due" -> database.due()
+
+                        "categoryPending", "categoryStage", "categoryClear" -> {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val transaction = checkNotNull(call.argument<String>("transactionId"))
+                            val key = "$origin|$transaction"
+                            val saved = categoryPreferences.getString(key, null)
+                            when (call.method) {
+                                "categoryPending" -> saved
+                                "categoryStage" -> {
+                                    val payload = checkNotNull(call.argument<String>("payload"))
+                                    val entry = saved ?: org.json.JSONObject()
+                                        .put("id", UUID.randomUUID().toString())
+                                        .put("payload", payload)
+                                        .toString().also {
+                                            check(categoryPreferences.edit().putString(key, it).commit())
+                                        }
+                                    entry
+                                }
+                                else -> {
+                                    val expected = checkNotNull(call.argument<String>("decisionId"))
+                                    if (saved != null && org.json.JSONObject(saved).getString("id") == expected) {
+                                        check(categoryPreferences.edit().remove(key).commit())
+                                    }
+                                    null
+                                }
+                            }
+                        }
+                        "cashFlowCheckpoint" -> cashFlow.checkpoint(
+                            checkNotNull(call.argument<String>("endpoint")),
+                        )
+                        "cashFlowStatement" -> cashFlow.statement(
+                            checkNotNull(call.argument<String>("endpoint")),
+                        )
+                        "applyCashFlowPage" -> cashFlow.applyPage(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            call.argument<String>("cursor"),
+                            checkNotNull(call.argument<String>("records")),
+                            checkNotNull(call.argument<Boolean>("replace")),
+                            checkNotNull(call.argument<Boolean>("complete")),
+                        )
+                        "safetyNet" -> safetyNet.overview()
+                        "addAsset" -> safetyNet.addAsset(
+                            checkNotNull(call.argument<String>("label")),
+                            checkNotNull(call.argument<String>("assetType")),
+                            call.argument<String>("availability"),
+                        )
+                        "assetValuations" -> safetyNet.valuations(
+                            checkNotNull(call.argument<String>("assetId")),
+                        )
+                        "addAssetValuation" -> safetyNet.addValuation(
+                            checkNotNull(call.argument<String>("assetId")),
+                            checkNotNull(call.argument<String>("date")),
+                            checkNotNull(call.argument<Number>("amount")).toLong(),
+                            checkNotNull(call.argument<String>("currency")),
+                        )
+                        "due" -> database.due(call.argument<Boolean>("includeCategorized") ?: true)
+                        "ledger" -> database.ledger()
+                        "ledgerCursor" -> database.ledgerCursor(
+                            checkNotNull(call.argument<String>("endpoint")),
+                        )
+                        "applyLedgerPage" -> database.applyLedgerPage(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            call.argument<String>("cursor"),
+                            checkNotNull(call.argument<String>("records")),
+                            call.argument<Boolean>("replace") ?: false,
+                        )
                         "acknowledge" -> database.acknowledge(
                             checkNotNull(call.argument<String>("id")),
+                            checkNotNull(call.argument<String>("transactionId")),
                         )
                         "fail" -> database.fail(
                             checkNotNull(call.argument<String>("id")),
@@ -46,15 +382,51 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.talkerapp.talker/export")
+            .setMethodCallHandler(null)
+        reviewChannel?.setMethodCallHandler(null)
+        reviewChannel = null
+        receiptWorker.execute { receipts.close() }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.talkerapp.talker/outbox",
         ).setMethodCallHandler(null)
-        worker.execute { database.close() }
+        worker.execute {
+            database.close()
+            cashFlow.close()
+            safetyNet.close()
+        }
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    private fun readReceiptText(id: String, language: String, result: MethodChannel.Result) {
+        receiptWorker.execute {
+            val image = runCatching { receipts.imageFor(id) }.getOrNull()
+            if (image == null) {
+                runOnUiThread { result.error("RECEIPT_TEXT", "Receipt is unavailable", null) }
+                return@execute
+            }
+            ocrWorker.execute {
+                try {
+                    val text = receiptReader.read(image, language)
+                    runOnUiThread { result.success(text) }
+                } catch (_: Exception) {
+                    runOnUiThread { result.error("RECEIPT_TEXT", "Could not read receipt text", null) }
+                } catch (_: LinkageError) {
+                    runOnUiThread { result.error("RECEIPT_TEXT", "Receipt reader unavailable", null) }
+                }
+            }
+        }
+    }
+
     companion object {
+        private const val REVIEW_CHANNEL = "com.talkerapp.talker/receipts"
+        private const val CAMERA_ACTIVE = "talker.camera.active"
+        private const val CAMERA_REQUEST = 418
+        private const val CAMERA_GRANT =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private val worker = Executors.newSingleThreadExecutor()
+        private val receiptWorker = Executors.newSingleThreadExecutor()
+        private val ocrWorker = Executors.newSingleThreadExecutor()
     }
 }
