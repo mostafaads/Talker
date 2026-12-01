@@ -35,3 +35,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 ## 2026-12-01 · Desktop archive handoff
 
 - Verified all 14 desktop archive tests at 51540ac on the primary laptop. Assign the next desktop increment to the live cash-flow feed. The archive HTTP client and its Android transfer policy are ready for primary-laptop implementation.
+
+## 2026-12-01 · Combined backend and physical S9 HTTPS
+
+- Reran all 44 Python tests on desktop integration commit 8424c27. The host rejected the disposable certificate with default trust and the combined smoke passed once given its trust anchor.
+- Installed a temporary S9 package built from Android export commit 283c44a with a separate app ID and a fixture-only trust anchor. Over HTTPS through a USB reverse tunnel, loaded the synthetic ledger and approved and linked one synthetic image. A controlled interruption followed the first committed archive chunk. The S9 resumed the original transfer at the desktop's saved byte offset. Desktop restore matched the source bytes and the combined JSON export retained the expense amount and canonical evidence link.
+- Removed both test APKs, the temporary tunnel and the local certificate material. The original Android 0.11.0 test installation remains on the S9, awake over USB. A real Wi-Fi to mobile-data handoff still needs a phone with working cellular service and a phone-reachable test HTTPS route. The S9 reported no ready SIM during this run.
