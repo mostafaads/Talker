@@ -11,7 +11,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Current assignments
 
 - **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-bank-source-enrollment`. Define and implement the owner-confirmed synthetic source enrollment and revocation workflow. Return opaque binding IDs to the Android client, require explicit authorization before activating a source, and audit activation and revocation. Verify idempotency, rejection of revoked or mismatched sources, and preservation of previously confirmed evidence. Use synthetic fixtures and keep capture disabled by default.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-bank-alert-review`. Finish the physical synthetic review and retry test. The desktop reconciliation routes at `44edee8` are ready for a separate Android integration increment.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-bank-alert-review`. The [Android bank-alert PR](https://github.com/mostafaads/Talker/pull/26) passed physical S9 linking, dismissal and restart-safe retry with synthetic data. The desktop reconciliation routes at `44edee8` are ready for a separate Android integration increment.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
