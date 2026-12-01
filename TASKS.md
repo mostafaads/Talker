@@ -42,3 +42,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-category-correction`. Publish the authenticated [category review and correction contract](CATEGORY_CORRECTION.md) with synthetic responses for correction, undo, replay and review-only suggestions.
 - [x] **Second desktop** (@mostafaads) · Implement and verify the category review routes, append-only decisions and checkpoint updates. This branch builds on PR #7.
 - [ ] **Primary laptop** · Review the [category correction handoff](https://github.com/mostafaads/Talker/pull/19) and validate queued decisions and transaction upserts against the desktop routes. Keep category suggestions in the review flow until the owner applies one.
+
+## Desktop ledger exports handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-exports`. Publish the shared [ledger export schema](LEDGER_EXPORT.md) and synthetic output.
+- [ ] **Second desktop** (@mostafaads) · Implement authenticated exports and read back all three formats.
