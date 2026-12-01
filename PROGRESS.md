@@ -14,3 +14,71 @@
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
+
+## 2026-11-30 · Android spending ledger
+
+- Added spending and transaction screens with Cairo day, week, month and custom dates, an expense-category picker, and separate confirmed, queued and blocked totals. Added a durable phone ledger and version-1 queue migration.
+- Flutter analysis was clean and all nine tracked Flutter tests passed. A separate local integration test against the second desktop's ledger branch at `4435d23` downloaded a legacy expense, ingested a categorized cash expense, and verified its original ID and category on a subsequent pull. The same desktop branch passed all 13 Python tests on this laptop.
+- Built and signature-verified the Android 0.2.0 debug APK. Upgraded a physical Galaxy S9 SM-G960U1 on Android 10 in place from 0.1.0 to the APK from `54a1000`. The original synthetic EGP 297.05 event retained its UUID, payload and queued status. Added EGP 23.50 under Groceries and confirmed both queued entries survived force-stop.
+- Used the actual desktop ledger API at `4435d23` to sync both entries and download an existing EGP 10.50 expense. The S9 showed three unique confirmed records, an empty outbox and EGP 331.05 total. The same total was visible after relaunch with the backend stopped. The test tunnel was removed and the phone's screen-awake setting was restored.
+- Galaxy S22 Ultra verification, Android capture, receipt decisions, learned categories, backups and edits to existing expense categories remain subsequent pipeline work.
+
+## 2026-12-01 · Android preview and manual receipt Share
+
+- Added an offline Review inbox for images explicitly shared from Android. The app validates PNG or JPEG, stages its own private copy, deduplicates by SHA-256 and keeps the receipt ID in SQLite. The source image remains available in its original app.
+- Refined Spending, Transactions, Review, Sync and cash entry. Tested the responsive layout at 320 points with larger text and visually checked actual Flutter renders at 390 points. Flutter analysis, 12 tracked tests and a separate preview-rendering test passed.
+- Built and signature-verified the Android 0.3.1 debug preview and installed it in place on the Galaxy S9. The redesigned Spending screen still displayed its existing EGP 331.05 synthetic ledger. An Android Share test staged a byte-identical synthetic PNG, kept one inbox row after duplicate and invalid Share requests, and retained it after force-stop. The temporary sender app was removed.
+- Camera capture and automatic photo intake remain separate from the manual Share path.
+
+## 2026-12-01 · Private receipt camera capture
+
+- Added Take receipt photo to Review. Android requests a full-size image and sends it through the shared-image validation and deduplication path. Camera photos and manually shared images carry separate source labels. A failed import keeps the local copy available for retry.
+- Flutter analysis and all 12 tracked tests passed. Built and signature-verified the Android 0.4.0 debug APK.
+- Upgraded the Galaxy S9 in place. After restart, verified the Review camera action, version 2 inbox migration, the existing synthetic Share receipt and EGP 331.05 ledger. Verified the display stays awake over USB.
+- On the S9, a temporary Android instrumentation app intercepted the camera request, wrote a synthetic full-size JPEG through its private output URI and returned a successful capture. A second request returned cancellation and created no row. After restart the existing Shared image and new Camera photo were both visible, and the temporary app was removed. The test substituted synthetic bytes for the camera sensor. Automatic intake from the stock Camera app remains a separate opt-in task.
+
+## 2026-12-01 · Android Safety net
+
+- Added an offline Safety net page for reserves, investments, property and other assets. Each asset can have a history of dated valuations. The latest dated snapshot contributes to its availability group, and EGP and USD remain separate. A genuine zero value is distinct from an asset without a valuation.
+- Android stores assets and valuations in a dedicated private SQLite database. This increment leaves expense totals and the desktop outbox independent of changes to asset values.
+- Flutter analysis and all 15 tracked tests passed. The tests cover immediate refresh after save, EGP and USD totals, unvalued assets, zero valuations and exact minor units for larger values. Built and signature-verified the Android 0.5.0 debug APK.
+
+## 2026-12-01 · On-device receipt text
+
+- Added a local text preview for camera and shared images. The debug APK includes pinned English and Arabic Tesseract models. The preview reads only the selected staged image. Raw text remains in the preview and the receipt stays in Review.
+- Flutter analysis and all 16 tests passed. Built and signature-verified Android 0.6.0. On the Galaxy S9, the reader recognized the expected text and amount from the synthetic camera JPEG and the English amount from a bilingual shared PNG. The Arabic merchant in that mixed fixture still needs better recognition.
+- The Galaxy S9 also verified offline Safety net storage, two distinct dated asset snapshots, latest-snapshot selection and unchanged spending after restart. The synthetic fixture app was removed. USB stay-awake remains enabled.
+- Galaxy S22 Ultra verification, Android capture, receipt decisions, learned categories, backups and edits to existing expense categories remain subsequent pipeline work.
+
+## 2026-12-01 · Cash-flow retry compatibility
+
+- The mobile outbox retries the proposed desktop `relation_not_ready` conflict with its original event ID and lets other queued records sync. An event-ID conflict still blocks that record.
+- The Flutter loopback test covers the retry, another event completing in the same pass, a permanent replay conflict, and a successful replay after the prerequisite is ready. This prepares the worker for cash-flow events while desktop endpoints and mobile entry screens are under development.
+
+## 2026-12-01 · Android cash-flow statement
+
+- Added a Cash flow page with Cairo period filters, confirmed money in, money out, net cash flow and separate original currencies. Linked refunds offset spending. Transfers stay in history. Pending and blocked expenses remain visible separately.
+- The v2 feed uses a private SQLite cache and checkpoint scoped to the desktop origin. Accepted pages move the checkpoint in the same transaction. A reset replaces that origin's cached v2 records and keeps the expense feed and phone outbox independent.
+- Flutter analysis and all 18 tests passed. The version-2 integration test used the shared desktop fixture, expired a checkpoint, interrupted the next page and resumed from the durable checkpoint. It verified EGP 1,000.00 in, EGP 150.00 out and EGP 850.00 net, plus the separate USD amount. Built and signature-verified Android 0.7.0. The desktop cash-flow branch currently provides HTTP fixtures for this client integration.
+- On the physical Galaxy S9, Android 0.7.0 downloaded the two authenticated synthetic v2 pages. After the temporary server stopped and the app restarted, the amounts were still available. The v1 spending screen continued to show its existing EGP 331.05 test ledger. The test tunnel was removed and USB stay-awake remained active.
+
+## 2026-12-01 · Android receipt backup
+
+- Added explicitly initiated HTTPS image backup from Review. Each receipt and desktop origin keeps a durable local transfer ID. The phone defaults to Wi-Fi and can allow mobile data with the backup switch. Each request checks the current preference and network. The source stays in the private inbox.
+- Flutter analysis and all 19 tests passed. The archive regression covers pause after a committed chunk, resume at the desktop offset, rejection of a mismatched receipt and exact replay. A separate loopback run against desktop archive commit 51540ac uploaded synthetic bytes in multiple chunks and restored a byte-identical file. All 18 desktop cash-flow and Safety net tests at 7510e48 also passed on this laptop.
+- This build starts and resumes uploads from the receipt screen. End-to-end phone HTTPS, network changes during a transfer and unattended backup remain future verification and integration work.
+- Built and signature-checked Talker 0.8.0 and upgraded the physical Galaxy S9 in place. Opened backup from an existing synthetic camera receipt, confirmed the HTTPS setup prompt and verified the mobile-data setting survived force-stop. Restored the original preference and verified USB stay-awake.
+
+## 2026-12-01 · Offline Android receipt approval
+
+- Added an explicit receipt approval form for merchant, date, currency and total, with an optional link to a confirmed expense. The phone freezes the approved payload and saves it in the private receipt inbox database. Unknown fields remain null.
+- Foreground sync sends approved metadata before the link decision. Missing targets keep the original decision queued, permanent rejections are shown as needing attention, and the original image remains available separately.
+- Flutter analysis and all 20 tests passed. The signed Android 0.9.0 build completed. A separate Flutter integration run against the actual desktop receipt API at 4c41278 replayed both requests and verified one approval, one link and one expense. Phone HTTPS against a deployed desktop remains to be verified.
+- Upgraded the Galaxy S9 to Android build 0.9.0 in place. The receipt inbox migrated to version 3 and kept its three synthetic images. Saved a synthetic camera receipt approval while offline and verified the identical queued payload after force-stop and relaunch. USB stay-awake remains active.
+
+## 2026-12-01 · Android category review
+
+- Added category review to confirmed expense details, including explicit correction, undo and a versioned merchant suggestion. A correction can opt into learning for future reviews.
+- Android persists the decision ID and body before the first request. Reopening the expense shows a pending retry. A revision or suggestion conflict reloads the server state for a new decision. After acknowledgement the existing ledger sync picks up the changed expense.
+- Flutter analysis and 21 tests passed, including the desktop category contract fixture. All 21 Python tests passed from desktop category commit 0bd3d3c. Built and signature-checked Android 0.10.0.
+- On the physical Galaxy S9 the app saved a synthetic category decision after the desktop tunnel disconnected. It preserved the same ID and payload across a restart, retried against the live desktop and received the correction through both feeds with the original IDs and amount. Undo restored the previous category. The temporary tunnel was removed and USB stay-awake remained enabled.
