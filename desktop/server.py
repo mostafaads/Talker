@@ -748,12 +748,15 @@ def create_server(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1", help="IPv4 bind address")
+    parser.add_argument("--archive-db", type=Path)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", type=Path, default=Path("data/talker.sqlite3"))
     parser.add_argument("--receipt-db", type=Path)
     parser.add_argument("--tls-cert")
     parser.add_argument("--tls-key")
     args = parser.parse_args()
+    if args.archive_db is not None and args.archive_db.resolve() == args.db.resolve():
+        parser.error("Use a separate database for the archive")
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error("Provide both --tls-cert and --tls-key")
     tls = None
@@ -769,6 +772,13 @@ def main() -> None:
     except ValueError as error:
         parser.error(str(error))
     with server:
+        if args.archive_db is not None:
+            from .archive import EvidenceArchive
+            from .archive_http import install_archive_routes
+
+            install_archive_routes(
+                server, EvidenceArchive(args.archive_db), os.environ.get("TALKER_TOKEN", ""),
+            )
         print(f"Talker listening on {args.host}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
