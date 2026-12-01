@@ -14,6 +14,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 - [ ] Verify Android 16 SMS, notification, screenshot and background restrictions against current platform documentation.
 - [ ] Build explicitly enabled, source-whitelisted SMS and notification adapters. Exclude OTPs and unrelated content.
+- [x] Normalize synthetic NBE and valU alerts for fixture-based desktop reconciliation. @mostafaads · `feature/desktop-synthetic-bank-alerts`
 - [ ] Detect new screenshots locally and add explicit manual share intake. Keep ordinary screenshots untouched.
 - [ ] Test with synthetic input first. Use redacted actual templates only with the owner's approval and outside Git.
 
