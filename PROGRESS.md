@@ -17,6 +17,7 @@
 - 2026-12-01 archive HTTP verification. The opt-in bearer-authenticated routes passed all 14 desktop tests, covering a real loopback server restart, exact replay, offset conflicts, verified restore and a hash mismatch with no receipt. Android and production storage verification remain separate.
 - `flutter build apk --debug --no-pub` produced the debug APK. The README covers installation with ADB and the desktop loopback tunnel.
 - The primary checkout tracks `origin/main` on the private `mostafaads/Talker` repository. The coordination files define branch ownership, pull requests and milestone handoffs. The staged-path check and GitHub Actions use the versioned ignore rules.
+- 2026-12-01 second-desktop synthetic bank alerts. NBE and valU fixture normalization passed eight desktop tests. Transaction amounts retain their original currency, declines and transfer legs stay separate for reconciliation, and OTP or unknown messages produce no candidate.
 - Native Android verification was attempted on an isolated API 36.1 emulator. Its cold boot was slow and ADB reported the emulator as unauthorized. Physical-device testing is pending.
 
 ## Next milestone
