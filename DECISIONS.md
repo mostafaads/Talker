@@ -1,5 +1,12 @@
 # Implementation decisions
 
+## 2026-11-30 · Android spending ledger
+
+- Persist the Android ledger and outbox together. Bring pending version-1 entries forward without rebuilding their original event payloads, and keep phone-created rows after acknowledgements.
+- Group expenses by calendar date in Africa/Cairo using packaged IANA time zone data. The first implementation uses Monday-start weeks and shows the exact range. Keep confirmed, queued and blocked EGP separate and preserve original currencies in history.
+- Read authenticated desktop pages using an endpoint-scoped cursor. Commit rows and the cursor together. When the desktop signals a stale cursor, replace that endpoint's imported rows after receiving the first replacement page and retain phone-created records and unsent events.
+- Use the desktop ledger endpoint as a capability check for category-aware ingestion. Older desktops can still ack uncategorized events while categorized entries stay queued.
+
 ## 2026-11-30
 
 - Start with manual cash in EGP. It exercises a real capture, outbox retry and desktop ledger write without requesting sensitive Android permissions or Gmail access.
