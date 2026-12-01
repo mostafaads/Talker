@@ -26,3 +26,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Checked the desktop receipt pipeline at `1545d94` and archive core at `20606ed` on the primary laptop. Their 14 and 11 Python tests passed. The receipt branch now has evidence replay and link persistence. The archive branch has resumable local storage and verified restore. Android still needs the authenticated protocol exchanges for both modules.
 - The desktop cash-flow branch supplied concrete v2 paging and asset acknowledgement fixtures at `f7c9bd0`. Safety net is working offline on the S9. The primary laptop is using the fixture for the v2 read cache while the desktop implements cash-flow writes and source and asset routes.
 - Android receipt capture, offline text preview and Safety net are shared in PRs #10, #14 and #13. The S9 confirmed a synthetic English camera receipt and amount. The Arabic line in the bilingual fixture remains a test case for OCR accuracy.
+
+## 2026-12-01 · Desktop handoff refreshed
+
+- Reviewed the desktop receipt HTTP increment at 4c41278 and the archive wire contract at c77466d. All 16 receipt-branch tests and all 11 archive-branch tests passed on the primary laptop.
+- The next desktop task is the live cash-flow feed. The Android client passed the desktop fixture, including separate versioned cursors, resume after interruption and EGP and USD reporting. After the feed, the desktop can implement the authenticated archive routes while Android wires receipt approval and link decisions.
