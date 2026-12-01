@@ -2,6 +2,12 @@
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
+## Two-way handoff
+
+1. The machine that finishes posts its commit or pull request, verification results and remaining blockers in the shared repo, then points the other machine to the update.
+2. The receiving machine checks the latest branches and open pull requests, picks the next ready task for the machine that finished, and records its owner, branch and acceptance check here.
+3. If the first task depends on unfinished work, assign the next independent task. Record the dependency when every ready task is blocked.
+
 ## Ready for the second desktop
 
 1. Continue `feature/desktop-cashflow-assets`. Implement the authenticated v2 transaction feed and its independent cursor first. The Android reader and its synthetic fixture test are ready on `feature/mobile-cashflow-feed`. Then add income sources, linked refunds, internal transfers and asset valuations using the same contract.
