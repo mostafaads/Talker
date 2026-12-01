@@ -4,9 +4,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Ready for the second desktop
 
-1. Continue \`feature/desktop-cashflow-assets\`. Implement the authenticated v2 transaction feed and its independent cursor first. The Android reader and its synthetic fixture test are ready on \`feature/mobile-cashflow-feed\`. Then add income sources, linked refunds, internal transfers and asset valuations using the same contract.
-2. Take \`feature/desktop-verified-archive\` once the live cash-flow feed is available. Wire authenticated start, status, append, finish and restore to the existing archive core. Verify offset repair, exact replay, process restart and hash failure with the published fixtures.
-3. The receipt approval and link routes are implemented on \`feature/desktop-receipt-pipeline\`. Keep the HTTP fixtures current and coordinate the next integration test while the primary laptop adds the offline Android approval queue.
+1. Continue `feature/desktop-cashflow-assets`. Implement the authenticated v2 transaction feed and its independent cursor first. The Android reader and its synthetic fixture test are ready on `feature/mobile-cashflow-feed`. Then add income sources, linked refunds, internal transfers and asset valuations using the same contract.
+2. Take `feature/desktop-verified-archive` once the live cash-flow feed is available. Wire authenticated start, status, append, finish and restore to the existing archive core. Verify offset repair, exact replay, process restart and hash failure with the published fixtures.
+3. The receipt approval and link routes are implemented on `feature/desktop-receipt-pipeline`. Keep the HTTP fixtures current and coordinate the next integration test while the primary laptop adds the offline Android approval queue.
 
 ## Milestone 1 · Manual cash and offline sync
 
