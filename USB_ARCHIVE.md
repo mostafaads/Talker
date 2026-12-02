@@ -42,6 +42,20 @@ During owner-approved pairing, register the desktop's public key as DER SubjectP
 
 The authenticated status route remains available when connected. Retain the protected phone copy through USB copy, import failure, unknown or changed signer, an unsigned or altered receipt, or a signed receipt for a different transfer.
 
+## Cable-only desktop pairing
+
+Copy `desktop-identity.json` from the desktop to the phone before transferring receipts. The file is a compact UTF-8 JSON object without a BOM and has exactly these fields.
+
+| Field | Value |
+| --- | --- |
+| `type` | `talker.usb.identity.v1` |
+| `spki_b64` | P-256 public key in DER SubjectPublicKeyInfo, standard padded Base64 without whitespace |
+| `key_id` | 64 lowercase hexadecimal characters, the SHA-256 fingerprint of the decoded SPKI bytes and the same key ID used in signed receipts |
+
+Display the full fingerprint in lowercase, in 16 groups of four hex digits separated by single spaces. The phone recomputes the fingerprint and displays it in the same format. The owner compares both displays in person and explicitly confirms before the phone trusts the key. Copying the file or importing a receipt cannot establish or replace trust. The file contains no certificate, private key, credentials or archive data.
+
+The [synthetic public-only fixture](tests/fixtures/usb_desktop_identity.json) displays as `afab 24aa 6fa0 271c 435b 7dd6 1111 43d5 14e2 ec6c 27f2 cded 65c6 bb30 9a88 5ccd`. Use it for parse and display testing. Its private key was discarded.
+
 ## Batch folder convention
 
 The phone freezes and retains the expected member manifests locally before offering a batch for copying. Stage a single parent directory with a UTF-8 `batch.json` and one existing two-file transfer folder named exactly after each manifest's lowercase `transfer_id`. The parent directory name is for the operator.
