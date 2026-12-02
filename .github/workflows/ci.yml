@@ -35,3 +35,21 @@ jobs:
         run: |
           flutter --suppress-analytics analyze --no-pub
           flutter --suppress-analytics test --no-pub
+
+  bank-upgrade-windows:
+    name: Windows bank upgrade smoke
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install desktop export dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify the bank upgrade over loopback HTTPS
+        shell: pwsh
+        run: ./tools/smoke_bank_upgrade_windows.ps1

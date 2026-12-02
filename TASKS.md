@@ -80,3 +80,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-integration`. Verify the bank stack over a copy of the original combined service database and publish results in [issue #29](https://github.com/mostafaads/Talker/issues/29).
 - [ ] **Primary laptop** · Verify the synthetic Android enrollment and reconciliation flow against the combined backend and record the physical S9 results.
+
+## Windows bank upgrade CI handoff
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-ci`. Add and validate the Windows bank upgrade smoke job for [issue #31](https://github.com/mostafaads/Talker/issues/31).

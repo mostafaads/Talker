@@ -56,3 +56,7 @@ python -m tools.smoke_bank_upgrade --baseline 8424c27 --cert "$run/tls.pem" --ke
 The command starts the original combined backend with a temporary synthetic dataset, copies its three SQLite databases, and starts this branch against the copies. It verifies schema 5 to 8, existing feed checkpoints, linked exports and restored bytes with enrollment off. It then enables enrollment in the test service, requests owner approval, reconciles and retries one refund, revokes the binding and restarts. Each listener binds to a separate loopback port. The command uses its own disposable token and temporary data.
 
 For the S9 integration, use the [enrollment contract](BANK_SOURCE_ENROLLMENT.md) and [reconciliation contract](BANK_RECONCILIATION.md) with the owner-approved synthetic HTTPS test route described above.
+
+### Repeat the Windows CI check locally
+
+From PowerShell 7.2 or later, run `./tools/smoke_bank_upgrade_windows.ps1` after installing the project requirements. The wrapper uses the pinned schema-5 commit and generates a short-lived loopback certificate in a temporary directory. The smoke client trusts that certificate for the run. The wrapper removes the temporary key and certificate when it exits.
