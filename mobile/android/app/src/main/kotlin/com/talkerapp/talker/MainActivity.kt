@@ -1,11 +1,13 @@
 package com.talkerapp.talker
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.provider.MediaStore
@@ -31,6 +33,7 @@ class MainActivity : FlutterActivity() {
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
     private var reviewChannel: MethodChannel? = null
     private var takingPhoto = false
+    private var galleryCaptureKind: String? = null
     private var importingPhoto = false
     private val cameraFolder by lazy { File(filesDir, "receipt-camera") }
     private val cameraOutput get() = File(cameraFolder, "capture.jpg")
@@ -38,12 +41,14 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
+        galleryCaptureKind = savedInstanceState?.getString(GALLERY_KIND)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveImage(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean(CAMERA_ACTIVE, takingPhoto)
+        outState.putString(GALLERY_KIND, galleryCaptureKind)
         super.onSaveInstanceState(outState)
     }
 
@@ -79,6 +84,15 @@ class MainActivity : FlutterActivity() {
             ledgerDocuments.finish(resultCode, data?.data)
             return
         }
+        if (requestCode == GALLERY_REQUEST) {
+            val kind = galleryCaptureKind
+            galleryCaptureKind = null
+            val uri = data?.data
+            if (resultCode == Activity.RESULT_OK && kind != null && uri != null) {
+                importReceipt(uri, kind)
+            }
+            return
+        }
         if (requestCode != CAMERA_REQUEST) return
         takingPhoto = false
         revokeUriPermission(cameraUri(cameraOutput), CAMERA_GRANT)
@@ -87,6 +101,33 @@ class MainActivity : FlutterActivity() {
             return
         }
         retryCameraPhoto()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun chooseReceiptImage(kind: String) {
+        require(kind == "camera_photo" || kind == "screenshot")
+        check(galleryCaptureKind == null && !takingPhoto)
+        galleryCaptureKind = kind
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"), GALLERY_REQUEST)
+                    return
+                } catch (_: ActivityNotFoundException) {
+                    // Use the system document picker on devices without the photo picker.
+                }
+            }
+            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivityForResult(picker, GALLERY_REQUEST)
+        } catch (error: Exception) {
+            galleryCaptureKind = null
+            throw error
+        }
     }
 
     private fun cameraUri(file: File): Uri =
@@ -127,9 +168,13 @@ class MainActivity : FlutterActivity() {
             Toast.makeText(this, "Choose a PNG or JPEG to share with Talker", Toast.LENGTH_SHORT).show()
             return
         }
+        importReceipt(uri, "manual_share")
+    }
+
+    private fun importReceipt(uri: Uri, captureKind: String) {
         receiptWorker.execute {
             val message = try {
-                if (receipts.receive(uri)) "Image added to Talker review"
+                if (receipts.receive(uri, captureKind)) "Image added to Talker review"
                 else "This image is already in Talker review"
             } catch (_: ReceiptInbox.ImageTooLarge) {
                 "Share an image under 15 MB"
@@ -165,6 +210,14 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         } catch (_: Exception) {
                             result.error("CAMERA", "Could not open the camera", null)
+                        }
+                    }
+                    "pickReceiptImage" -> {
+                        try {
+                            chooseReceiptImage(checkNotNull(call.argument<String>("captureKind")))
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("GALLERY", "Could not open the image picker", null)
                         }
                     }
                     "retryPhoto" -> {
@@ -459,6 +512,8 @@ class MainActivity : FlutterActivity() {
         private const val REVIEW_CHANNEL = "com.talkerapp.talker/receipts"
         private const val CAMERA_ACTIVE = "talker.camera.active"
         private const val CAMERA_REQUEST = 418
+        private const val GALLERY_REQUEST = 420
+        private const val GALLERY_KIND = "talker.gallery.kind"
         private const val CAMERA_GRANT =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private val worker = Executors.newSingleThreadExecutor()

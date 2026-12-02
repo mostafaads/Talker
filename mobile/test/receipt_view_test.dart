@@ -55,10 +55,15 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final cameraActions = <String>[];
+    final chosenKinds = <String>[];
     messenger.setMockMethodCallHandler(receiptChannel, (call) async {
       if (call.method == 'list') return [];
       if (call.method == 'pendingPhoto') return false;
-      cameraActions.add(call.method);
+      if (call.method == 'pickReceiptImage') {
+        chosenKinds.add(call.arguments['captureKind'] as String);
+      } else {
+        cameraActions.add(call.method);
+      }
       return null;
     });
     addTearDown(() => messenger.setMockMethodCallHandler(receiptChannel, null));
@@ -71,6 +76,15 @@ void main() {
     await tester.tap(find.text('Take receipt photo'));
     await tester.pumpAndSettle();
     expect(cameraActions, ['takePhoto']);
+    await tester.tap(find.text('Choose existing image'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Screenshot'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose existing image'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Receipt photo'));
+    await tester.pumpAndSettle();
+    expect(chosenKinds, ['screenshot', 'camera_photo']);
   });
 
   testWidgets(

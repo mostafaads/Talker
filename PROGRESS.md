@@ -215,3 +215,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - The desktop's Android 16 emulator independently passed mixed-currency income, one reused source, offline restart and exact replay against backend a867087. The related open-statement delay was corrected and verified on the S9. [Emulator report](https://github.com/mostafaads/Talker/pull/42)
 - The Android review head at 15706d4 includes the S9-tested correction for unsupported synthetic transfer sources and the live Cash flow refresh. All 28 Flutter tests passed on that head. The backend is the same Windows-reviewed tree at a867087.
+
+## 2026-12-02 · Pick an existing receipt photo or screenshot
+
+- Receipt review now opens Android's picker for an explicitly chosen photo or screenshot and stages it in the existing private review queue. The selected source type travels with the staged record. Gallery originals remain in place.
+- Flutter analysis, all 28 tests and the 0.14.5 APK build passed. Physical Galaxy S9 testing caught a request-code collision with export. Assigned the gallery picker a separate request ID and verified both synthetic image types staged correctly. Choosing the same screenshot twice left one record.

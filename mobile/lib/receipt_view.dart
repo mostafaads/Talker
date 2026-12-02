@@ -61,6 +61,46 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
     }
   }
 
+  Future<void> _chooseImage() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final kind = await showModalBottomSheet<String>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_outlined),
+                title: const Text('Receipt photo'),
+                onTap: () => Navigator.pop(context, 'camera_photo'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.screenshot_outlined),
+                title: const Text('Screenshot'),
+                onTap: () => Navigator.pop(context, 'screenshot'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (kind != null && mounted) {
+        await receiptChannel.invokeMethod<void>('pickReceiptImage', {
+          'captureKind': kind,
+        });
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the image picker')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder(
@@ -113,6 +153,15 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _chooseImage,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Choose existing image'),
+                      ),
+                    ),
                     const SizedBox(height: 14),
                     if (items.isEmpty)
                       const TalkerPanel(
@@ -158,7 +207,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                     isUtc: true,
                   ),
                   bytes: items[index]['bytes'] as int,
-                  fromCamera: items[index]['captureKind'] == 'camera_photo',
+                  captureKind: items[index]['captureKind'] as String?,
                 ),
               ),
             ),
@@ -176,7 +225,7 @@ class _ReceiptTile extends StatelessWidget {
     required this.path,
     required this.received,
     required this.bytes,
-    required this.fromCamera,
+    required this.captureKind,
     required this.backupEndpoint,
     required this.backupToken,
     required this.expenses,
@@ -186,7 +235,7 @@ class _ReceiptTile extends StatelessWidget {
   final String? path;
   final DateTime received;
   final int bytes;
-  final bool fromCamera;
+  final String? captureKind;
   final Uri? backupEndpoint;
   final String backupToken;
   final List<LedgerEntry> expenses;
@@ -199,7 +248,11 @@ class _ReceiptTile extends StatelessWidget {
       context,
     ).formatShortDate(cairoDay(received));
     final size = (bytes / 1024).ceil();
-    final label = fromCamera ? 'Camera photo' : 'Shared image';
+    final label = switch (captureKind) {
+      'camera_photo' => 'Camera photo',
+      'screenshot' => 'Screenshot',
+      _ => 'Shared image',
+    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TalkerPanel(
