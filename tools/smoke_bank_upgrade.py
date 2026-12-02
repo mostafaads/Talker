@@ -15,11 +15,11 @@ from threading import Thread
 from uuid import uuid4
 from zipfile import ZipFile
 
+from desktop.recovery_snapshot import create_snapshot, restore_snapshot, verify_snapshot
 from tools.smoke_desktop import fixture, https_request, require, run as combined_smoke
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DATABASES = ("ledger", "receipts", "archive")
 DAY_QUERY = "/v1/ledger/export?format=json&start=2026-11-30&end=2026-11-30"
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -61,13 +61,6 @@ def database_version(path: Path) -> int:
     with closing(sqlite3.connect(path)) as db:
         require(db.execute("PRAGMA foreign_key_check").fetchall() == [], "database foreign keys")
         return db.execute("PRAGMA user_version").fetchone()[0]
-
-
-def copy_databases(source: Path, destination: Path) -> None:
-    for name in DATABASES:
-        with closing(sqlite3.connect(source / f"{name}.sqlite3")) as original:
-            with closing(sqlite3.connect(destination / f"{name}.sqlite3")) as copied:
-                original.backup(copied)
 
 
 def owner(work: Path, env: dict, action: str, enrollment_id: str, decision_id: str) -> dict:
@@ -151,8 +144,10 @@ def main() -> None:
     env = {**os.environ, "TALKER_TOKEN": token, "PYTHONUNBUFFERED": "1"}
     with TemporaryDirectory(prefix="talker-bank-upgrade-") as name:
         base = Path(name)
-        baseline, original, upgraded, restored = (base / part for part in ("baseline", "original", "upgraded", "restored"))
-        for directory in (baseline, original, upgraded, restored):
+        baseline, original, snapshot, upgraded, restored = (
+            base / part for part in ("baseline", "original", "snapshot", "upgraded", "restored")
+        )
+        for directory in (baseline, original):
             directory.mkdir()
         revision = subprocess.check_output(
             ["git", "rev-parse", "--verify", "--end-of-options", args.baseline + "^{commit}"], cwd=ROOT, text=True,
@@ -171,7 +166,10 @@ def main() -> None:
             restore_route = f"/v1/archive/transfers/{transfer_id}/restore"
             old_archive = request("GET", restore_route, 200)
             require(database_version(original / "ledger.sqlite3") == 5, "prior schema is version 5")
-            copy_databases(original, upgraded)
+        create_snapshot(original / "ledger.sqlite3", original / "receipts.sqlite3",
+                        original / "archive.sqlite3", snapshot)
+        verify_snapshot(snapshot)
+        restore_snapshot(snapshot, upgraded)
         with running(ROOT, upgraded, cert, key, env) as port:
             request = https_request(port, ca_cert, token)
             require(database_version(upgraded / "ledger.sqlite3") == 8, "upgraded schema is version 8")
@@ -194,7 +192,7 @@ def main() -> None:
                 "old executable refuses the upgraded database")
         require(database_version(upgraded / "ledger.sqlite3") == 8, "failed downgrade leaves schema intact")
 
-        copy_databases(original, restored)
+        restore_snapshot(snapshot, restored)
         with running(baseline, restored, cert, key, env) as port:
             request = https_request(port, ca_cert, token)
             require(database_version(restored / "ledger.sqlite3") == 5, "restored schema 5")

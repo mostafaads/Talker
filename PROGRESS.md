@@ -215,3 +215,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - The desktop's Android 16 emulator independently passed mixed-currency income, one reused source, offline restart and exact replay against backend a867087. The related open-statement delay was corrected and verified on the S9. [Emulator report](https://github.com/mostafaads/Talker/pull/42)
 - The Android review head at 15706d4 includes the S9-tested correction for unsupported synthetic transfer sources and the live Cash flow refresh. All 28 Flutter tests passed on that head. The backend is the same Windows-reviewed tree at a867087.
+
+## 2026-12-02 · Offline recovery snapshot
+
+- Added the create, verify and fresh-directory restore commands. The recovery set contains all three databases and a size and SHA-256 manifest. Staged copies pass SQLite integrity and foreign-key checks before publication.
+- All 57 Python tests passed. Six focused tests exercised the CLI round trip, committed WAL recovery, hash and database corruption, incomplete input, existing destination and cleanup after a partial copy. The Windows HTTPS upgrade and rollback smoke passed using the new snapshot workflow on synthetic files.
