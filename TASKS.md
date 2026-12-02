@@ -10,10 +10,10 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/43) is visible from the repository Issues tab.
+[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/49) is visible from the repository Issues tab.
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-recovery-snapshot`. Build and test a verified snapshot and fresh-directory restore for the ledger, receipts and archive. [Android 16 emulator verification passed](https://github.com/mostafaads/Talker/pull/42). Post snapshot progress and completion in issue #43.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `release/s9-desktop-review`. [Combined PR #41](https://github.com/mostafaads/Talker/pull/41) includes the S9 transfer-source correction, live Cash flow refresh and independent Android 16 result. The Galaxy S9 is on the verified 0.14.4 build. Check the hosted jobs and hand the candidate to review.
+- **Second desktop** · `feature/desktop-usb-archive-import`. Implement the offline USB folder importer and durable archive receipts from the verified [desktop recovery candidate](https://github.com/mostafaads/Talker/pull/48). Publish the folder convention and synthetic fixtures early. Report pickup and completion in issue #49.
+- **Primary laptop** · `feature/mobile-archive-retention`. Implement the three-month cutoff, schedule and network controls, a copyable USB archive folder, and cleanup gated on verified desktop receipts. Finish the current S9 gallery fallback on its own branch.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
