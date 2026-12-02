@@ -170,8 +170,9 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                             ? null
                             : () => Navigator.of(context).push<void>(
                                 MaterialPageRoute(
-                                  builder: (_) => const ArchivePreferencesPage(
+                                  builder: (_) => ArchivePreferencesPage(
                                     channel: receiptChannel,
+                                    origin: widget.backupEndpoint?.origin,
                                   ),
                                 ),
                               ),

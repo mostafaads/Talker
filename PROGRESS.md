@@ -232,3 +232,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Added the Android verifier for the desktop's signed USB receipt envelope. It checks the exact signed bytes and four expected manifest fields against the previously approved signer. Batch verification requires the exact expected membership and a valid matching receipt for every member.
 - Flutter analysis and 33 Flutter tests passed. A Java smoke using disposable synthetic P-256 keys verified a valid receipt signature and refused a changed payload, wrong key and wrong fingerprint. The native channel compiled into the Android debug build.
 - This is the verification component for the cable workflow. Android folder staging, owner-approved key pairing, receipt-file import and the physical cable-only cleanup check are still open.
+
+## 2026-12-02 · Stage an Android receipt batch for USB copy
+
+- Added Prepare USB folder in Archive settings. Android freezes the selected desktop's eligible receipt manifests, writes a copy into a local folder chosen through Android storage, checks each payload size and hash, and publishes the batch index last. The existing receipt files stay in private storage. A retry uses the same frozen batch and member IDs.
+- Flutter analysis and 35 tests passed. On an isolated Galaxy S9 build, two old synced receipts qualified while a recent receipt and a queued review stayed out. A deliberately damaged synthetic source stopped publication of a complete index. After restoring the synthetic bytes, copied the finished folder over USB and checked every file and all original private copies.
+- Imported that physical S9 batch with the Windows operator command, then verified two signed confirmations against its exact manifests. Android's pairing confirmation and import of the returned receipts are separate follow-up work.

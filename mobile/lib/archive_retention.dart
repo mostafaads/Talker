@@ -48,3 +48,12 @@ class ArchiveTransferPreferences {
         : minute >= startMinute || minute < endMinute;
   }
 }
+
+DateTime? approvedReceiptArchiveDate(String value) {
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
+  final date = DateTime.tryParse('${value}T00:00:00Z');
+  if (date == null || !date.toIso8601String().startsWith('${value}T')) {
+    return null;
+  }
+  return cairoNoon(date);
+}

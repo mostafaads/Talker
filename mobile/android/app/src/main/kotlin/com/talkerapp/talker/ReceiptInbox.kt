@@ -218,6 +218,27 @@ internal class ReceiptInbox(private val context: Context) :
             }, SQLiteDatabase.CONFLICT_IGNORE,
         ) != -1L
 
+    fun approvedArchiveCandidates(origin: String): List<Map<String, String>> = readableDatabase.rawQuery(
+        """
+        SELECT receipt.id, receipt.filename, receipt_approval.candidate
+        FROM receipt_approval JOIN receipt USING (id)
+        WHERE receipt_approval.origin = ? AND receipt_approval.state = 'sent'
+            AND receipt_approval.candidate_sent = 1
+        ORDER BY receipt.id
+        """.trimIndent(),
+        arrayOf(origin),
+    ).use { rows ->
+        buildList {
+            while (rows.moveToNext()) {
+                if (!File(directory, rows.getString(1)).isFile) continue
+                val extraction = JSONObject(rows.getString(2))
+                    .optJSONObject("candidate")?.optJSONObject("extraction")
+                val date = extraction?.opt("receipt_date") as? String ?: continue
+                add(mapOf("id" to rows.getString(0), "receiptDate" to date))
+            }
+        }
+    }
+
     fun imageFor(id: String): File? = readableDatabase.rawQuery(
         "SELECT filename FROM receipt WHERE id = ?", arrayOf(id),
     ).use { rows ->

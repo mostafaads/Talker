@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import 'archive_retention.dart';
 
 class ArchivePreferencesPage extends StatefulWidget {
-  const ArchivePreferencesPage({super.key, required this.channel});
+  const ArchivePreferencesPage({super.key, required this.channel, this.origin});
 
   final MethodChannel channel;
+  final String? origin;
 
   @override
   State<ArchivePreferencesPage> createState() => _ArchivePreferencesPageState();
@@ -14,7 +15,30 @@ class ArchivePreferencesPage extends StatefulWidget {
 
 class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
   late Future<ArchiveTransferPreferences?> _preferences = _load();
+  late final Future<int?> _eligible = _countEligibleReceipts();
   bool _saving = false;
+
+  Future<int?> _countEligibleReceipts() async {
+    final origin = widget.origin;
+    if (origin == null) return null;
+    final rows = await widget.channel.invokeListMethod<Map>(
+      'approvedArchiveCandidates',
+      {'origin': origin},
+    );
+    final now = DateTime.now();
+    return rows
+        ?.where(
+          (row) => archiveEligible(
+            recordedAt: approvedReceiptArchiveDate(
+              row['receiptDate'] as String,
+            ),
+            now: now,
+            fullySynced: true,
+            reviewResolved: true,
+          ),
+        )
+        .length;
+  }
 
   Future<ArchiveTransferPreferences?> _load() async {
     final values = await widget.channel.invokeMapMethod<String, Object?>(
@@ -48,6 +72,36 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not save the archive preference'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _prepareUsbFolder() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final folder = await widget.channel.invokeMethod<String>(
+        'prepareUsbArchive',
+        {'origin': widget.origin},
+      );
+      if (folder != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('USB folder ready. Copy $folder to your desktop.'),
+          ),
+        );
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not prepare the USB folder. Your receipts are safe.',
+            ),
           ),
         );
       }
@@ -129,6 +183,35 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                 subtitle: Text(
                   'Keep items dated $cutoff or later on this phone.',
                 ),
+              ),
+              FutureBuilder(
+                future: _eligible,
+                builder: (context, snapshot) {
+                  final count = snapshot.data;
+                  if (count == null) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          count == 1
+                              ? '1 dated receipt eligible'
+                              : '$count dated receipts eligible',
+                        ),
+                        subtitle: const Text(
+                          'Includes approved receipts synced to this desktop.',
+                        ),
+                      ),
+                      if (count > 0)
+                        OutlinedButton.icon(
+                          onPressed: _saving ? null : _prepareUsbFolder,
+                          icon: const Icon(Icons.usb),
+                          label: const Text('Prepare USB folder'),
+                        ),
+                    ],
+                  );
+                },
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

@@ -32,6 +32,8 @@ class MainActivity : FlutterActivity() {
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
     private var reviewChannel: MethodChannel? = null
+    private val usbArchive by lazy { UsbArchiveDocuments(contentResolver, backupPreferences, receipts) }
+    private var pendingUsbArchive: Pair<String, MethodChannel.Result>? = null
     private var takingPhoto = false
     private var galleryCaptureKind: String? = null
     private var importingPhoto = false
@@ -82,6 +84,24 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == LedgerDocuments.REQUEST) {
             ledgerDocuments.finish(resultCode, data?.data)
+            return
+        }
+        if (requestCode == USB_ARCHIVE_REQUEST) {
+            val (origin, result) = pendingUsbArchive ?: return
+            pendingUsbArchive = null
+            val tree = data?.data
+            if (resultCode != Activity.RESULT_OK || tree == null) {
+                result.success(null)
+                return
+            }
+            receiptWorker.execute {
+                try {
+                    val name = usbArchive.export(tree, origin)
+                    runOnUiThread { result.success(name) }
+                } catch (_: Exception) {
+                    runOnUiThread { result.error("USB_ARCHIVE", "Could not prepare the USB folder", null) }
+                }
+            }
             return
         }
         if (requestCode == GALLERY_REQUEST) {
@@ -276,6 +296,29 @@ class MainActivity : FlutterActivity() {
                         val signature = call.argument<ByteArray>("signature")
                         result.success(key != null && fingerprint != null && payload != null &&
                             signature != null && UsbArchiveSignature.verify(key, fingerprint, payload, signature))
+                    }
+                    "prepareUsbArchive" -> {
+                        try {
+                            check(pendingUsbArchive == null)
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                            }
+                            startActivityForResult(picker, USB_ARCHIVE_REQUEST)
+                            pendingUsbArchive = origin to result
+                        } catch (_: Exception) {
+                            result.error("USB_ARCHIVE", "Could not open the folder picker", null)
+                        }
+                    }
+                    "approvedArchiveCandidates" -> receiptWorker.execute {
+                        try {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val candidates = receipts.approvedArchiveCandidates(origin)
+                            runOnUiThread { result.success(candidates) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("ARCHIVE_CANDIDATES", "Could not read eligible receipts", null) }
+                        }
                     }
                     "archivePreferences" -> result.success(mapOf(
                         "mobileData" to backupPreferences.getBoolean("mobileData", false),
@@ -538,6 +581,7 @@ class MainActivity : FlutterActivity() {
         private const val CAMERA_ACTIVE = "talker.camera.active"
         private const val CAMERA_REQUEST = 418
         private const val GALLERY_REQUEST = 420
+        private const val USB_ARCHIVE_REQUEST = 421
         private const val GALLERY_KIND = "talker.gallery.kind"
         private const val CAMERA_GRANT =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

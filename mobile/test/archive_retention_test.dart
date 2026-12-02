@@ -2,6 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker/archive_retention.dart';
 
 void main() {
+  test('invalid approved receipt dates stay protected', () {
+    expect(approvedReceiptArchiveDate('2026-02-31'), isNull);
+    expect(approvedReceiptArchiveDate('2026-10'), isNull);
+    expect(
+      approvedReceiptArchiveDate('2026-02-28'),
+      DateTime.utc(2026, 2, 28, 10),
+    );
+  });
+
   test('the three-month cutoff uses Cairo dates and clamps short months', () {
     expect(
       archiveCutoff(DateTime.utc(2024, 5, 31, 10)),
