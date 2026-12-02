@@ -333,6 +333,22 @@ class MainActivity : FlutterActivity() {
                                 }
                             }
                         }
+                        "incomeSources" -> cashFlow.incomeSources(checkNotNull(call.argument<String>("endpoint")))
+                        "applyIncomeSources" -> cashFlow.applyIncomeSources(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            checkNotNull(call.argument<String>("payload")),
+                        )
+                        "stageIncome" -> cashFlow.stageIncome(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            checkNotNull(call.argument<String>("payload")),
+                            call.argument<String>("newSource"),
+                        )
+                        "pendingIncome" -> cashFlow.pendingIncome(checkNotNull(call.argument<String>("endpoint")))
+                        "markIncome" -> cashFlow.markIncome(
+                            checkNotNull(call.argument<String>("endpoint")),
+                            checkNotNull(call.argument<String>("eventId")),
+                            checkNotNull(call.argument<String>("status")),
+                        )
                         "cashFlowCheckpoint" -> cashFlow.checkpoint(
                             checkNotNull(call.argument<String>("endpoint")),
                         )

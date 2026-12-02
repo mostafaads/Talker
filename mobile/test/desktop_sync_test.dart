@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:talker/income.dart';
 import 'package:talker/ledger.dart';
 import 'package:talker/sync.dart';
 
@@ -66,7 +67,113 @@ class TestOutbox implements Outbox {
       throw UnsupportedError('The sync worker only reads due events');
 }
 
+class TestIncomeStore implements IncomeStore {
+  TestIncomeStore(this.payload);
+
+  final String payload;
+  String status = 'queued';
+  final sources = <String, IncomeSource>{};
+
+  @override
+  Future<List<PendingIncome>> pendingIncome(String origin) async => [
+    PendingIncome.fromMap({
+      'payload': payload,
+      'status': status,
+      'source_label': 'Synthetic salary',
+    }),
+  ];
+
+  @override
+  Future<void> applyIncomeSources(
+    String origin,
+    List<IncomeSource> records,
+  ) async {
+    for (final source in records) {
+      sources[source.id] = source;
+    }
+  }
+
+  @override
+  Future<void> markIncome(String origin, String id, String status) async {
+    this.status = status;
+  }
+}
+
 void main() {
+  test(
+    'syncs a source before income and replays the same saved event',
+    () async {
+      const sourceId = '33333333-3333-4333-8333-333333333333';
+      const incomeId = '44444444-4444-4444-8444-444444444444';
+      final payload = jsonEncode({
+        'event_id': incomeId,
+        'type': 'manual_income',
+        'income_source_id': sourceId,
+        'label': 'Synthetic pay',
+        'time_zone': 'Africa/Cairo',
+        'occurred_at': '2026-10-22T10:00:00Z',
+        'currency': 'EGP',
+        'amount_minor': 50000,
+      });
+      final store = TestIncomeStore(payload);
+      final outbox = TestOutbox()..dueIds = [];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var created = 0;
+      final attempts = <String>[];
+      server.listen((request) async {
+        final response = request.response;
+        switch ((request.method, request.uri.path)) {
+          case ('GET', '/health'):
+            response.write('{}');
+          case ('GET', '/v1/transactions'):
+            response.write(
+              '{"records":[],"next_cursor":null,"has_more":false}',
+            );
+          case ('GET', '/v1/income-sources'):
+            response.write(
+              jsonEncode({
+                'records': [
+                  if (created > 0)
+                    {'source_id': sourceId, 'label': 'Synthetic salary'},
+                ],
+              }),
+            );
+          case ('PUT', '/v1/income-sources/$sourceId'):
+            expect(jsonDecode(await utf8.decoder.bind(request).join()), {
+              'label': 'Synthetic salary',
+            });
+            created++;
+            response.statusCode = 201;
+            response.write(
+              jsonEncode({'source_id': sourceId, 'label': 'Synthetic salary'}),
+            );
+          case ('POST', '/v1/events'):
+            expect(created, 1);
+            attempts.add(await utf8.decoder.bind(request).join());
+            response.statusCode = attempts.length == 1 ? 503 : 200;
+            response.write(
+              jsonEncode({
+                'event_id': incomeId,
+                'transaction_id': transactionId,
+              }),
+            );
+          default:
+            fail('Unexpected income path ${request.method} ${request.uri}');
+        }
+        await response.close();
+      });
+      final endpoint = Uri.parse('http://127.0.0.1:${server.port}');
+      final worker = DesktopSync(outbox, income: store);
+      await worker.run(endpoint, token);
+      expect(store.status, 'queued');
+      await worker.run(endpoint, token);
+      expect(store.status, 'sent');
+      expect(attempts, [payload, payload]);
+      expect(store.sources[sourceId]?.label, 'Synthetic salary');
+    },
+  );
+
   test(
     'retry retains the stable event until a valid replay acknowledgement',
     () async {

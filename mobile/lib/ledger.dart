@@ -44,6 +44,9 @@ DateTime cairoDay(DateTime instant) {
   return DateTime.utc(local.year, local.month, local.day);
 }
 
+DateTime cairoNoon(DateTime day) =>
+    tz.TZDateTime(_cairo, day.year, day.month, day.day, 12).toUtc();
+
 enum SpendingPeriod {
   day('Day'),
   week('Week'),

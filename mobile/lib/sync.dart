@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import 'cash_flow.dart';
+import 'income.dart';
 import 'ledger.dart';
 
 typedef QueueRow = ({String id, String payload, int attempts});
@@ -134,8 +135,71 @@ abstract interface class CashFlowStore {
   });
 }
 
-class AndroidCashFlow implements CashFlowStore {
+class AndroidCashFlow implements CashFlowStore, IncomeStore {
   const AndroidCashFlow();
+
+  Future<List<IncomeSource>> incomeSources(String endpoint) async {
+    final rows = (await AndroidOutbox.channel.invokeListMethod<Map>(
+      'incomeSources',
+      {'endpoint': endpoint},
+    ))!;
+    return rows.map(IncomeSource.fromMap).toList();
+  }
+
+  @override
+  Future<List<PendingIncome>> pendingIncome(String endpoint) async {
+    final rows = (await AndroidOutbox.channel.invokeListMethod<Map>(
+      'pendingIncome',
+      {'endpoint': endpoint},
+    ))!;
+    return rows.map(PendingIncome.fromMap).toList();
+  }
+
+  @override
+  Future<void> applyIncomeSources(
+    String endpoint,
+    List<IncomeSource> sources,
+  ) => AndroidOutbox.channel.invokeMethod<void>('applyIncomeSources', {
+    'endpoint': endpoint,
+    'payload': jsonEncode(sources.map((source) => source.toMap()).toList()),
+  });
+
+  @override
+  Future<void> markIncome(String endpoint, String eventId, String status) =>
+      AndroidOutbox.channel.invokeMethod<void>('markIncome', {
+        'endpoint': endpoint,
+        'eventId': eventId,
+        'status': status,
+      });
+
+  Future<void> stageIncome(
+    String endpoint, {
+    String? sourceId,
+    String? newSource,
+    required String label,
+    required int amount,
+    required String currency,
+    required DateTime occurredAt,
+  }) async {
+    final id = (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!;
+    final source =
+        sourceId ??
+        (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!;
+    await AndroidOutbox.channel.invokeMethod<void>('stageIncome', {
+      'endpoint': endpoint,
+      'newSource': newSource,
+      'payload': jsonEncode({
+        'event_id': id,
+        'type': 'manual_income',
+        'occurred_at': occurredAt.toUtc().toIso8601String(),
+        'time_zone': ledgerTimeZone,
+        'label': label,
+        'income_source_id': source,
+        'currency': currency,
+        'amount_minor': amount,
+      }),
+    });
+  }
 
   @override
   Future<CashFlowCheckpoint> checkpoint(String endpoint) async {
@@ -221,9 +285,10 @@ Uri? desktopEndpoint(String input, {required bool debug}) {
 enum _LedgerRead { ready, unsupported, offline, unauthorized }
 
 class DesktopSync {
-  DesktopSync(this.outbox, {this.cashFlow});
+  DesktopSync(this.outbox, {this.cashFlow, this.income});
   final Outbox outbox;
   final CashFlowStore? cashFlow;
+  final IncomeStore? income;
   bool _running = false;
 
   Future<String> run(Uri endpoint, String token) async {
@@ -273,6 +338,9 @@ class DesktopSync {
           return 'Sync timed out. Changes are saved on this phone.';
         }
       }
+      if (income case final store?) {
+        await _pushIncome(client, endpoint, token, store);
+      }
       if (cashFlow case final store?) {
         await _pullCashFlow(client, endpoint, token, store);
       }
@@ -289,6 +357,76 @@ class DesktopSync {
     } finally {
       client.close(force: true);
       _running = false;
+    }
+  }
+
+  Future<void> _pushIncome(
+    HttpClient client,
+    Uri endpoint,
+    String token,
+    IncomeStore store,
+  ) async {
+    final origin = endpoint.origin;
+    final sources = await _request(
+      client,
+      endpoint.resolve('/v1/income-sources'),
+      token: token,
+      limit: 262144,
+    );
+    if (sources.status != 200) return;
+    final records = jsonDecode(sources.body);
+    if (records is! Map || records['records'] is! List) return;
+    final known = (records['records'] as List)
+        .map((row) => IncomeSource.fromMap(row as Map))
+        .toList();
+    await store.applyIncomeSources(origin, known);
+    final remote = {for (final source in known) source.id: source.label};
+    for (final row in await store.pendingIncome(origin)) {
+      if (row.status != 'queued') continue;
+      final existing = remote[row.sourceId];
+      if (existing != null && existing != row.sourceLabel) {
+        await store.markIncome(origin, row.id, 'blocked');
+        continue;
+      }
+      if (existing == null) {
+        final source = IncomeSource(row.sourceId, row.sourceLabel);
+        final result = await _request(
+          client,
+          endpoint.resolve('/v1/income-sources/${source.id}'),
+          token: token,
+          method: 'PUT',
+          payload: jsonEncode({'label': source.label}),
+        );
+        if ([400, 409, 422].contains(result.status)) {
+          await store.markIncome(origin, row.id, 'blocked');
+          continue;
+        }
+        if (result.status != 201 && result.status != 200) return;
+        final reply = jsonDecode(result.body);
+        if (reply is! Map ||
+            reply['source_id'] != source.id ||
+            reply['label'] != source.label) {
+          return;
+        }
+        remote[source.id] = source.label;
+        await store.applyIncomeSources(origin, [source]);
+      }
+      final result = await _request(
+        client,
+        endpoint.resolve('/v1/events'),
+        token: token,
+        payload: row.payload,
+      );
+      if (_acknowledgedId(result, row.id) != null) {
+        await store.markIncome(origin, row.id, 'sent');
+      } else if (result.status == 409 &&
+          _desktopError(result.body) == 'relation_not_ready') {
+        continue;
+      } else if ([400, 409, 413, 415, 422].contains(result.status)) {
+        await store.markIncome(origin, row.id, 'blocked');
+      } else {
+        return;
+      }
     }
   }
 
@@ -463,11 +601,12 @@ class DesktopSync {
     Uri uri, {
     String? token,
     String? payload,
+    String? method,
     int limit = 4096,
   }) async {
     Future<({int status, String body})> send() async {
       final request = await client.openUrl(
-        payload == null ? 'GET' : 'POST',
+        method ?? (payload == null ? 'GET' : 'POST'),
         uri,
       );
       request.followRedirects = false;

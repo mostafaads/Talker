@@ -48,6 +48,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   late final DesktopSync _sync = DesktopSync(
     widget.outbox,
     cashFlow: widget.outbox is AndroidOutbox ? _cashFlow : null,
+    income: widget.outbox is AndroidOutbox ? _cashFlow : null,
   );
   late final Timer _timer;
   QueueStatus? _status;
