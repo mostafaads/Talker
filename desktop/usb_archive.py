@@ -78,13 +78,20 @@ def import_folder(folder: Path, archive_db: Path) -> TransferStatus:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive-db", required=True, type=Path)
-    parser.add_argument("--folder", required=True, type=Path)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--folder", type=Path, help="Import a copied transfer folder")
+    action.add_argument("--receipt-for", help="Reverify an archived transfer and print its receipt")
     args = parser.parse_args()
     try:
-        status = import_folder(args.folder, args.archive_db)
+        if args.folder is not None:
+            result = import_folder(args.folder, args.archive_db)
+        else:
+            if not args.archive_db.is_file():
+                raise ValueError("Archive database does not exist")
+            result = EvidenceArchive(args.archive_db).verify_receipt(args.receipt_for)
     except (OSError, ValueError, sqlite3.Error) as exc:
-        parser.exit(1, f"USB archive import failed: {exc}\n")
-    print(json.dumps(asdict(status)))
+        parser.exit(1, f"USB archive operation failed: {exc}\n")
+    print(json.dumps(asdict(result)))
 
 
 if __name__ == "__main__":

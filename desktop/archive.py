@@ -249,14 +249,25 @@ class EvidenceArchive:
             db.execute("UPDATE archive_transfer SET next_offset = 0 WHERE transfer_id = ?", (transfer_id,))
             return TransferStatus(0, None)
 
+    def _require_receipt(self, db: sqlite3.Connection, transfer_id: str) -> Receipt:
+        receipt = self.status(self.find(db, transfer_id)).receipt
+        if receipt is None:
+            raise TransferUnverified("Archive transfer has no verified receipt")
+        return receipt
+
+    def verify_receipt(self, transfer_id: str) -> Receipt:
+        """Return a receipt only after rechecking the archived bytes."""
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            receipt = self._require_receipt(db, transfer_id)
+            self.verify_chunks(db, receipt.manifest)
+            return receipt
+
     def restore(self, transfer_id: str, destination: Path) -> Receipt:
         """Verify again, then publish to a new local filename without overwriting a file."""
         with closing(self.connect()) as db:
             db.execute("BEGIN")
-            row = self.find(db, transfer_id)
-            receipt = self.status(row).receipt
-            if receipt is None:
-                raise TransferUnverified("Archive transfer has no verified receipt")
+            receipt = self._require_receipt(db, transfer_id)
             with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".talker-restore-") as work:
                 staged = Path(work) / "verified-bytes"
                 with staged.open("wb") as output:

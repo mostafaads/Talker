@@ -230,5 +230,6 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 ## 2026-12-02 · Offline USB archive import
 
 - Published the folder convention and synthetic fixture for the Android staging handoff in issue #49. The offline CLI validates the manifest and payload and commits the completed transfer and durable receipt to the existing archive.
-- All 63 Python tests passed. Six synthetic Windows tests covered copied-folder import with the service stopped, durable receipt replay, authenticated status and restore, missing and malformed entries, partial and tampered copies, limits, and rollback to the prior wireless checkpoint after a failed import. The Windows HTTPS upgrade and rollback smoke passed again.
-- The desktop test used a local copy of the synthetic staging folder. End-to-end physical Android USB staging and cleanup verification remain with the laptop.
+- All 64 Python tests passed. Seven synthetic Windows tests covered copied-folder import with the service stopped, durable receipt replay, authenticated status and restore, missing and malformed entries, partial and tampered copies, limits, prior wireless checkpoints, and refusal to issue receipts for unverified or corrupt archives. The Windows HTTPS upgrade and rollback smoke passed again.
+- The Windows signer produced an offline return receipt with a disposable P-256 identity. Verification with the matching pinned public key passed. A modified manifest and a different public key failed. The Windows CI job now runs the signed receipt smoke.
+- The desktop test used a local copy of the synthetic staging folder. End-to-end physical Android USB staging and cleanup verification remain with the laptop. Real pairing requires an owner-approved signing identity.

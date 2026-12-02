@@ -19,7 +19,16 @@ The [synthetic fixture](tests/fixtures/usb_archive.json) shows the exact manifes
 
 ## Signed receipt returned by USB
 
-The version 1 proposal returns a separate `receipt.json` containing two strings, `payload_b64` and `signature_b64`. Use standard padded Base64 without whitespace in both fields. The decoded payload is UTF-8 JSON with the following fields.
+After import, sign a separate `receipt.json` from PowerShell 7.2 or later using the dedicated signing certificate from the approved pairing. The signing command reverifies the archived payload before producing output.
+
+```powershell
+$signingCertificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\<paired signing certificate thumbprint>"
+$transferId = "6e7e361b-3aff-4bdc-9940-9d30aa530772"
+$signedReceipt = ./tools/sign_usb_archive_receipt.ps1 -ArchiveDb data/archive.sqlite3 -TransferId $transferId -SigningCertificate $signingCertificate
+$signedReceipt | Set-Content -LiteralPath C:/TalkerReturn/receipt.json -Encoding utf8NoBOM
+```
+
+The version 1 file contains two strings, `payload_b64` and `signature_b64`. Both use standard padded Base64 without whitespace. The decoded payload is UTF-8 JSON with the following fields.
 
 | Field | Value |
 | --- | --- |
@@ -29,6 +38,6 @@ The version 1 proposal returns a separate `receipt.json` containing two strings,
 
 The desktop signs the ASCII bytes `Talker USB receipt v1` followed by one LF and the exact decoded payload bytes with a dedicated P-256 key and SHA-256. The signature uses ASN.1 DER encoding for `(r, s)`. Android can verify with `Signature.getInstance("SHA256withECDSA")`. Verify the received bytes directly without reserializing JSON. [Android signature algorithm reference](https://developer.android.com/reference/java/security/Signature)
 
-During owner-approved pairing, register the desktop's public key and confirm its SHA-256 fingerprint through a separate trusted channel, such as comparing it on the two devices in person. Keep the private key on the desktop. Bind each pending transfer to the approved signer. Select the verification key only from that previously trusted pairing. After signature verification, require the version, signer and all four manifest fields to match the pending transfer, and accept a valid replay idempotently. A key replacement requires a new trusted pairing. The receipt carries no public key or certificate.
+During owner-approved pairing, register the desktop's public key as DER SubjectPublicKeyInfo and confirm its SHA-256 fingerprint through a separate trusted channel, such as comparing it on the two devices in person. On Windows, the paired certificate's ECDSA public key provides these bytes through `ExportSubjectPublicKeyInfo()`. Keep the private key on the desktop. Bind each pending transfer to the approved signer. Select the verification key only from that previously trusted pairing. After signature verification, require the version, signer and all four manifest fields to match the pending transfer, and accept a valid replay idempotently. A key replacement requires a new trusted pairing. The receipt carries no public key or certificate.
 
 The authenticated status route remains available when connected. Retain the protected phone copy through USB copy, import failure, unknown or changed signer, an unsigned or altered receipt, or a signed receipt for a different transfer.

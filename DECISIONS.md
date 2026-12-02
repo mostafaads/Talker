@@ -81,4 +81,4 @@
 ## 2026-12-02 · Offline USB archive import
 
 - Keep each payload and its path-free manifest in a two-file transfer folder. The local import uses bounded reads and commits the verified payload and its canonical receipt in one archive transaction. A failed copy leaves any prior wireless checkpoint available.
-- Use the authenticated status route for receipt confirmation. USB copies of receipt JSON are informational until the phone can authenticate them.
+- Use the authenticated status route when connected. For offline confirmation, sign the canonical receipt with a dedicated P-256 desktop key only after rechecking the stored payload. Phone cleanup requires the paired key and a match to the pending manifest.

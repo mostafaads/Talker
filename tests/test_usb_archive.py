@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -133,3 +134,20 @@ class UsbArchiveTest(unittest.TestCase):
         output = self.root / "restored.bin"
         self.assertEqual(EvidenceArchive(self.db).restore(self.manifest.transfer_id, output), status.receipt)
         self.assertEqual(output.read_bytes(), payload)
+
+    def test_signing_lookup_refuses_unverified_or_corrupt_archive(self):
+        command = [sys.executable, "-m", "desktop.usb_archive", "--archive-db", str(self.db),
+                   "--receipt-for", self.manifest.transfer_id]
+        archive = EvidenceArchive(self.db)
+        archive.start(self.manifest)
+        unverified = subprocess.run(command, capture_output=True, text=True, timeout=20)
+        self.assertEqual(unverified.returncode, 1)
+        self.assertEqual(unverified.stdout, "")
+        self.assertIn("no verified receipt", unverified.stderr)
+        import_folder(self.folder, self.db)
+        with closing(archive.connect()) as db, db:
+            db.execute("UPDATE archive_chunk SET data = ?", (b"?" * len(self.payload),))
+        corrupt = subprocess.run(command, capture_output=True, text=True, timeout=20)
+        self.assertEqual(corrupt.returncode, 1)
+        self.assertEqual(corrupt.stdout, "")
+        self.assertIn("differ from the archive manifest", corrupt.stderr)
