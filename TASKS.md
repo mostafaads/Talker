@@ -97,3 +97,4 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Offline USB archive
 
 - [x] **Second desktop** (@mostafaads) · `codex/usb-archive-import`. Publish the [folder and signed receipt convention](USB_ARCHIVE.md), verify offline USB import and signing, and preserve authenticated status lookup for [issue #49](https://github.com/mostafaads/Talker/issues/49).
+- [ ] **Second desktop** (@mostafaads) · `feature/desktop-usb-archive-batch`. Verify a copied parent folder and publish signed receipts together for [issue #52](https://github.com/mostafaads/Talker/issues/52).

@@ -41,3 +41,13 @@ The desktop signs the ASCII bytes `Talker USB receipt v1` followed by one LF and
 During owner-approved pairing, register the desktop's public key as DER SubjectPublicKeyInfo and confirm its SHA-256 fingerprint through a separate trusted channel, such as comparing it on the two devices in person. On Windows, the paired certificate's ECDSA public key provides these bytes through `ExportSubjectPublicKeyInfo()`. Keep the private key on the desktop. Bind each pending transfer to the approved signer. Select the verification key only from that previously trusted pairing. After signature verification, require the version, signer and all four manifest fields to match the pending transfer, and accept a valid replay idempotently. A key replacement requires a new trusted pairing. The receipt carries no public key or certificate.
 
 The authenticated status route remains available when connected. Retain the protected phone copy through USB copy, import failure, unknown or changed signer, an unsigned or altered receipt, or a signed receipt for a different transfer.
+
+## Batch folder convention
+
+The phone freezes and retains the expected member manifests locally before offering a batch for copying. Stage a single parent directory with a UTF-8 `batch.json` and one existing two-file transfer folder named exactly after each manifest's lowercase `transfer_id`. The parent directory name is for the operator.
+
+`batch.json` is an object with exactly `type` (`talker.usb.batch.v1`), `batch_id` (a lowercase UUIDv4) and `members` (a list of 1–1024 full, unchanged archive manifests). Each transfer ID and evidence ID appears once. Each member folder's manifest must match the corresponding index entry exactly. The index is limited to 512 KiB. Keep the same batch ID and member list across interrupted copies. Adding or removing members creates a new batch on the phone.
+
+Copy the completed parent folder over USB. Select that folder for the desktop batch operation. The expected index and actual folders must match exactly. The desktop processes the transfers in index order. Each verified receipt is durable independently, so retrying an interrupted batch reuses its completed receipts.
+
+For a completed batch, copy the separate return directory containing one existing signed receipt envelope named `<transfer_id>.receipt.json` per member. The phone uses its own saved membership, checks the full signed manifest and paired desktop identity for every expected member, and treats a complete set as success. The batch ID and directory name are for correlation. They confer no authority to release copies. The desktop publishes the return directory only after all expected payloads are verified and their receipts signed.
