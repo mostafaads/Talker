@@ -93,3 +93,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-recovery-snapshot`. Implement and verify the [offline recovery snapshot workflow](RECOVERY_SNAPSHOT.md) for issue #43.
 - [x] **Second desktop** (@mostafaads) · `test/desktop-combined-recovery`. Verify the combined candidate's Windows HTTPS upgrade, fresh restore with confirmed income and linked evidence, and rollback for [issue #47](https://github.com/mostafaads/Talker/issues/47).
+
+## Offline USB archive
+
+- [ ] **Second desktop** (@mostafaads) · `codex/usb-archive-import`. Publish the [folder convention](USB_ARCHIVE.md) and verify the offline USB importer and authenticated receipt lookup for [issue #49](https://github.com/mostafaads/Talker/issues/49).
