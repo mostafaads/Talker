@@ -14,9 +14,11 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from desktop.archive import EvidenceArchive, Manifest, TransferConflict, TransferUnverified, VerificationFailed
+from desktop.archive import EvidenceArchive, Manifest, TransferConflict, TransferNotFound, TransferUnverified, VerificationFailed
 from desktop.ledger_archive import acknowledgement, import_bundle
+from desktop.ledger_archive_restore import recover_bundle
 from desktop.receipts import ReceiptStore
+from desktop.recovery_snapshot import SnapshotError
 from desktop.server import connect, ingest, migrate
 
 
@@ -206,3 +208,72 @@ class LedgerArchiveTest(unittest.TestCase):
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def archive_recovery_inputs(self):
+        receipt = self.run_import().receipt
+        evidence = b"synthetic payload"
+        manifest = Manifest(str(uuid4()), self.first["evidence_ids"][0], len(evidence), sha256(evidence).hexdigest())
+        evidence_receipt = EvidenceArchive(self.archive).import_complete(manifest, BytesIO(evidence))
+        return receipt, evidence_receipt, evidence
+
+    def test_recovery_cli_publishes_verified_copy_without_modifying_sources(self):
+        bank_evidence = str(uuid4())
+        with closing(connect(self.ledger)) as db, db:
+            db.execute("INSERT INTO bank_alert_candidates VALUES (?, '{}')", (bank_evidence,))
+            db.execute("INSERT INTO bank_alert_decisions VALUES (?, ?, ?, 'link_existing', ?)",
+                       (str(uuid4()), bank_evidence, self.second["transaction_id"], "2026-07-24T00:00:00Z"))
+        self.second["evidence_ids"] = [bank_evidence]
+        payload = self.stage(self.bundle)
+        bundle, receipt, evidence = self.archive_recovery_inputs()
+        inputs = (self.archive, self.ledger, self.receipts, self.folder / "ledger-bundle.json")
+        original = [path.read_bytes() for path in inputs]
+        destination = self.root / "fresh recovery"
+        command = [sys.executable, "-m", "desktop.ledger_archive_restore", "--transfer-id", bundle.manifest.transfer_id,
+                   "--ledger-db", str(self.ledger), "--receipt-db", str(self.receipts), "--archive-db", str(self.archive),
+                   "--destination", str(destination)]
+        self.assertEqual(json.loads(subprocess.check_output(command, text=True, timeout=20)),
+                         {"restored": True, "evidence_count": 1})
+        self.assertEqual({path.name for path in destination.iterdir()},
+                         {"evidence", "index.json", "ledger-bundle.json", "manifest.json"})
+        self.assertEqual((destination / "ledger-bundle.json").read_bytes(), payload)
+        self.assertEqual(json.loads((destination / "manifest.json").read_bytes()), asdict(bundle.manifest))
+        index = json.loads((destination / "index.json").read_bytes())
+        self.assertEqual(index, {
+            "type": "talker.ledger.recovery.v1",
+            "ledger_receipt": asdict(bundle),
+            "transaction_ids": [record["transaction_id"] for record in self.bundle["records"]],
+            "evidence_receipts": [asdict(receipt)],
+        })
+        self.assertEqual((destination / "evidence" / (receipt.manifest.evidence_id + ".bin")).read_bytes(),
+                         evidence)
+        self.assertEqual([path.read_bytes() for path in inputs], original)
+
+    def test_recovery_refuses_missing_or_tampered_payload_without_publishing(self):
+        bundle = self.run_import().receipt
+        destination = self.root / "recover"
+        args = (bundle.manifest.transfer_id, self.ledger, self.receipts, self.archive, destination)
+        with self.assertRaises(TransferNotFound):
+            recover_bundle(*args)
+        _, receipt, evidence = self.archive_recovery_inputs()
+        archive = EvidenceArchive(self.archive)
+        with closing(archive.connect()) as db, db:
+            db.execute("UPDATE archive_chunk SET data = ? WHERE transfer_id = ?",
+                       (b"x" * len(evidence), receipt.manifest.transfer_id))
+        with self.assertRaises(VerificationFailed):
+            recover_bundle(*args)
+        self.assertFalse(destination.exists())
+        self.assertEqual(list(self.root.glob(".talker-ledger-*")), [])
+
+    def test_recovery_refuses_existing_destination_and_path_traversal(self):
+        bundle, _, _ = self.archive_recovery_inputs()
+        destination = self.root / "exists"
+        destination.mkdir()
+        sentinel = destination / "keep.txt"
+        sentinel.write_bytes(b"keep")
+        args = (bundle.manifest.transfer_id, self.ledger, self.receipts, self.archive)
+        with self.assertRaises(SnapshotError):
+            recover_bundle(*args, destination)
+        with self.assertRaisesRegex(ValueError, "traverse"):
+            recover_bundle(*args, destination / ".." / "escaped")
+        self.assertEqual(sentinel.read_bytes(), b"keep")
+        self.assertFalse((self.root / "escaped").exists())

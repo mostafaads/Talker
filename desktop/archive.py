@@ -74,8 +74,11 @@ def check_uuid(value: str) -> None:
 class EvidenceArchive:
     """Persist manifest, chunks and verification receipt in a dedicated SQLite database."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, read_only: bool = False):
         self.path = path
+        self.read_only = read_only
+        if read_only:
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(self.connect()) as db, db:
             db.execute("PRAGMA journal_mode = WAL")
@@ -97,6 +100,10 @@ class EvidenceArchive:
             """)
 
     def connect(self) -> sqlite3.Connection:
+        if self.read_only:
+            db = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)
+            db.row_factory = sqlite3.Row
+            return db
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
@@ -125,6 +132,16 @@ class EvidenceArchive:
     def get_status(self, transfer_id: str) -> TransferStatus:
         with closing(self.connect()) as db:
             return self.status(self.find(db, transfer_id))
+
+    def get_status_by_evidence(self, evidence_id: str) -> TransferStatus:
+        check_uuid(evidence_id)
+        with closing(self.connect()) as db:
+            row = db.execute(
+                "SELECT * FROM archive_transfer WHERE evidence_id = ?", (evidence_id,),
+            ).fetchone()
+            if row is None:
+                raise TransferNotFound("Evidence has no archive transfer")
+            return self.status(row)
 
     def start(self, manifest: Manifest) -> TransferStatus:
         return self.register(manifest)[0]
@@ -253,10 +270,12 @@ class EvidenceArchive:
             return TransferStatus(0, None)
 
     def _require_receipt(self, db: sqlite3.Connection, transfer_id: str) -> Receipt:
-        receipt = self.status(self.find(db, transfer_id)).receipt
-        if receipt is None:
+        status = self.status(self.find(db, transfer_id))
+        if status.receipt is None:
             raise TransferUnverified("Archive transfer has no verified receipt")
-        return receipt
+        if status.next_offset != status.receipt.manifest.byte_count:
+            raise VerificationFailed("Verified transfer has an incomplete checkpoint")
+        return status.receipt
 
     def verify_receipt(self, transfer_id: str) -> Receipt:
         """Return a receipt only after rechecking the archived bytes."""

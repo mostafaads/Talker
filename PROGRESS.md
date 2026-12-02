@@ -257,3 +257,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the exact ledger return envelope, signature domain and public-only signed fixture in issue #60 before implementing the Windows signer.
 - All 78 Python tests and both Windows smokes passed. The signed claims kept the exact durable receipt and complete transaction membership on replay. Tests rejected altered membership, a wrong key, photo-domain proof, unverified receipts and corrupt archive bytes.
 - The signer verified the archived payload and canonical records without needing the source staging folder. It used a disposable synthetic desktop identity. Android ledger acknowledgement import and cleanup remain separate.
+
+## 2026-12-03 · Verified ledger archive recovery
+
+- Added a Windows recovery command that checks the durable ledger receipt, current canonical values and evidence links, and the archived receipt payloads before publishing a fresh folder.
+- All 81 Python tests and both Windows smoke tests passed. Recovery tests checked byte-identical output, index membership, unchanged source database files, rejection of missing and altered receipt bytes, and refusal of existing destinations and traversal.
+- Tests used synthetic ledger and receipt data. The command copies data to local storage and performs no phone cleanup.

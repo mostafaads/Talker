@@ -70,7 +70,9 @@ def parse_bundle(payload: bytes, manifest: Manifest) -> list[dict]:
     return records
 
 
-def verify_records(records: list[dict], ledger_db: Path, receipt_db: Path) -> None:
+def verify_records(
+    records: list[dict], ledger_db: Path, receipt_db: Path, *, include_receipt_hashes: bool = False,
+) -> dict[str, str]:
     ids = [record["transaction_id"] for record in records]
     cairo = ZoneInfo(CAIRO)
     canonical = []
@@ -99,9 +101,25 @@ def verify_records(records: list[dict], ledger_db: Path, receipt_db: Path) -> No
             raise ValueError("Ledger bundle contains a missing or unconfirmed record")
         for table in ("bank_alert_decisions", "bank_reconciliation_links", "receipt_store.receipt_link"):
             add_evidence_links(db, canonical, table)
-    canonical.sort(key=lambda record: record["transaction_id"])
-    if canonical != records:
-        raise ValueError("Ledger bundle differs from the confirmed records or canonical evidence")
+        canonical.sort(key=lambda record: record["transaction_id"])
+        if canonical != records:
+            raise ValueError("Ledger bundle differs from the confirmed records or canonical evidence")
+        receipt_hashes = {}
+        if include_receipt_hashes:
+            for start in range(0, len(ids), 500):
+                batch = ids[start:start + 500]
+                placeholders = ",".join("?" for _ in batch)
+                rows = db.execute(
+                    f"""SELECT DISTINCT evidence_id, sha256 FROM receipt_store.receipt_link
+                        LEFT JOIN receipt_store.receipt_evidence USING (evidence_id)
+                        WHERE transaction_id IN ({placeholders})""",
+                    batch,
+                )
+                for evidence_id, digest in rows:
+                    if digest is None:
+                        raise ValueError("Missing canonical receipt checksum")
+                    receipt_hashes[evidence_id] = digest
+        return receipt_hashes
 
 
 def store_paths(ledger_db: Path, receipt_db: Path, archive_db: Path) -> tuple[Path, Path, Path]:

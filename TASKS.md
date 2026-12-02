@@ -2,7 +2,7 @@
 
 ## Current desktop assignment
 
-- [ ] **Second desktop**: [Recover a verified ledger archive](https://github.com/mostafaads/Talker/issues/66). Follow the issue acceptance checks.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-restore`. [Recover a verified ledger archive](https://github.com/mostafaads/Talker/issues/66) into a fresh local folder.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 

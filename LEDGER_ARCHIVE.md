@@ -51,3 +51,17 @@ Return a separate file named `ledger-acknowledgement.json`. The outer JSON objec
 Sign the ASCII text `Talker USB ledger acknowledgement v1` followed by one LF and the exact decoded payload bytes. Use P-256 with SHA-256 and the ASN.1 DER encoding of the ECDSA signature. The phone verifies these exact bytes using its previously paired public key and this ledger-specific domain. It checks the type, signer, bundle ID, complete expected membership and all four fields of its frozen manifest. The manifest hash commits to the original bundle, including all record and evidence fields. An existing photo receipt uses a different type and signature domain and is invalid for confirming a ledger bundle.
 
 The [public-only synthetic acknowledgement fixture](tests/fixtures/ledger_archive_acknowledgement.json) contains `desktop_identity` and `acknowledgement` for test setup. Only the acknowledgement envelope goes into the return file. Its manifest matches the synthetic ledger bundle fixture. Replay preserves the signed claims and original archive verification time. ECDSA may produce a different valid signature for the same claims. Retain the phone's ledger index and protected source until its ledger-specific confirmation and cleanup flow is implemented and verified.
+
+## Recover a verified ledger bundle on Windows
+
+Choose a new destination under an existing local directory.
+
+```powershell
+python -m desktop.ledger_archive_restore --transfer-id c9053222-2e2d-4b38-9a97-b949a29c6b56 --ledger-db data/ledger.sqlite3 --receipt-db data/receipts.sqlite3 --archive-db data/archive.sqlite3 --destination C:/TalkerReturn/recovered-ledger
+```
+
+The command reads all three source databases in read-only mode. It verifies the stored ledger bytes and their durable receipt, compares the records and evidence links with the current canonical stores, and copies each linked archived receipt using its verified size and SHA-256. A linked receipt with no complete archive payload stops the recovery. Bank-only evidence remains an ID reference in the restored bundle.
+
+The new directory contains the original `ledger-bundle.json`, its `manifest.json`, and `index.json` with the ledger receipt, ordered transaction IDs and receipt evidence manifests. The `evidence` subdirectory contains each linked receipt as `<evidence_id>.bin`. All staged files are verified before the directory is published. An unsafe destination, existing destination, missing file or changed payload leaves no new recovery output.
+
+The recovered folder can contain private ledger data and receipt bytes. Keep it in approved local storage outside Git, PRs and logs.
