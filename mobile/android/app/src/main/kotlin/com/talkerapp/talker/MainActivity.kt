@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val cashFlow by lazy { CashFlowCache(applicationContext) }
     private val bankPreferences by lazy { getSharedPreferences("bank-review", MODE_PRIVATE) }
+    private val desktopPreferences by lazy { getSharedPreferences("desktop-connection", MODE_PRIVATE) }
     private val categoryPreferences by lazy { getSharedPreferences("category-decisions", MODE_PRIVATE) }
     private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
@@ -295,6 +296,11 @@ class MainActivity : FlutterActivity() {
                         "status" -> database.status()
 
 
+                        "desktopOrigin" -> desktopPreferences.getString("origin", null)
+                        "saveDesktopOrigin" -> {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            check(desktopPreferences.edit().putString("origin", origin).commit())
+                        }
                         "bankId" -> UUID.randomUUID().toString()
                         "bankList" -> {
                             val prefix = checkNotNull(call.argument<String>("origin")) + "|"

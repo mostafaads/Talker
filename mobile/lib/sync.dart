@@ -38,6 +38,12 @@ class AndroidOutbox implements Outbox {
 
   static const channel = MethodChannel('com.talkerapp.talker/outbox');
 
+  Future<String?> desktopOrigin() =>
+      channel.invokeMethod<String>('desktopOrigin');
+
+  Future<void> saveDesktopOrigin(String origin) =>
+      channel.invokeMethod<void>('saveDesktopOrigin', {'origin': origin});
+
   @override
   Future<void> enqueue(String merchant, int amount, String categoryId) =>
       channel.invokeMethod<void>('enqueue', {

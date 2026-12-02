@@ -75,12 +75,40 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       }
     });
     unawaited(_openInitialReceipt());
-    unawaited(_check());
+    unawaited(_restoreDesktop());
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         unawaited(_check());
       }
     });
+  }
+
+  Future<void> _restoreDesktop() async {
+    final initial = _desktop.text;
+    if (widget.outbox case final AndroidOutbox outbox) {
+      try {
+        final saved = await outbox.desktopOrigin();
+        final endpoint = desktopEndpoint(saved ?? '', debug: kDebugMode);
+        if (mounted && endpoint != null && _desktop.text == initial) {
+          _desktop.text = endpoint.origin;
+        }
+      } on PlatformException {
+        // Leave the connection field available if local settings cannot be read.
+      }
+    }
+    await _check();
+  }
+
+  Future<void> _saveDesktopAndSync() async {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
+    if (widget.outbox case final AndroidOutbox outbox when endpoint != null) {
+      try {
+        await outbox.saveDesktopOrigin(endpoint.origin);
+      } on PlatformException {
+        // Allow manual sync even if the URL cannot be saved.
+      }
+    }
+    await _check();
   }
 
   Future<void> _openInitialReceipt() async {
@@ -413,7 +441,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
-                onPressed: _checking ? null : _check,
+                onPressed: _checking ? null : _saveDesktopAndSync,
                 icon: const Icon(Icons.sync_rounded),
                 label: Text(_checking ? 'Checking…' : 'Sync now'),
               ),

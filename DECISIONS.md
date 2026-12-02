@@ -32,3 +32,7 @@
 
 - Store pending income and source labels in a versioned private cash-flow database, scoped to the selected desktop origin. Stage a new source and its first income entry together. Keep the event ID and amount intact when a request is retried.
 - Show pending income separately from the confirmed statement. Remove the queued row only when its canonical income arrives through the v2 feed. The v1 expense feed stays expense-only.
+
+## 2026-12-02 · Remember the selected desktop
+
+- Save only a valid desktop origin after Sync now and restore it at startup. Exclude these preferences from Android backup and device transfer. Keep the bearer token in memory.

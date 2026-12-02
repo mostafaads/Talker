@@ -114,3 +114,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - The existing foreground sync discovers sources, creates missing sources before their income entries, and transfers an income entry into the local statement when its canonical row arrives. The v1 expense feed and spending totals still contain expenses.
 - Flutter analysis, all 26 Flutter tests, the 0.14.0 debug APK and API 28 signature verification passed. Fixed the earlier Android ledger query's nullable SQLite bind and verified that the S9 Spending and Cash flow views both loaded again.
 - On the Galaxy S9, saved an EGP 1,234.56 synthetic income with USB forwarding disconnected. The entry and source IDs survived force-stop, and the pending entry appeared offline after restoring the test desktop URL. Reconnect created one reusable source and one canonical income. Exact replay returned the same transaction ID. The S9 displayed Money in of EGP 1,234.56 and Money out of EGP 0.00. The expense-only feed excluded the income.
+
+## 2026-12-02 · Restore the desktop address after Android restart
+
+- Sync now saves the valid desktop origin in private Android settings. Talker restores that origin on startup so the matching saved data is available even while the desktop is down. The bearer token remains in memory and has to be entered again for authenticated sync after a restart.
+- Flutter analysis, 26 Flutter tests, the 0.14.1 debug build and API 28 signature verification passed. On the physical Galaxy S9, disconnected USB forwarding and restarted Talker. Cash flow opened the same cached statement with its synthetic EGP 1,234.56 income without address entry. The stored settings contained only the origin and the token field was empty.
