@@ -73,9 +73,15 @@ class AndroidOutbox implements Outbox {
   }
 
   @override
-  Future<List<LedgerEntry>> ledger() async {
+  Future<List<LedgerEntry>> ledger() => _ledger();
+
+  Future<List<LedgerEntry>> ledgerForDesktop(String endpoint) =>
+      _ledger({'endpoint': endpoint});
+
+  Future<List<LedgerEntry>> _ledger([Map<String, String>? arguments]) async {
     final rows = (await channel.invokeListMethod<Map<Object?, Object?>>(
       'ledger',
+      arguments,
     ))!;
     return rows.map(LedgerEntry.fromMap).toList();
   }

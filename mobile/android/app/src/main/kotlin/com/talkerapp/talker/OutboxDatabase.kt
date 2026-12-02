@@ -166,7 +166,7 @@ internal class OutboxDatabase(context: Context) :
         }
     }
 
-    fun ledger(): List<Map<String, Any?>> = readableDatabase.rawQuery(
+    fun ledger(endpoint: String? = null): List<Map<String, Any?>> = readableDatabase.rawQuery(
         """
         SELECT ledger.event_id, transaction_id, occurred_at, time_zone, merchant, amount_minor,
             currency, category_id, source,
@@ -174,7 +174,8 @@ internal class OutboxDatabase(context: Context) :
                  WHEN outbox.id IS NOT NULL THEN 'queued'
                  ELSE ledger.status END
         FROM ledger LEFT JOIN outbox ON outbox.id = ledger.event_id
-        """.trimIndent(), null,
+        WHERE (? IS NULL OR ledger.desktop_endpoint = ?)
+        """.trimIndent(), arrayOf(endpoint, endpoint),
     ).use { rows ->
         buildList {
             while (rows.moveToNext()) {

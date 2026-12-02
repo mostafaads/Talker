@@ -215,7 +215,6 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                   builder: (_) => BankAlertReviewPage(
                     endpoint: desktopEndpoint(_desktop.text, debug: kDebugMode),
                     token: _token.text.trim(),
-                    expenses: _entries ?? const [],
                   ),
                 ),
               ),

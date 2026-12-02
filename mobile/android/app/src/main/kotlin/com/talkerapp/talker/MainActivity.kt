@@ -362,7 +362,7 @@ class MainActivity : FlutterActivity() {
                             checkNotNull(call.argument<String>("currency")),
                         )
                         "due" -> database.due(call.argument<Boolean>("includeCategorized") ?: true)
-                        "ledger" -> database.ledger()
+                        "ledger" -> database.ledger(call.argument<String>("endpoint"))
                         "ledgerCursor" -> database.ledgerCursor(
                             checkNotNull(call.argument<String>("endpoint")),
                         )

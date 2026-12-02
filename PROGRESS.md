@@ -102,3 +102,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Flutter analysis and all 24 tests passed. The contract test covers enrollment request replay and pending/approved/revoked replies, refund replay and conflict, full reversal, and transfer replay. The desktop suite at ee569a7 passed all 51 tests after installing the pinned Windows time zone data and export dependencies.
 - On the physical Galaxy S9, the source stayed pending until the desktop owner approved it locally. The managed purchase alert linked to its existing synthetic expense. With USB forwarding removed, the phone saved a refund decision and preserved the same ID and body after force-stop and restart. The phone retried successfully when forwarding returned, and two additional requests with the same ID left exactly one refund row.
 - Revocation appeared on the S9, the backend refused a new replay from the revoked source, and the confirmed refund and its evidence still appeared once in export. This run used the debug loopback path over USB. The desktop HTTPS upgrade smoke is covered in PR #30. Physical reversal and paired transfer are not covered by this run.
+
+## 2026-12-02 · Android bank expense picker scope
+
+- Bank review now looks up only ledger rows cached for the selected desktop origin. The general Transactions view retains its existing behavior.
+- Flutter analysis, all 25 tests, the 0.13.1 debug build and API 28 signature verification passed. On the physical Galaxy S9, the reversal picker displayed the current synthetic desktop expense and excluded a cached expense with the same amount from a previous origin.

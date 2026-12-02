@@ -12,12 +12,10 @@ class BankAlertReviewPage extends StatefulWidget {
     super.key,
     required this.endpoint,
     required this.token,
-    required this.expenses,
   });
 
   final Uri? endpoint;
   final String token;
-  final List<LedgerEntry> expenses;
 
   @override
   State<BankAlertReviewPage> createState() => _BankAlertReviewPageState();
@@ -27,6 +25,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
   static const _channel = AndroidOutbox.channel;
   static const _fixtureDay = '2026-10-22';
   static const _fixtureTime = '2026-10-22T10:00:00Z';
+  List<LedgerEntry> _expenses = const [];
   final _sources = <Map<String, dynamic>>[];
   final _alerts = <Map<String, dynamic>>[];
   Map<String, dynamic>? _selected;
@@ -46,6 +45,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
             'origin': _origin,
           }) ??
           [];
+      _expenses = await const AndroidOutbox().ledgerForDesktop(_origin);
       for (final item in data) {
         final row = jsonDecode(item) as Map<String, dynamic>;
         if (row.containsKey('provider')) {
@@ -412,7 +412,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
     final reserved = row != null && _isCreditReserved(row);
     final matches = remote == null
         ? const <LedgerEntry>[]
-        : widget.expenses
+        : _expenses
               .where(
                 (entry) =>
                     entry.status == 'confirmed' &&
@@ -501,7 +501,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
                   const Text(
                     'Choose the original expense already linked to a purchase alert.',
                   ),
-                  for (final expense in widget.expenses.where(
+                  for (final expense in _expenses.where(
                     (entry) =>
                         entry.status == 'confirmed' &&
                         entry.transactionId != null &&
