@@ -269,6 +269,14 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("RECEIPTS", "Could not read the inbox", null) }
                         }
                     }
+                    "verifyUsbArchiveSignature" -> {
+                        val key = call.argument<ByteArray>("publicKey")
+                        val fingerprint = call.argument<String>("keyId")
+                        val payload = call.argument<ByteArray>("payload")
+                        val signature = call.argument<ByteArray>("signature")
+                        result.success(key != null && fingerprint != null && payload != null &&
+                            signature != null && UsbArchiveSignature.verify(key, fingerprint, payload, signature))
+                    }
                     "archivePreferences" -> result.success(mapOf(
                         "mobileData" to backupPreferences.getBoolean("mobileData", false),
                         "startMinute" to backupPreferences.getInt("archiveStartMinute", -1),

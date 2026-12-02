@@ -226,3 +226,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Review now opens Archive settings with the three-calendar-month cutoff, the existing Wi-Fi/mobile-data setting and a saved Cairo time window. The cutoff day stays protected. Unknown dates, records awaiting sync and unresolved reviews fail the archive eligibility rule.
 - Flutter analysis, all 31 tests and the 0.14.6 debug build passed. On the physical Galaxy S9, verified both network preference states and saved and reopened a daily Cairo window. The window is stored for the scheduling integration.
 - The desktop implemented offline USB import and signed return receipts in PR #50. PR #51 preserves the separate gallery fallback. Android folder staging, authenticated receipt import and automatic transfers are open work. No phone cleanup is performed by these settings.
+
+## 2026-12-02 · Offline USB receipt verification on Android
+
+- Added the Android verifier for the desktop's signed USB receipt envelope. It checks the exact signed bytes and four expected manifest fields against the previously approved signer. Batch verification requires the exact expected membership and a valid matching receipt for every member.
+- Flutter analysis and 33 Flutter tests passed. A Java smoke using disposable synthetic P-256 keys verified a valid receipt signature and refused a changed payload, wrong key and wrong fingerprint. The native channel compiled into the Android debug build.
+- This is the verification component for the cable workflow. Android folder staging, owner-approved key pairing, receipt-file import and the physical cable-only cleanup check are still open.

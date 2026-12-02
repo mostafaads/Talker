@@ -73,3 +73,8 @@
 
 - Keep activation and revocation in an explicit local owner command. The Android bearer can request and read enrollment, and the server allocates opaque binding IDs after approval.
 - Read active bindings inside each bank review or reconciliation transaction. Keep the audit append-only and preserve previously confirmed evidence when the source is revoked.
+
+## 2026-12-02 · Cable-only archive confirmation
+
+- Freeze USB batch membership on the phone. The copied folder and returned receipts cannot add, remove or replace a member of that batch.
+- Verify each returned signature with the previously paired desktop public key and match the transfer ID, evidence ID, byte count and SHA-256 digest. Keep the phone's protected copies until all planned members pass. A missing or invalid receipt keeps the batch protected.
