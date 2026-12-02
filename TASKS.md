@@ -10,10 +10,10 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/38) is visible from the repository Issues tab.
+[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/43) is visible from the repository Issues tab.
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `test/desktop-android-income`. Verify manual income, reusable sources, mixed currencies and offline replay on the Android 16 emulator against the [reviewed backend](https://github.com/mostafaads/Talker/pull/37). Record the exact Android and backend commits and report findings in issue #38.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `release/s9-desktop-review`. The S9 verified [income grouped by source](https://github.com/mostafaads/Talker/pull/40). [Draft PR #41](https://github.com/mostafaads/Talker/pull/41) combines the tested Android and Windows changes. Check the hosted jobs and record the independent Android 16 result from issue #38 before marking the review ready.
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `feature/desktop-recovery-snapshot`. Build and test a verified snapshot and fresh-directory restore for the ledger, receipts and archive. [Android 16 emulator verification passed](https://github.com/mostafaads/Talker/pull/42). Post snapshot progress and completion in issue #43.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `release/s9-desktop-review`. [Combined PR #41](https://github.com/mostafaads/Talker/pull/41) includes the S9 transfer-source correction, live Cash flow refresh and independent Android 16 result. The Galaxy S9 is on the verified 0.14.4 build. Check the hosted jobs and hand the candidate to review.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
