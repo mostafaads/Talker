@@ -77,3 +77,8 @@
 ## 2026-12-02 · Combined recovery verification
 
 - Verify both recovery directions over the same loopback HTTPS smoke. Keep the pre-upgrade rollback snapshot and the post-upgrade snapshot in separate directories so each test can check its own schema and expected records.
+
+## 2026-12-02 · Offline USB archive import
+
+- Keep each payload and its path-free manifest in a two-file transfer folder. The local import uses bounded reads and commits the verified payload and its canonical receipt in one archive transaction. A failed copy leaves any prior wireless checkpoint available.
+- Use the authenticated status route for receipt confirmation. USB copies of receipt JSON are informational until the phone can authenticate them.

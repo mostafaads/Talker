@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import sqlite3
 import tempfile
+from typing import BinaryIO
 from uuid import UUID
 
 
@@ -130,19 +131,22 @@ class EvidenceArchive:
     def register(self, manifest: Manifest) -> tuple[TransferStatus, bool]:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            ids = (manifest.transfer_id, manifest.evidence_id)
-            rows = db.execute(
-                "SELECT * FROM archive_transfer WHERE transfer_id = ? OR evidence_id = ?", ids,
-            ).fetchall()
-            if rows:
-                if len(rows) != 1 or self.manifest(rows[0]) != manifest:
-                    raise TransferConflict("Archive transfer or evidence already has a different manifest")
-                return self.status(rows[0]), False
-            db.execute(
-                "INSERT INTO archive_transfer (transfer_id, evidence_id, byte_count, sha256) VALUES (?, ?, ?, ?)",
-                (*ids, manifest.byte_count, manifest.sha256),
-            )
-            return TransferStatus(0, None), True
+            return self._register(db, manifest)
+
+    def _register(self, db: sqlite3.Connection, manifest: Manifest) -> tuple[TransferStatus, bool]:
+        ids = (manifest.transfer_id, manifest.evidence_id)
+        rows = db.execute(
+            "SELECT * FROM archive_transfer WHERE transfer_id = ? OR evidence_id = ?", ids,
+        ).fetchall()
+        if rows:
+            if len(rows) != 1 or self.manifest(rows[0]) != manifest:
+                raise TransferConflict("Archive transfer or evidence already has a different manifest")
+            return self.status(rows[0]), False
+        db.execute(
+            "INSERT INTO archive_transfer (transfer_id, evidence_id, byte_count, sha256) VALUES (?, ?, ?, ?)",
+            (*ids, manifest.byte_count, manifest.sha256),
+        )
+        return TransferStatus(0, None), True
 
     def append(self, transfer_id: str, offset: int, data: bytes) -> TransferStatus:
         if type(offset) is not int or not 0 <= offset <= 2**63 - 1:
@@ -198,10 +202,41 @@ class EvidenceArchive:
             if row["next_offset"] != manifest.byte_count:
                 raise OffsetMismatch(row["next_offset"])
             self.verify_chunks(db, manifest)
-            verified_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-            db.execute("UPDATE archive_transfer SET verified_at = ? WHERE transfer_id = ?",
-                       (verified_at, transfer_id))
-            return Receipt(manifest, verified_at)
+            return self._record_receipt(db, manifest)
+
+    @staticmethod
+    def _record_receipt(db: sqlite3.Connection, manifest: Manifest) -> Receipt:
+        verified_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        db.execute(
+            "UPDATE archive_transfer SET next_offset = ?, verified_at = ? WHERE transfer_id = ?",
+            (manifest.byte_count, verified_at, manifest.transfer_id),
+        )
+        return Receipt(manifest, verified_at)
+
+    def import_complete(self, manifest: Manifest, source: BinaryIO) -> Receipt:
+        """Verify and commit a complete offline copy as one archive transaction."""
+        transfer_id = manifest.transfer_id
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            status, _ = self._register(db, manifest)
+            if status.receipt is None:
+                db.execute("DELETE FROM archive_chunk WHERE transfer_id = ?", (transfer_id,))
+            length = 0
+            digest = hashlib.sha256()
+            while chunk := source.read(min(MAX_CHUNK_BYTES, manifest.byte_count - length + 1)):
+                offset = length
+                length += len(chunk)
+                if length > manifest.byte_count:
+                    raise VerificationFailed("Copied bytes exceed the archive manifest")
+                digest.update(chunk)
+                if status.receipt is None:
+                    db.execute("INSERT INTO archive_chunk VALUES (?, ?, ?)", (transfer_id, offset, chunk))
+            if length != manifest.byte_count or digest.hexdigest() != manifest.sha256:
+                raise VerificationFailed("Copied bytes differ from the archive manifest")
+            if status.receipt is not None:
+                self.verify_chunks(db, manifest)
+                return status.receipt
+            return self._record_receipt(db, manifest)
 
     def reset_unverified(self, transfer_id: str) -> TransferStatus:
         """Discard failed staging bytes while retaining the original manifest."""

@@ -226,3 +226,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Integrated the snapshot tooling from PR #46 into the combined S9 and Windows review candidate at 840a718 on the separate branch for issue #47.
 - The Windows loopback HTTPS smoke upgraded schema 5 to 8, confirmed and replayed a synthetic income once, approved and linked synthetic receipt evidence, and stored its verified archive. A fresh schema-8 restore returned the same cash-flow page, income-source list and linked export. The archives created before and after migration matched byte for byte.
 - All 57 Python tests passed. The schema-5 rollback still passed from its own restore directory. The old backend refused to open the upgraded database. This run covered synthetic desktop data. Physical camera and screenshot intake remain with the primary laptop.
+
+## 2026-12-02 · Offline USB archive import
+
+- Published the folder convention and synthetic fixture for the Android staging handoff in issue #49. The offline CLI validates the manifest and payload and commits the completed transfer and durable receipt to the existing archive.
+- All 63 Python tests passed. Six synthetic Windows tests covered copied-folder import with the service stopped, durable receipt replay, authenticated status and restore, missing and malformed entries, partial and tampered copies, limits, and rollback to the prior wireless checkpoint after a failed import. The Windows HTTPS upgrade and rollback smoke passed again.
+- The desktop test used a local copy of the synthetic staging folder. End-to-end physical Android USB staging and cleanup verification remain with the laptop.

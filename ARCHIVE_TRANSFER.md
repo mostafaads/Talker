@@ -2,6 +2,8 @@
 
 This is the local desktop archive core for approved evidence. It is separate from receipt detection, OCR and transaction sync. Use the [synthetic manifest and chunks](tests/fixtures/archive_transfer.json) to exercise the contract.
 
+Use the [offline USB folder handoff](USB_ARCHIVE.md) to import a copied payload into the same archive without a network connection.
+
 ## Manifest and resumable writes
 
 A manifest contains one stable `transfer_id`, one `evidence_id`, the positive `byte_count` and lowercase SHA-256 of the original bytes. Both IDs are lowercase UUIDv4. Keep the manifest fixed through retries and bind its evidence ID to the logical location in the phone's own index. A manifest carries no local path, filename, OCR transcript or credentials.
