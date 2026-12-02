@@ -220,3 +220,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Receipt review now opens Android's picker for an explicitly chosen photo or screenshot and stages it in the existing private review queue. The selected source type travels with the staged record. Gallery originals remain in place.
 - Flutter analysis, all 28 tests and the 0.14.5 APK build passed. Physical Galaxy S9 testing caught a request-code collision with export. Assigned the gallery picker a separate request ID and verified both synthetic image types staged correctly. Choosing the same screenshot twice left one record.
+
+## 2026-12-02 · Archive cutoff and phone preferences
+
+- Review now opens Archive settings with the three-calendar-month cutoff, the existing Wi-Fi/mobile-data setting and a saved Cairo time window. The cutoff day stays protected. Unknown dates, records awaiting sync and unresolved reviews fail the archive eligibility rule.
+- Flutter analysis, all 31 tests and the 0.14.6 debug build passed. On the physical Galaxy S9, verified both network preference states and saved and reopened a daily Cairo window. The window is stored for the scheduling integration.
+- The desktop implemented offline USB import and signed return receipts in PR #50. PR #51 preserves the separate gallery fallback. Android folder staging, authenticated receipt import and automatic transfers are open work. No phone cleanup is performed by these settings.

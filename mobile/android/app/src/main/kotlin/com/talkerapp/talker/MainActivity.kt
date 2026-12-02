@@ -269,6 +269,23 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("RECEIPTS", "Could not read the inbox", null) }
                         }
                     }
+                    "archivePreferences" -> result.success(mapOf(
+                        "mobileData" to backupPreferences.getBoolean("mobileData", false),
+                        "startMinute" to backupPreferences.getInt("archiveStartMinute", -1),
+                        "endMinute" to backupPreferences.getInt("archiveEndMinute", -1),
+                    ))
+                    "saveArchiveWindow" -> {
+                        val start = call.argument<Int>("startMinute")
+                        val end = call.argument<Int>("endMinute")
+                        if (start == null || end == null || start !in 0..1439 || end !in 0..1439 || start == end) {
+                            result.error("ARCHIVE_WINDOW", "Choose two different times", null)
+                        } else {
+                            result.success(backupPreferences.edit()
+                                .putInt("archiveStartMinute", start)
+                                .putInt("archiveEndMinute", end)
+                                .commit())
+                        }
+                    }
                     "backupSettings" -> result.success(backupPreferences.getBoolean("mobileData", false))
                     "backupAllowData" -> result.success(
                         backupPreferences.edit().putBoolean("mobileData", call.argument<Boolean>("allow") == true).commit(),

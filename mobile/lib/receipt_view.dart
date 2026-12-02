@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
+import 'archive_preferences_page.dart';
 import 'ledger.dart';
 import 'receipt_approval_page.dart';
 import 'receipt_backup_page.dart';
@@ -162,7 +163,22 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                         label: const Text('Choose existing image'),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => const ArchivePreferencesPage(
+                                    channel: receiptChannel,
+                                  ),
+                                ),
+                              ),
+                        child: const Text('Archive settings'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     if (items.isEmpty)
                       const TalkerPanel(
                         child: Row(

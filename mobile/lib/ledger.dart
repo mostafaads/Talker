@@ -44,6 +44,11 @@ DateTime cairoDay(DateTime instant) {
   return DateTime.utc(local.year, local.month, local.day);
 }
 
+int cairoMinuteOfDay(DateTime instant) {
+  final local = tz.TZDateTime.from(instant, _cairo);
+  return local.hour * 60 + local.minute;
+}
+
 DateTime cairoNoon(DateTime day) =>
     tz.TZDateTime(_cairo, day.year, day.month, day.day, 12).toUtc();
 
