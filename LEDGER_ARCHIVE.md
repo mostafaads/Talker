@@ -2,6 +2,8 @@
 
 Stage a sibling folder alongside receipt staging. The ledger folder contains exactly two ordinary files, `manifest.json` and `ledger-bundle.json`. The receipt folder convention stays separate. Freeze the bundle on the phone after selecting already-synced, eligible rows. Retain the phone's local index and protected copy.
 
+Before freezing a bundle, the phone can obtain complete [canonical candidate rows](LEDGER_ARCHIVE_CANDIDATES.md) for its selection over the authenticated desktop connection.
+
 `manifest.json` uses the existing four-field archive [manifest](ARCHIVE_TRANSFER.md). Set `evidence_id` to the ledger bundle's `bundle_id` and allocate a separate stable `transfer_id`. Compute `byte_count` and `sha256` from the exact UTF-8 bytes of `ledger-bundle.json`. Keep the manifest and bytes stable across retries.
 
 `ledger-bundle.json` is a UTF-8 JSON object with exactly `type` (`talker.ledger.archive.v1`), `bundle_id` (a lowercase UUIDv4), and `records` (a list of 1–1024 rows, ordered by ascending `transaction_id`). The bundle is limited to 4 MiB. Each row has exactly these fields.

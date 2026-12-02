@@ -26,11 +26,14 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
+from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
+from .usb_archive import unique_keys
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 MAX_BODY = 8192
+MAX_ARCHIVE_CANDIDATES = 128
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 200
 UNCATEGORIZED = "uncategorized"
@@ -447,11 +450,11 @@ def create_server(
                 return
             self.respond(200, {"records": [{"source_id": key, "label": label} for key, label in rows]})
 
-        def read_json(self) -> object:
+        def read_json(self, *, reject_duplicate_keys: bool = False) -> object:
             body = self.rfile.read(int(self.headers["Content-Length"]))
             if len(body) != int(self.headers["Content-Length"]):
                 raise ValueError("Incomplete request")
-            return json.loads(body.decode("utf-8"))
+            return json.loads(body.decode("utf-8"), object_pairs_hook=unique_keys if reject_duplicate_keys else None)
 
         def json_request(self) -> bool:
             if self.headers.get_content_type() != "application/json":
@@ -462,6 +465,41 @@ def create_server(
                 self.respond(400, {"error": "invalid_body_length"})
                 return False
             return True
+
+        def archive_candidates(self) -> None:
+            if not self.authorized() or not self.json_request():
+                return
+            try:
+                body = self.read_json(reject_duplicate_keys=True)
+                if not isinstance(body, dict) or body.keys() != {"transaction_ids"}:
+                    raise ValueError("Invalid archive selection")
+                ids = body["transaction_ids"]
+                if not isinstance(ids, list) or not ids:
+                    raise ValueError("Expected a nonempty transaction list")
+                if len(ids) > MAX_ARCHIVE_CANDIDATES:
+                    self.respond(413, {"error": "archive_candidates_too_large"})
+                    return
+                ids = [validate_id(value) for value in ids]
+                if len(ids) != len(set(ids)):
+                    raise ValueError("Duplicate transaction IDs")
+            except (ValueError, TimeoutError, RecursionError):
+                self.respond(400, {"error": "archive_candidates_invalid"})
+                return
+            if receipt_database is None:
+                self.respond(503, {"error": "archive_candidates_unavailable"})
+                return
+            try:
+                records, _ = canonical_records(ids, database, receipt_database)
+            except CanonicalRecordsMissing:
+                self.respond(404, {"error": "archive_candidates_missing"})
+                return
+            except ledger_export.ExportTooLarge:
+                self.respond(413, {"error": "archive_candidates_too_large"})
+                return
+            except (OSError, sqlite3.Error, ValueError, OverflowError, ZoneInfoNotFoundError):
+                self.respond(503, {"error": "archive_candidates_unavailable"})
+                return
+            self.respond(200, {"records": records})
 
         def read_asset_routes(self, asset_id: str | None, query: str) -> None:
             if not self.authorized():
@@ -841,6 +879,9 @@ def create_server(
             self.respond(201 if created else 200, response)
 
         def do_POST(self) -> None:
+            if self.path == "/v1/ledger-archive/candidates":
+                self.archive_candidates()
+                return
             if self.path in ("/v1/receipt-candidates", "/v1/receipt-decisions"):
                 self.post_receipt(self.path)
                 return

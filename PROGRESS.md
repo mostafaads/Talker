@@ -269,3 +269,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the route contract and synthetic checkpoint fixture in issue #68. The Windows server opts in through a dedicated ledger archive database and verifies the completed bundle before making its receipt durable.
 - All 84 Python tests and both Windows smoke tests passed. Three loopback tests exercised authenticated upload, partial-body interruption, restart, persisted checkpoints, exact replay, changed retries and complete data that failed verification. The photo route stayed independent, and recovery combined a wireless ledger bundle with receipt bytes from the separate photo archive.
 - Tests used synthetic data over Windows loopback. Android scheduling, network policy and physical wireless verification remain with the laptop.
+
+## 2026-12-03 · Canonical archive candidates
+
+- Published the candidate wire contract and synthetic fixture before adding the authenticated read-only route in issue #71. Requests accept up to 128 distinct transaction IDs and use the existing bundle verifier's exact record projection.
+- The four Windows loopback tests cover combined bank and receipt links, empty evidence, unchanged canonical data, unavailable stores, missing and unconfirmed selections, duplicate IDs and size limits. All 88 Python tests passed on rerun after a Windows socket abort in the existing event-auth test. Both Windows smokes passed.
+- Android selection, eligibility, frozen staging and upload scheduling remain with the laptop.

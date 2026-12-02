@@ -21,6 +21,10 @@ MAX_RECORDS = 1024
 RECORD_FIELDS = {"transaction_id", "event_id", "kind", "amount_minor", "currency", "cairo_date", "evidence_ids"}
 
 
+class CanonicalRecordsMissing(ValueError):
+    """At least one requested record is absent from the confirmed ledger."""
+
+
 def parse_bundle(payload: bytes, manifest: Manifest) -> list[dict]:
     if len(payload) != manifest.byte_count or sha256(payload).hexdigest() != manifest.sha256:
         raise ValueError("Ledger bundle bytes differ from the archive manifest")
@@ -70,14 +74,13 @@ def parse_bundle(payload: bytes, manifest: Manifest) -> list[dict]:
     return records
 
 
-def verify_records(
-    records: list[dict], ledger_db: Path, receipt_db: Path, *, include_receipt_hashes: bool = False,
-) -> dict[str, str]:
-    ids = [record["transaction_id"] for record in records]
+def canonical_records(
+    ids: list[str], ledger_db: Path, receipt_db: Path, *, include_receipt_hashes: bool = False,
+) -> tuple[list[dict], dict[str, str]]:
     cairo = ZoneInfo(CAIRO)
     canonical = []
-    with closing(sqlite3.connect(ledger_db.as_uri() + "?mode=ro", uri=True)) as db:
-        db.execute("ATTACH DATABASE ? AS receipt_store", (receipt_db.as_uri() + "?mode=ro",))
+    with closing(sqlite3.connect(ledger_db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        db.execute("ATTACH DATABASE ? AS receipt_store", (receipt_db.resolve().as_uri() + "?mode=ro",))
         db.execute("BEGIN")
         db.row_factory = sqlite3.Row
         for start in range(0, len(ids), 500):
@@ -97,13 +100,11 @@ def verify_records(
                 record["cairo_date"] = instant.astimezone(cairo).date().isoformat()
                 record["evidence_ids"] = []
                 canonical.append(record)
-        if len(canonical) != len(records):
-            raise ValueError("Ledger bundle contains a missing or unconfirmed record")
+        if len(canonical) != len(ids):
+            raise CanonicalRecordsMissing("Ledger bundle contains a missing or unconfirmed record")
         for table in ("bank_alert_decisions", "bank_reconciliation_links", "receipt_store.receipt_link"):
             add_evidence_links(db, canonical, table)
         canonical.sort(key=lambda record: record["transaction_id"])
-        if canonical != records:
-            raise ValueError("Ledger bundle differs from the confirmed records or canonical evidence")
         receipt_hashes = {}
         if include_receipt_hashes:
             for start in range(0, len(ids), 500):
@@ -119,7 +120,18 @@ def verify_records(
                     if digest is None:
                         raise ValueError("Missing canonical receipt checksum")
                     receipt_hashes[evidence_id] = digest
-        return receipt_hashes
+        return canonical, receipt_hashes
+
+
+def verify_records(
+    records: list[dict], ledger_db: Path, receipt_db: Path, *, include_receipt_hashes: bool = False,
+) -> dict[str, str]:
+    ids = [record["transaction_id"] for record in records]
+    canonical, receipt_hashes = canonical_records(ids, ledger_db, receipt_db,
+                                                  include_receipt_hashes=include_receipt_hashes)
+    if canonical != records:
+        raise ValueError("Ledger bundle differs from the confirmed records or canonical evidence")
+    return receipt_hashes
 
 
 def store_paths(ledger_db: Path, receipt_db: Path, archive_db: Path) -> tuple[Path, Path, Path]:
