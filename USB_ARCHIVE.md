@@ -50,4 +50,10 @@ The phone freezes and retains the expected member manifests locally before offer
 
 Copy the completed parent folder over USB. Select that folder for the desktop batch operation. The expected index and actual folders must match exactly. The desktop processes the transfers in index order. Each verified receipt is durable independently, so retrying an interrupted batch reuses its completed receipts.
 
+```powershell
+./tools/import_usb_archive_batch.ps1 -ArchiveDb data/archive.sqlite3 -Folder C:/TalkerStaging/example-batch -ReturnDirectory C:/TalkerReturn/example-batch -SigningCertificate $signingCertificate
+```
+
+Choose a new return directory under an existing local parent outside the copied batch. The command prints the batch ID, receipt count and return directory after publication. For a partial copy or signing error, fix the cause and rerun the same command. The copied source and any already verified archive records stay in place.
+
 For a completed batch, copy the separate return directory containing one existing signed receipt envelope named `<transfer_id>.receipt.json` per member. The phone uses its own saved membership, checks the full signed manifest and paired desktop identity for every expected member, and treats a complete set as success. The batch ID and directory name are for correlation. They confer no authority to release copies. The desktop publishes the return directory only after all expected payloads are verified and their receipts signed.

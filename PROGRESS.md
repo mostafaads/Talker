@@ -233,3 +233,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - All 64 Python tests passed. Seven synthetic Windows tests covered copied-folder import with the service stopped, durable receipt replay, authenticated status and restore, missing and malformed entries, partial and tampered copies, limits, prior wireless checkpoints, and refusal to issue receipts for unverified or corrupt archives. The Windows HTTPS upgrade and rollback smoke passed again.
 - The Windows signer produced an offline return receipt with a disposable P-256 identity. Verification with the matching pinned public key passed. A modified manifest and a different public key failed. The Windows CI job now runs the signed receipt smoke.
 - The desktop test used a local copy of the synthetic staging folder. End-to-end physical Android USB staging and cleanup verification remain with the laptop. Real pairing requires an owner-approved signing identity.
+
+## 2026-12-02 · USB archive batch
+
+- Published the batch convention in issue #52 before implementing the importer. The phone retains the full expected manifest set. The desktop checks the copied batch against that set and reuses the existing per-transfer receipt format.
+- All 68 Python tests passed. The Windows USB smoke rejected a partial copy and a signing failure without publishing a return directory. Retrying preserved the original receipt timestamp and published two receipts together, each verified against a disposable pinned key. The Windows HTTPS upgrade and rollback smoke also passed.
+- The test used synthetic copied folders on Windows. Physical Android staging, receipt verification and cleanup remain with the laptop.

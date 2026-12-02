@@ -82,3 +82,4 @@
 
 - Keep each payload and its path-free manifest in a two-file transfer folder. The local import uses bounded reads and commits the verified payload and its canonical receipt in one archive transaction. A failed copy leaves any prior wireless checkpoint available.
 - Use the authenticated status route when connected. For offline confirmation, sign the canonical receipt with a dedicated P-256 desktop key only after rechecking the stored payload. Phone cleanup requires the paired key and a match to the pending manifest.
+- Freeze batch membership in the phone's local index and use a copy of it to enumerate the expected desktop imports. Commit each archive transfer independently for restart recovery. Publish the signed receipt directory as one unit after all expected members are verified and signed.
