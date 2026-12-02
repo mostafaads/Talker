@@ -11,15 +11,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+. (Join-Path $PSScriptRoot 'usb_archive_signing_key.ps1')
 $archivePath = (Resolve-Path -LiteralPath $ArchiveDb).Path
-$key = [System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($SigningCertificate)
+$key = Get-TalkerUsbSigningKey -Certificate $SigningCertificate
 try {
-    if ($null -eq $key -or $key.ExportParameters($false).Curve.Oid.Value -ne '1.2.840.10045.3.1.7') {
-        throw 'The paired desktop signing certificate needs a P-256 private key.'
-    }
-    $keyId = [Convert]::ToHexString(
-        [System.Security.Cryptography.SHA256]::HashData($key.ExportSubjectPublicKeyInfo())
-    ).ToLowerInvariant()
+    $keyId = Get-TalkerUsbKeyId -SubjectPublicKeyInfo $key.ExportSubjectPublicKeyInfo()
     Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
     try {
         $receipt = python -m desktop.usb_archive --archive-db $archivePath --receipt-for $TransferId.ToString('D')
@@ -38,5 +34,5 @@ try {
         signature_b64 = [Convert]::ToBase64String($signature)
     } | ConvertTo-Json -Compress
 } finally {
-    if ($key) { $key.Dispose() }
+    $key.Dispose()
 }

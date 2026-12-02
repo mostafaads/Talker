@@ -239,3 +239,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the batch convention in issue #52 before implementing the importer. The phone retains the full expected manifest set. The desktop checks the copied batch against that set and reuses the existing per-transfer receipt format.
 - All 68 Python tests passed. The Windows USB smoke rejected a partial copy and a signing failure without publishing a return directory. Retrying preserved the original receipt timestamp and published two receipts together, each verified against a disposable pinned key. The Windows HTTPS upgrade and rollback smoke also passed.
 - The test used synthetic copied folders on Windows. Physical Android staging, receipt verification and cleanup remain with the laptop.
+
+## 2026-12-02 · Desktop public identity for USB pairing
+
+- Published the exact identity filename, three JSON fields, fingerprint display, and public-only synthetic fixture in issue #56 before implementing the command.
+- All 68 Python tests and both Windows smokes passed. The export smoke checked the compact public file and grouped fingerprint, preserved an existing output, rejected public-only and P-384 certificates, and used the exported SPKI to verify signed single and batch receipts.
+- The test used disposable synthetic certificates. Owner-confirmed Android pairing and the physical cable workflow remain with the laptop.

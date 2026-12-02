@@ -44,6 +44,15 @@ The authenticated status route remains available when connected. Retain the prot
 
 ## Cable-only desktop pairing
 
+Use PowerShell 7.2 or later and select the same dedicated signing certificate that the desktop uses to sign archive receipts.
+
+```powershell
+$signingCertificate = Get-Item -LiteralPath "Cert:\CurrentUser\My\<paired signing certificate thumbprint>"
+./tools/export_usb_desktop_identity.ps1 -SigningCertificate $signingCertificate -OutputDirectory C:/TalkerPairing
+```
+
+Choose an existing directory. The command verifies that the selected P-256 key can sign, writes the identity file and prints its SHA-256 fingerprint. Choose an empty destination for a new pairing file. The command preserves an existing identity file.
+
 Copy `desktop-identity.json` from the desktop to the phone before transferring receipts. The file is a compact UTF-8 JSON object without a BOM and has exactly these fields.
 
 | Field | Value |

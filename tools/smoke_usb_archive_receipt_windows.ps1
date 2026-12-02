@@ -36,8 +36,53 @@ try {
     $payload = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($receipt.payload_b64))
     $signature = [Convert]::FromBase64String($receipt.signature_b64)
     $signed = $payload | ConvertFrom-Json
-    $pub = $key.ExportSubjectPublicKeyInfo()
+    $exporter = Join-Path $PSScriptRoot 'export_usb_desktop_identity.ps1'
+    $identityFolder = New-Item -ItemType Directory -Path (Join-Path $work.FullName 'identity')
+    $displayed = & $exporter -SigningCertificate $certificate -OutputDirectory $identityFolder.FullName
+    $identityPath = Join-Path $identityFolder.FullName 'desktop-identity.json'
+    $identityBytes = [System.IO.File]::ReadAllBytes($identityPath)
+    $identityJson = [System.Text.Encoding]::UTF8.GetString($identityBytes)
+    $identity = $identityJson | ConvertFrom-Json
+    if ($identityBytes[0] -ne 123 -or $identityJson -match '\r|\n' -or
+        $identity.type -cne 'talker.usb.identity.v1' -or $identity.PSObject.Properties.Name.Count -ne 3) {
+        throw 'Invalid compact public identity file'
+    }
+    $pub = [Convert]::FromBase64String($identity.spki_b64)
     $keyId = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($pub)).ToLowerInvariant()
+    $grouped = [regex]::Matches($keyId, '.{4}').Value -join ' '
+    if ($identity.key_id -cne $keyId -or $displayed -cne "SHA-256 fingerprint: $grouped" -or
+        $identity.spki_b64 -cne [Convert]::ToBase64String($key.ExportSubjectPublicKeyInfo())) {
+        throw 'Public identity fingerprint or SPKI mismatch'
+    }
+    try {
+        $null = & $exporter -SigningCertificate $certificate -OutputDirectory $identityFolder.FullName
+        throw 'Existing public identity was overwritten'
+    } catch [System.IO.IOException] {
+        if ([System.IO.File]::ReadAllText($identityPath) -cne $identityJson) { throw }
+    }
+
+    $publicCertificate = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificate.RawData)
+    $wrongCurveKey = [System.Security.Cryptography.ECDsa]::Create([System.Security.Cryptography.ECCurve+NamedCurves]::nistP384)
+    $wrongRequest = [System.Security.Cryptography.X509Certificates.CertificateRequest]::new('CN=Talker wrong curve', $wrongCurveKey, $hash)
+    $wrongCurveCertificate = $wrongRequest.CreateSelfSigned($now.AddMinutes(-1), $now.AddMinutes(10))
+    $rejectedFolder = New-Item -ItemType Directory -Path (Join-Path $work.FullName 'rejected-identity')
+    try {
+        foreach ($rejected in $publicCertificate, $wrongCurveCertificate) {
+            try {
+                $null = & $exporter -SigningCertificate $rejected -OutputDirectory $rejectedFolder.FullName
+                throw 'An unsuitable certificate was exported'
+            } catch {
+                if ($_.Exception.Message -notmatch 'P-256 private key') { throw }
+            }
+        }
+        if (Get-ChildItem -LiteralPath $rejectedFolder.FullName -Force) { throw 'An invalid identity file was published' }
+    } finally {
+        $wrongCurveCertificate.Dispose()
+        $wrongCurveKey.Dispose()
+        $publicCertificate.Dispose()
+    }
+    Write-Output 'Verified public-only USB identity export, fingerprint display, no overwrite, and certificate rejection.'
+
     $read = 0
     $verifier.ImportSubjectPublicKeyInfo($pub, [ref] $read)
     $message = [System.Text.Encoding]::UTF8.GetBytes("Talker USB receipt v1`n" + $payload)
