@@ -83,3 +83,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Compared PR #32 at ab9c1f2 with main at 149bd8b. All open backend implementation PR heads are in the combined ancestry. The merge preview matched the candidate tree. The release review records component order and the separate scope and Android work.
 - All 51 Python tests and the synthetic Windows HTTPS smoke passed. A schema-5 snapshot upgraded to 8, then the old binary rejected the upgraded database. The old service started from a separate restore of the pre-upgrade ledger, receipt store and archive. Both feeds, checkpoints, the linked export and restored archive bytes matched the baseline.
+
+## 2026-12-02 · Offline recovery snapshot
+
+- Added the create, verify and fresh-directory restore commands. The recovery set contains all three databases and a size and SHA-256 manifest. Staged copies pass SQLite integrity and foreign-key checks before publication.
+- All 57 Python tests passed. Six focused tests exercised the CLI round trip, committed WAL recovery, hash and database corruption, incomplete input, existing destination and cleanup after a partial copy. The Windows HTTPS upgrade and rollback smoke passed using the new snapshot workflow on synthetic files.

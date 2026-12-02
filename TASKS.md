@@ -88,3 +88,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Desktop backend release review
 
 - [x] **Second desktop** (@mostafaads) · `docs/desktop-release-review`. Compare the stacked PRs with main, verify the synthetic upgrade and backup restore, and publish the [release review](DESKTOP_RELEASE_REVIEW.md) in issue #33.
+
+## Desktop recovery snapshot
+
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-recovery-snapshot`. Implement and verify the [offline recovery snapshot workflow](RECOVERY_SNAPSHOT.md) for issue #43.
