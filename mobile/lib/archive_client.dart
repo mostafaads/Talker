@@ -38,6 +38,16 @@ class ArchiveException implements Exception {
   final String message;
 }
 
+enum ArchivePayload {
+  receipt('/v1/archive/transfers', 15 * 1024 * 1024),
+  ledgerBundle('/v1/ledger-archive/transfers', 4 * 1024 * 1024);
+
+  const ArchivePayload(this.path, this.maxBytes);
+
+  final String path;
+  final int maxBytes;
+}
+
 class ArchiveClient {
   ArchiveClient({
     required this.endpoint,
@@ -56,27 +66,35 @@ class ArchiveClient {
   final String token;
   final Future<bool> Function() canTransfer;
 
-  static const _root = '/v1/archive/transfers';
   static const _chunkSize = 1024 * 1024;
 
-  Future<DateTime> upload(File file, ArchiveManifest manifest) async {
+  Future<DateTime> upload(
+    File file,
+    ArchiveManifest manifest, {
+    ArchivePayload payload = ArchivePayload.receipt,
+  }) async {
+    if (manifest.bytes > payload.maxBytes) {
+      throw const ArchiveException(
+        'This archive exceeds the desktop upload limit.',
+      );
+    }
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
       final fileHandle = await file.open();
       try {
         if (await fileHandle.length() != manifest.bytes) {
           throw const ArchiveException(
-            'The saved image no longer matches its backup record.',
+            'The saved file no longer matches its backup record.',
           );
         }
         var status = await _send(
           client,
           'POST',
-          endpoint.resolve(_root),
+          endpoint.resolve(payload.path),
           body: utf8.encode(jsonEncode(manifest.toJson())),
           type: ContentType.json,
         );
-        final path = '$_root/${manifest.transferId}';
+        final path = '${payload.path}/${manifest.transferId}';
         var corrections = 0;
         while (true) {
           final offset = _offset(status, manifest);
@@ -102,7 +120,7 @@ class ArchiveClient {
             final bytes = await fileHandle.read(length);
             if (bytes.length != length) {
               throw const ArchiveException(
-                'The saved image changed during backup.',
+                'The saved file changed during backup.',
               );
             }
             status = await _send(
@@ -154,6 +172,8 @@ class ArchiveClient {
       final verified = receipt['verified_at'];
       final instant = verified is String ? DateTime.tryParse(verified) : null;
       if (received is Map &&
+          received.length == expected.length &&
+          received['byte_count'] is int &&
           expected.entries.every(
             (field) => received[field.key] == field.value,
           ) &&
@@ -206,7 +226,8 @@ class ArchiveClient {
                   result['error'] == null) ||
               (allowOffsetConflict &&
                   response.statusCode == 409 &&
-                  result['error'] == 'archive_offset_mismatch')) {
+                  result['error'] == 'archive_offset_mismatch' &&
+                  result['receipt'] == null)) {
             return result;
           }
         }
@@ -217,7 +238,8 @@ class ArchiveClient {
         401 => 'The desktop rejected the sync token.',
         404 => 'Archive backup is unavailable on this desktop.',
         409 => 'The desktop reported a conflicting backup.',
-        422 => 'The desktop could not verify the image.',
+        413 => 'This archive exceeds the desktop upload limit.',
+        422 => 'The desktop could not verify the archive.',
         _ => 'The desktop could not complete the backup. Try again.',
       });
     }

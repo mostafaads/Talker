@@ -255,3 +255,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Android stores a complete verified return in private storage using an atomic write. The proof is bound to the current frozen batch and its pinned signer. Archive settings reverifies every saved signature and manifest before reporting that the desktop confirmed the batch.
 - Flutter analysis, 38 Flutter tests and the Android debug build passed. The isolated physical Galaxy S9 accepted two signed receipts, saved them privately, and continued to show two verified confirmations after force-stop and relaunch. Existing sources remain protected.
+
+## 2026-12-03 · Android client for resumable wireless ledger archives
+
+- The Android archive client supports the separate ledger upload route and its 4 MiB limit with the existing authenticated transfer logic. It resumes from the desktop checkpoint, checks the allowed network before each request and requires a receipt matching the complete manifest before reporting success.
+- Flutter analysis, all 40 tests and the Android debug build passed. The Android client also finished an interrupted synthetic transfer against the Windows implementation in PR #70 over loopback. It retried with the same manifest, got the same durable receipt after replay and left the source bytes intact. A second server restart preserved the receipt.
+- Phone-side ledger bundle creation, scheduled execution and physical Wi-Fi or mobile-data testing are follow-up work. The receipt photo workflow continues to use its established upload path.
