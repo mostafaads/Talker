@@ -199,3 +199,19 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Combined the S9-tested Android tree at 2277894 and the reviewed Windows backend at a867087. Preserved both histories and resolved the two shared documentation conflicts. The Android and desktop runtime files match their tested input branches.
 - The candidate passed Flutter analysis, all 26 Flutter tests, all 51 Python tests and the Windows HTTPS schema upgrade and rollback smoke. The physical S9 remains on the verified Android 0.14.2 test APK.
 - The Android 16 emulator verification is tracked in issue #38. The candidate is available for review.
+
+## 2026-12-02 · Physical S9 reversal and transfer verification
+
+- The physical Galaxy S9 recorded a full synthetic reversal once against the original approved purchase.
+- The transfer run exposed an unsupported valU option in the debug app. Android now offers synthetic transfer legs only for approved NBE sources, follows the backend's provider rule, and allows an invalid saved pair to be reviewed again.
+- Flutter analysis and all 27 tests passed. On Android 0.14.3, the S9 recovered the old queued pair, excluded the same-account incoming candidate, and combined two distinct approved accounts into one transfer with two canonical evidence links.
+
+## 2026-12-02 · Refresh an open Cash flow statement after sync
+
+- The Android 16 desktop verification in PR #42 found an open statement that briefly retained an older view after the new payment reached the local cache. Cash flow now reloads when the completed statement page commits.
+- Flutter analysis and all 28 Flutter tests passed. The 0.14.4 debug APK signature verified for API 28. On the physical Galaxy S9, a synthetic payment added on the desktop appeared in the open Money in total after the next foreground sync without tapping Refresh or reopening the page.
+
+## 2026-12-02 · Independent emulator and final S9 results
+
+- The desktop's Android 16 emulator independently passed mixed-currency income, one reused source, offline restart and exact replay against backend a867087. The related open-statement delay was corrected and verified on the S9. [Emulator report](https://github.com/mostafaads/Talker/pull/42)
+- The Android review head at 15706d4 includes the S9-tested correction for unsupported synthetic transfer sources and the live Cash flow refresh. All 28 Flutter tests passed on that head. The backend is the same Windows-reviewed tree at a867087.

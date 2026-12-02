@@ -142,7 +142,9 @@ abstract interface class CashFlowStore {
 }
 
 class AndroidCashFlow implements CashFlowStore, IncomeStore {
-  const AndroidCashFlow();
+  const AndroidCashFlow({this.onStatementChanged});
+
+  final void Function()? onStatementChanged;
 
   Future<List<IncomeSource>> incomeSources(String endpoint) async {
     final rows = (await AndroidOutbox.channel.invokeListMethod<Map>(
@@ -240,13 +242,16 @@ class AndroidCashFlow implements CashFlowStore, IncomeStore {
     List<CashFlowRecord> records, {
     required bool replace,
     required bool complete,
-  }) => AndroidOutbox.channel.invokeMethod<void>('applyCashFlowPage', {
-    'endpoint': endpoint,
-    'cursor': cursor,
-    'records': jsonEncode(records.map((record) => record.data).toList()),
-    'replace': replace,
-    'complete': complete,
-  });
+  }) async {
+    await AndroidOutbox.channel.invokeMethod<void>('applyCashFlowPage', {
+      'endpoint': endpoint,
+      'cursor': cursor,
+      'records': jsonEncode(records.map((record) => record.data).toList()),
+      'replace': replace,
+      'complete': complete,
+    });
+    if (complete) onStatementChanged?.call();
+  }
 }
 
 int? parseEgp(String input) => parseDecimalAmount(input, maxWholeDigits: 7);

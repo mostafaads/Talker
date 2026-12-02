@@ -247,6 +247,19 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
       ? 'linked'
       : row['status'] as String;
 
+  bool _unsupportedTransfer(Map candidate) =>
+      candidate['kind'] == 'transfer_leg' && candidate['provider'] != 'nbe';
+
+  bool _unsupportedTransferPair(Map<String, dynamic> row) {
+    final creditId = row['reconciliation']?['body']['credit_evidence_id'];
+    return creditId != null &&
+        _alerts.any(
+          (alert) =>
+              alert['id'] == creditId &&
+              _unsupportedTransfer(alert['candidate'] as Map),
+        );
+  }
+
   Iterable<Map<String, dynamic>> _transferCredits(Map<String, dynamic> row) {
     final debit = row['candidate'] as Map;
     return _alerts.where((alert) {
@@ -254,6 +267,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
       return _status(alert) == 'pending' &&
           !_isCreditReserved(alert) &&
           alert['decision'] == null &&
+          !_unsupportedTransfer(credit) &&
           credit['transfer_direction'] == 'in' &&
           credit['amount_minor'] == debit['amount_minor'] &&
           credit['currency'] == debit['currency'] &&
@@ -360,6 +374,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
     final id = source['id'] as String;
     final status = source['status'];
     return ExpansionTile(
+      key: ValueKey(id),
       title: Text(_provider(source['provider'] as String)),
       subtitle: Text(switch (status) {
         'queued' => 'Request saved on this phone',
@@ -378,12 +393,11 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
           ),
         ),
         if (status == 'active')
-          for (final kind in const [
+          for (final kind in [
             'purchase',
             'refund',
             'reversal',
-            'out',
-            'in',
+            if (source['provider'] == 'nbe') ...['out', 'in'],
           ])
             TextButton(
               onPressed: _busy ? null : () => _addManaged(source, kind),
@@ -480,7 +494,20 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
                   'Paired with a queued transfer. Retry from the outgoing alert.',
                 _ => 'Awaiting review.',
               }),
-              if (row['reconciliation'] != null)
+              if (_unsupportedTransfer(candidate!))
+                const Text(
+                  'Synthetic transfers require an approved NBE source.',
+                )
+              else if (_unsupportedTransferPair(row))
+                FilledButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _perform(
+                          () => _update(row, {'reconciliation': null}),
+                        ),
+                  child: const Text('Choose another incoming alert'),
+                )
+              else if (row['reconciliation'] != null)
                 FilledButton(
                   onPressed: _busy
                       ? null
@@ -505,7 +532,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
                     (entry) =>
                         entry.status == 'confirmed' &&
                         entry.transactionId != null &&
-                        entry.currency == candidate!['currency'] &&
+                        entry.currency == candidate['currency'] &&
                         (kind == 'reversal'
                             ? entry.amountMinor == candidate['amount_minor']
                             : entry.amountMinor >=
@@ -521,7 +548,7 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
                       ),
                     ),
                 ],
-                if (candidate?['transfer_direction'] == 'out') ...[
+                if (candidate['transfer_direction'] == 'out') ...[
                   const Text(
                     'Choose the matching incoming alert from another approved account.',
                   ),

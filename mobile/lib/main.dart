@@ -44,7 +44,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   final _desktop = TextEditingController(
     text: kDebugMode ? 'http://127.0.0.1:8765' : '',
   );
-  final _cashFlow = const AndroidCashFlow();
+  final _cashFlowRevision = ValueNotifier(0);
+  late final _cashFlow = AndroidCashFlow(
+    onStatementChanged: () {
+      if (mounted) _cashFlowRevision.value++;
+    },
+  );
   late final DesktopSync _sync = DesktopSync(
     widget.outbox,
     cashFlow: widget.outbox is AndroidOutbox ? _cashFlow : null,
@@ -215,6 +220,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     receiptChannel.setMethodCallHandler(null);
     _timer.cancel();
+    _cashFlowRevision.dispose();
     _desktop.dispose();
     _token.dispose();
     super.dispose();
@@ -322,6 +328,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 MaterialPageRoute(
                   builder: (_) => CashFlowPage(
                     store: _cashFlow,
+                    statementRevision: _cashFlowRevision,
                     outbox: widget.outbox,
                     endpoint: desktopEndpoint(_desktop.text, debug: kDebugMode),
                     period: _period,
