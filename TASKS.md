@@ -10,10 +10,10 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/58) is visible from the repository Issues tab.
+[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/60) is visible from the repository Issues tab.
 
-- **Second desktop** · `feature/desktop-ledger-archive-bundle`. Publish and test the ledger archive contract for already-synced canonical records in issue #58. The [public identity export](https://github.com/mostafaads/Talker/pull/57) passed.
-- **Primary laptop** · Verify the Android copy-only receipt staging flow in `feature/mobile-usb-folder-staging` and begin Android fingerprint confirmation using the desktop's published public identity fixture.
+- **Second desktop** · `feature/desktop-ledger-archive-confirmation`. Add the signed return acknowledgement for already verified ledger bundles in issue #60. [The canonical ledger archive verifier](https://github.com/mostafaads/Talker/pull/59) passed the desktop suite and smoke checks.
+- **Primary laptop** · `feature/mobile-usb-desktop-pairing`. Verify explicit fingerprint confirmation on the S9. [The S9 folder copy and Windows import](https://github.com/mostafaads/Talker/pull/61) passed with two matching signed receipts. Android still needs to import the return folder before offering cleanup.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
