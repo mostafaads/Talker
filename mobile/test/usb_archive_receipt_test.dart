@@ -120,6 +120,17 @@ void main() {
       final source = [first, second];
       final batch = UsbArchiveBatch(batchId, source);
       source.clear();
+      expect(
+        UsbArchiveBatch.fromJson(jsonEncode(batch.toJson())).toJson(),
+        batch.toJson(),
+      );
+      expect(
+        () => UsbArchiveBatch.fromJson(
+          jsonEncode({...batch.toJson(), 'members': []}),
+        ),
+        throwsFormatException,
+      );
+
       expect(batch.toJson(), {
         'type': 'talker.usb.batch.v1',
         'batch_id': batchId,

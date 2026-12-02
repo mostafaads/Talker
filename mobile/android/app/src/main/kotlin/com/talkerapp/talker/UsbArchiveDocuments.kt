@@ -50,6 +50,51 @@ internal class UsbArchiveDocuments(
         return documentName(batchDirectory)
     }
 
+    fun readReturn(tree: Uri, origin: String): Map<String, Any> {
+        val batch = checkNotNull(preferences.getString("usb-batch|$origin", null))
+        val keyId = checkNotNull(preferences.getString("usb-batch-key|$origin", null))
+        val publicKey = checkNotNull(preferences.getString("usb-key|$origin|$keyId", null))
+        val members = JSONObject(batch).getJSONArray("members")
+        check(members.length() in 1..1024)
+        val expected = buildSet {
+            for (index in 0 until members.length()) {
+                add(members.getJSONObject(index).getString("transfer_id") + ".receipt.json")
+            }
+        }
+        check(expected.size == members.length())
+        val returned = mutableMapOf<String, String>()
+        val treeId = DocumentsContract.getTreeDocumentId(tree)
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        checkNotNull(resolver.query(children, projection, null, null, null)).use { rows ->
+            while (rows.moveToNext()) {
+                val name = rows.getString(1)
+                check(name in expected && name !in returned && rows.getString(2) != DIRECTORY)
+                val document = DocumentsContract.buildDocumentUriUsingTree(tree, rows.getString(0))
+                returned[name] = readText(document, 8192)
+            }
+        }
+        check(returned.keys == expected)
+        return mapOf("batch" to batch, "keyId" to keyId, "publicKey" to publicKey, "files" to returned)
+    }
+
+    fun readText(uri: Uri, limit: Int): String =
+        checkNotNull(resolver.openInputStream(uri)).use { input ->
+            val bytes = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(1024)
+            while (true) {
+                val size = input.read(buffer)
+                if (size < 0) break
+                check(bytes.size() + size <= limit)
+                bytes.write(buffer, 0, size)
+            }
+            bytes.toString("UTF-8")
+        }
+
     private fun freeze(origin: String): JSONObject {
         val key = "usb-batch|$origin"
         preferences.getString(key, null)?.let { return JSONObject(it) }

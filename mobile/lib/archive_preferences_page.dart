@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'archive_retention.dart';
+import 'usb_archive_receipt.dart';
 import 'usb_desktop_identity.dart';
 
 class ArchivePreferencesPage extends StatefulWidget {
@@ -164,6 +167,48 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
     }
   }
 
+  Future<void> _verifyUsbReturn() async {
+    final origin = widget.origin;
+    if (_saving || origin == null) return;
+    setState(() => _saving = true);
+    try {
+      final data = await widget.channel.invokeMapMethod<String, Object?>(
+        'chooseUsbReturn',
+        {'origin': origin},
+      );
+      if (data == null || !mounted) return;
+      final batch = UsbArchiveBatch.fromJson(data['batch'] as String);
+      final valid = await batch.verifyReturnedReceipts(
+        files: Map<String, String>.from(data['files'] as Map),
+        trustedKeyId: data['keyId'] as String,
+        trustedPublicKey: base64Decode(data['publicKey'] as String),
+        channel: widget.channel,
+      );
+      if (!valid) throw const FormatException('Unverified USB return');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Verified ${batch.members.length} desktop receipts. Originals are still on this phone.',
+            ),
+          ),
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not verify the complete return folder. Originals are still on this phone.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _prepareUsbFolder() async {
     if (_saving) return;
     setState(() => _saving = true);
@@ -313,6 +358,17 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                     trailing: const Icon(Icons.verified_user_outlined),
                     onTap: _saving ? null : _pairDesktop,
                   ),
+                ),
+              if (widget.origin != null)
+                FutureBuilder(
+                  future: _desktopFingerprint,
+                  builder: (context, snapshot) => snapshot.hasData
+                      ? OutlinedButton.icon(
+                          onPressed: _saving ? null : _verifyUsbReturn,
+                          icon: const Icon(Icons.fact_check_outlined),
+                          label: const Text('Verify USB return folder'),
+                        )
+                      : const SizedBox.shrink(),
                 ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

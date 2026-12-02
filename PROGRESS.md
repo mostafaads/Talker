@@ -244,3 +244,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Archive settings can read the desktop's public-only identity file locally. Android checks P-256 and the fingerprint before showing all 16 groups. The app pins the origin-scoped identity only after explicit confirmation. Existing batch pins survive later changes to the selected key.
 - Flutter analysis, 37 tests and the isolated debug build passed. The physical S9 displayed the fingerprint matching the Windows signer, stored nothing on cancellation, and pinned the matching signer to the test batch after confirmation.
 - Signed receipt import, ledger bundle staging and scheduled wireless execution are separate follow-up work.
+
+## 2026-12-02 · Verify the signed USB return on the S9
+
+- Archive settings can open a local return folder. Android reads the expected filenames from the privately frozen batch, uses its pinned desktop identity, and accepts the return only when every signature and manifest agrees.
+- Flutter analysis, 37 Flutter tests, the debug build and the focused receipt tests passed. On the isolated physical Galaxy S9, a partial return failed and the two signed Windows confirmations passed. The originals were checked byte for byte after return verification. The complete test used a physical USB copy and local Windows import.
+- The current flow reports verification without removing files. Durable proof across restarts, explicit cleanup, ledger bundle staging and scheduled wireless execution remain follow-up work.

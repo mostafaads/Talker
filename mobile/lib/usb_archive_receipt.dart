@@ -21,6 +21,47 @@ class UsbArchiveBatch {
     }
   }
 
+  factory UsbArchiveBatch.fromJson(String text) {
+    final data = jsonDecode(text);
+    if (!_hasKeys(data, const {'type', 'batch_id', 'members'})) {
+      throw const FormatException('Invalid USB batch');
+    }
+    final record = data as Map;
+    final raw = record['members'];
+    final id = record['batch_id'];
+    if (record['type'] != 'talker.usb.batch.v1' ||
+        id is! String ||
+        raw is! List ||
+        raw.isEmpty ||
+        raw.length > 1024) {
+      throw const FormatException('Invalid USB batch');
+    }
+    final members = <ArchiveManifest>[];
+    for (final field in raw) {
+      if (!_hasKeys(field, const {
+        'transfer_id',
+        'evidence_id',
+        'byte_count',
+        'sha256',
+      })) {
+        throw const FormatException('Invalid USB manifest');
+      }
+      final entry = field as Map;
+      final transfer = entry['transfer_id'];
+      final evidence = entry['evidence_id'];
+      final length = entry['byte_count'];
+      final hash = entry['sha256'];
+      if (transfer is! String ||
+          evidence is! String ||
+          length is! int ||
+          hash is! String) {
+        throw const FormatException('Invalid USB manifest');
+      }
+      members.add(ArchiveManifest(transfer, evidence, length, hash));
+    }
+    return UsbArchiveBatch(id, members);
+  }
+
   final String id;
   final List<ArchiveManifest> members;
 

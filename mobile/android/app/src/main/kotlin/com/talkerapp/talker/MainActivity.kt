@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
     private val usbArchive by lazy { UsbArchiveDocuments(contentResolver, backupPreferences, receipts) }
     private var pendingUsbArchive: Pair<String, MethodChannel.Result>? = null
     private var pendingUsbIdentity: MethodChannel.Result? = null
+    private var pendingUsbReturn: Pair<String, MethodChannel.Result>? = null
     private var takingPhoto = false
     private var galleryCaptureKind: String? = null
     private var importingPhoto = false
@@ -97,20 +98,28 @@ class MainActivity : FlutterActivity() {
             }
             receiptWorker.execute {
                 try {
-                    val text = checkNotNull(contentResolver.openInputStream(uri)).use { input ->
-                        val bytes = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(1024)
-                        while (true) {
-                            val size = input.read(buffer)
-                            if (size < 0) break
-                            check(bytes.size() + size <= 4096)
-                            bytes.write(buffer, 0, size)
-                        }
-                        bytes.toString("UTF-8")
-                    }
+                    val text = usbArchive.readText(uri, 4096)
                     runOnUiThread { result.success(text) }
                 } catch (_: Exception) {
                     runOnUiThread { result.error("USB_IDENTITY", "Could not read the desktop identity", null) }
+                }
+            }
+            return
+        }
+        if (requestCode == USB_RETURN_REQUEST) {
+            val (origin, result) = pendingUsbReturn ?: return
+            pendingUsbReturn = null
+            val tree = data?.data
+            if (resultCode != Activity.RESULT_OK || tree == null) {
+                result.success(null)
+                return
+            }
+            receiptWorker.execute {
+                try {
+                    val returned = usbArchive.readReturn(tree, origin)
+                    runOnUiThread { result.success(returned) }
+                } catch (_: Exception) {
+                    runOnUiThread { result.error("USB_RETURN", "Could not read a complete return folder", null) }
                 }
             }
             return
@@ -363,6 +372,20 @@ class MainActivity : FlutterActivity() {
                         val signature = call.argument<ByteArray>("signature")
                         result.success(key != null && fingerprint != null && payload != null &&
                             signature != null && UsbArchiveSignature.verify(key, fingerprint, payload, signature))
+                    }
+                    "chooseUsbReturn" -> {
+                        try {
+                            check(pendingUsbReturn == null)
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivityForResult(picker, USB_RETURN_REQUEST)
+                            pendingUsbReturn = origin to result
+                        } catch (_: Exception) {
+                            result.error("USB_RETURN", "Could not open the folder picker", null)
+                        }
                     }
                     "prepareUsbArchive" -> {
                         try {
@@ -650,6 +673,7 @@ class MainActivity : FlutterActivity() {
         private const val GALLERY_REQUEST = 420
         private const val USB_ARCHIVE_REQUEST = 421
         private const val USB_IDENTITY_REQUEST = 422
+        private const val USB_RETURN_REQUEST = 423
         private const val GALLERY_KIND = "talker.gallery.kind"
         private const val CAMERA_GRANT =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
