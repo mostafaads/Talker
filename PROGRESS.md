@@ -14,3 +14,8 @@
 ## Next milestone
 
 Add whitelisted Android SMS and notification adapters and screenshot detection/manual share entry using synthetic fixtures. Verify Android 16 permissions and background restrictions against current platform documentation and then validate permissions on a physical test phone when available.
+
+## 2026-12-02 · Independent Android 16 income verification
+
+- Verified Android 0.14.1 at b0fef49 against desktop a867087 in a fresh API 36 x86_64 emulator. Flutter analysis, 26 tests, debug build and APK signature passed.
+- An offline USD income reused the EGP source and survived force-stop with the same ID and payload. Reconnect produced two canonical incomes, separate currency totals, an empty scoped queue and an empty v1 expense feed. Both exact replays returned their original transaction IDs. See ANDROID_INCOME_EMULATOR.md for setup and observations.

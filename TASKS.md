@@ -27,3 +27,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+
+## Independent Android 16 income verification
+
+- [x] **Second desktop** (@mostafaads) · `test/desktop-android-income`. Verify mixed currencies, shared source, offline restart and replay. See [issue #38](https://github.com/mostafaads/Talker/issues/38) and the [emulator report](ANDROID_INCOME_EMULATOR.md).
