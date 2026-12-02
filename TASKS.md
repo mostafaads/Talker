@@ -35,6 +35,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+- [x] Require explicit confirmation and a verified complete Windows return before removing old receipt photos from the phone. Keep receipt and approval records. `feature/mobile-usb-confirmed-cleanup`
+- [ ] Verify the desktop's ledger-specific return against a frozen Android ledger bundle. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
+- [ ] Build scheduled wireless archive transfers with the selected Cairo window and Wi-Fi or mobile-data setting. [Desktop upload work](https://github.com/mostafaads/Talker/issues/68)
 
 ## Desktop cash-flow handoff
 

@@ -78,3 +78,8 @@
 
 - Freeze USB batch membership on the phone. The copied folder and returned receipts cannot add, remove or replace a member of that batch.
 - Verify each returned signature with the previously paired desktop public key and match the transfer ID, evidence ID, byte count and SHA-256 digest. Keep the phone's protected copies until all planned members pass. A missing or invalid receipt keeps the batch protected.
+
+## 2026-12-03 · Explicit removal of archived receipt copies
+
+- Require an explicit app confirmation. On the Android receipt worker, reopen the saved Windows proof and verify the full frozen batch, approved receipt dates and source bytes before any removal.
+- Keep SQLite receipt and approval records, the evidence ID and the signed proof. Mark missing verified photos as archived and release the active batch only after every member has been processed. An interrupted removal can retry with the same proof.

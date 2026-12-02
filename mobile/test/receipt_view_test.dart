@@ -112,7 +112,7 @@ void main() {
         const MaterialApp(home: Scaffold(body: ReceiptInboxView())),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 image awaiting review'), findsOneWidget);
+      expect(find.text('1 receipt'), findsOneWidget);
       expect(find.textContaining('Image unavailable'), findsOneWidget);
       expect(find.text('Retry saved photo'), findsOneWidget);
     },

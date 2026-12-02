@@ -20,7 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class ReceiptInbox(private val context: Context) :
-    SQLiteOpenHelper(context, "receipt-inbox.db", null, 3) {
+    SQLiteOpenHelper(context, "receipt-inbox.db", null, 4) {
 
     private val directory by lazy {
         File(context.noBackupFilesDir, "receipt-inbox").apply {
@@ -37,7 +37,8 @@ internal class ReceiptInbox(private val context: Context) :
                 filename TEXT NOT NULL,
                 received_at INTEGER NOT NULL,
                 size_bytes INTEGER NOT NULL,
-                capture_kind TEXT NOT NULL DEFAULT 'manual_share'
+                capture_kind TEXT NOT NULL DEFAULT 'manual_share',
+                usb_archived INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent(),
         )
@@ -49,6 +50,9 @@ internal class ReceiptInbox(private val context: Context) :
             db.execSQL("ALTER TABLE receipt ADD COLUMN capture_kind TEXT NOT NULL DEFAULT 'manual_share'")
         }
         if (oldVersion < 3) createApprovals(db)
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE receipt ADD COLUMN usb_archived INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private fun createApprovals(db: SQLiteDatabase) {
@@ -218,19 +222,27 @@ internal class ReceiptInbox(private val context: Context) :
             }, SQLiteDatabase.CONFLICT_IGNORE,
         ) != -1L
 
-    fun approvedArchiveCandidates(origin: String): List<Map<String, String>> = readableDatabase.rawQuery(
+    fun approvedArchiveCandidates(
+        origin: String,
+        includeMissing: Boolean = false,
+    ): List<Map<String, String>> = readableDatabase.rawQuery(
         """
         SELECT receipt.id, receipt.filename, receipt_approval.candidate
         FROM receipt_approval JOIN receipt USING (id)
         WHERE receipt_approval.origin = ? AND receipt_approval.state = 'sent'
             AND receipt_approval.candidate_sent = 1
+            AND NOT EXISTS (
+                SELECT 1 FROM receipt_approval pending
+                WHERE pending.id = receipt.id
+                    AND (pending.state != 'sent' OR pending.candidate_sent != 1)
+            )
         ORDER BY receipt.id
         """.trimIndent(),
         arrayOf(origin),
     ).use { rows ->
         buildList {
             while (rows.moveToNext()) {
-                if (!File(directory, rows.getString(1)).isFile) continue
+                if (!includeMissing && !File(directory, rows.getString(1)).isFile) continue
                 val extraction = JSONObject(rows.getString(2))
                     .optJSONObject("candidate")?.optJSONObject("extraction")
                 val date = extraction?.opt("receipt_date") as? String ?: continue
@@ -245,13 +257,23 @@ internal class ReceiptInbox(private val context: Context) :
         if (rows.moveToFirst()) File(directory, rows.getString(0)).takeIf(File::isFile) else null
     }
 
-    fun backupSource(id: String): Map<String, Any>? = readableDatabase.rawQuery(
+    fun backupSource(id: String): Map<String, Any>? =
+        indexedSource(id)?.takeIf { File(it.getValue("path") as String).isFile }
+
+    fun indexedSource(id: String): Map<String, Any>? = readableDatabase.rawQuery(
         "SELECT filename, size_bytes, sha256 FROM receipt WHERE id = ?", arrayOf(id),
     ).use { rows ->
         if (!rows.moveToFirst()) return@use null
         val file = File(directory, rows.getString(0))
-        if (!file.isFile) return@use null
+        check(file.parentFile == directory && RECEIPT_FILE.matches(file.name) &&
+            file.canonicalFile == File(directory.canonicalFile, file.name))
         mapOf("path" to file.absolutePath, "bytes" to rows.getLong(1), "sha256" to rows.getString(2))
+    }
+
+    fun recordUsbArchived(id: String) {
+        check(writableDatabase.update("receipt", ContentValues().apply {
+            put("usb_archived", 1)
+        }, "id = ?", arrayOf(id)) == 1)
     }
 
     fun list(): List<Map<String, Any?>> {
@@ -265,7 +287,8 @@ internal class ReceiptInbox(private val context: Context) :
             if (file.isFile && hash !in indexed) addRecord(db, file, hash, "recovered")
         }
         return db.rawQuery(
-            "SELECT id, filename, received_at, size_bytes, capture_kind FROM receipt ORDER BY received_at DESC, id",
+            "SELECT id, filename, received_at, size_bytes, capture_kind, usb_archived " +
+                "FROM receipt ORDER BY received_at DESC, id",
             null,
         ).use { rows ->
             buildList {
@@ -277,6 +300,7 @@ internal class ReceiptInbox(private val context: Context) :
                         "receivedAt" to rows.getLong(2),
                         "bytes" to rows.getLong(3),
                         "captureKind" to rows.getString(4),
+                        "usbArchived" to (rows.getInt(5) == 1),
                     ))
                 }
             }

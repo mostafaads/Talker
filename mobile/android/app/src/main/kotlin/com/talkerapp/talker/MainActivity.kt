@@ -392,6 +392,17 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("USB_RETURN", "Could not access saved verification", null) }
                         }
                     }
+                    "removeConfirmedUsbCopies" -> receiptWorker.execute {
+                        try {
+                            val count = usbArchive.removeConfirmedCopies(
+                                checkNotNull(call.argument<String>("origin")),
+                                checkNotNull(call.argument<String>("batchId")),
+                            )
+                            runOnUiThread { result.success(count) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("USB_CLEANUP", "Could not finish removing local copies", null) }
+                        }
+                    }
                     "chooseUsbReturn" -> {
                         try {
                             check(pendingUsbReturn == null)

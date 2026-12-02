@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.AtomicFile
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -13,6 +14,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
+import java.time.OffsetDateTime
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -137,6 +139,62 @@ internal class UsbArchiveDocuments(
         return pending.withFiles(pending.expected.associateWith(files::getString))
     }
 
+    fun removeConfirmedCopies(origin: String, batchId: String): Int {
+        val pending = checkNotNull(pendingReturn(origin))
+        check(pending.batchId == batchId)
+        val data = checkNotNull(savedReturn(origin))
+        val files = data.getValue("files") as Map<*, *>
+        val publicKey = base64(pending.publicKey, 256)
+        val batch = JSONObject(pending.batch)
+        check(batch.getString("type") == "talker.usb.batch.v1")
+        val members = batch.getJSONArray("members")
+        val eligible = eligibleReceipts(origin, includeMissing = true)
+            .map { it.getValue("id") }.toSet()
+
+        // Check the entire batch before touching any file.
+        val copies = (0 until members.length()).map { index ->
+            val manifest = members.getJSONObject(index)
+            val id = manifest.getString("evidence_id")
+            val transfer = manifest.getString("transfer_id")
+            check(id in eligible && UUID.fromString(transfer).toString() == transfer)
+            val envelope = JSONObject(files["$transfer.receipt.json"] as String)
+            check(envelope.length() == 2)
+            val payload = base64(envelope.getString("payload_b64"), 4096)
+            val signature = base64(envelope.getString("signature_b64"), 80)
+            check(UsbArchiveSignature.verify(publicKey, pending.keyId, payload, signature))
+            val claim = JSONObject(payload.toString(Charsets.UTF_8))
+            check(claim.length() == 3 && claim.getString("type") == "talker.usb.receipt.v1" &&
+                claim.getString("key_id") == pending.keyId)
+            val receipt = claim.getJSONObject("receipt")
+            check(receipt.length() == 2 && OffsetDateTime.parse(receipt.getString("verified_at")).offset.totalSeconds == 0)
+            val signedManifest = receipt.getJSONObject("manifest")
+            check(manifest.length() == 4 && signedManifest.length() == 4 &&
+                manifest.keys().asSequence().all { manifest.get(it) == signedManifest.get(it) })
+
+            val source = checkNotNull(receipts.indexedSource(id))
+            val size = manifest.getLong("byte_count")
+            val hash = manifest.getString("sha256")
+            check(source.getValue("bytes") == size && source.getValue("sha256") == hash)
+            val file = File(source.getValue("path") as String)
+            // An absent file can be retried after an interruption between deletion and indexing.
+            check(!file.exists() || (file.isFile && file.inputStream().use { matches(it, size, hash) }))
+            id to file
+        }
+        check(copies.map { it.first }.toSet().size == copies.size)
+        for ((id, file) in copies) {
+            check(!file.exists() || file.delete())
+            receipts.recordUsbArchived(id)
+        }
+        check(preferences.edit().remove("usb-batch|$origin").remove("usb-batch-key|$origin").commit())
+        return copies.size
+    }
+
+    private fun base64(value: String, limit: Int): ByteArray {
+        val bytes = Base64.decode(value, Base64.DEFAULT)
+        check(bytes.size in 1..limit && Base64.encodeToString(bytes, Base64.NO_WRAP) == value)
+        return bytes
+    }
+
     fun readText(uri: Uri, limit: Int): String =
         checkNotNull(resolver.openInputStream(uri)).use { readText(it, limit) }
 
@@ -155,21 +213,7 @@ internal class UsbArchiveDocuments(
     private fun freeze(origin: String): JSONObject {
         val key = "usb-batch|$origin"
         preferences.getString(key, null)?.let { return JSONObject(it) }
-        val cairo = TimeZone.getTimeZone("Africa/Cairo")
-        val dates = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
-            timeZone = cairo
-            isLenient = false
-        }
-        val cutoff = Calendar.getInstance(cairo).apply { add(Calendar.MONTH, -3) }
-        val before = dates.format(cutoff.time)
-        val candidates = receipts.approvedArchiveCandidates(origin).asSequence()
-            .filter { row ->
-                val date = row.getValue("receiptDate")
-                date < before && DATE.matches(date) &&
-                    runCatching { dates.format(checkNotNull(dates.parse(date))) == date }.getOrDefault(false)
-            }
-            .take(1024)
-            .toList()
+        val candidates = eligibleReceipts(origin).take(1024)
         check(candidates.isNotEmpty()) { "No eligible receipts" }
         val members = JSONArray()
         val changes = preferences.edit()
@@ -194,6 +238,22 @@ internal class UsbArchiveDocuments(
         }
         check(changes.putString(key, batch.toString()).commit())
         return batch
+    }
+
+    private fun eligibleReceipts(origin: String, includeMissing: Boolean = false): List<Map<String, String>> {
+        val cairo = TimeZone.getTimeZone("Africa/Cairo")
+        val dates = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
+            timeZone = cairo
+            isLenient = false
+        }
+        val cutoff = Calendar.getInstance(cairo).apply { add(Calendar.MONTH, -3) }
+        val before = dates.format(cutoff.time)
+        return receipts.approvedArchiveCandidates(origin, includeMissing)
+            .filter { row ->
+                val date = row.getValue("receiptDate")
+                date < before && DATE.matches(date) &&
+                    runCatching { dates.format(checkNotNull(dates.parse(date))) == date }.getOrDefault(false)
+            }
     }
 
     private fun create(parent: Uri, type: String, name: String): Uri {

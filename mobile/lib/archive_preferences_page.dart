@@ -19,9 +19,9 @@ class ArchivePreferencesPage extends StatefulWidget {
 
 class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
   late Future<ArchiveTransferPreferences?> _preferences = _load();
-  late final Future<int?> _eligible = _countEligibleReceipts();
+  late Future<int?> _eligible = _countEligibleReceipts();
   late Future<String?> _desktopFingerprint = _loadDesktopFingerprint();
-  late Future<int?> _savedReturn = _loadSavedReturn();
+  late Future<UsbArchiveBatch?> _savedReturn = _loadSavedReturn();
   bool _saving = false;
 
   Future<int?> _countEligibleReceipts() async {
@@ -193,12 +193,12 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
       }
       if (mounted) {
         setState(() {
-          _savedReturn = Future.value(batch.members.length);
+          _savedReturn = Future.value(batch);
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Verified ${batch.members.length} desktop receipts. Originals are still on this phone.',
+              'Verified ${batch.members.length} desktop confirmations.',
             ),
           ),
         );
@@ -207,9 +207,7 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Could not verify the complete return folder. Originals are still on this phone.',
-            ),
+            content: Text('Could not verify the complete return folder.'),
           ),
         );
       }
@@ -218,14 +216,78 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
     }
   }
 
-  Future<int?> _loadSavedReturn() async {
+  Future<UsbArchiveBatch?> _loadSavedReturn() async {
     final origin = widget.origin;
     if (origin == null) return null;
     final data = await widget.channel.invokeMapMethod<String, Object?>(
       'loadUsbSavedReturn',
       {'origin': origin},
     );
-    return data == null ? null : (await _verifiedBatch(data))?.members.length;
+    return data == null ? null : _verifiedBatch(data);
+  }
+
+  Future<void> _removeLocalCopies(UsbArchiveBatch batch) async {
+    final origin = widget.origin;
+    if (_saving || origin == null) return;
+    setState(() => _saving = true);
+    try {
+      final count = batch.members.length;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Remove phone copies?'),
+          content: Text(
+            'Remove $count verified receipt photos from Talker on this phone. '
+            'The desktop archive and the receipt records will stay available.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Remove from phone'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final removed = await widget.channel.invokeMethod<int>(
+        'removeConfirmedUsbCopies',
+        {'origin': origin, 'batchId': batch.id},
+      );
+      if (removed != count) {
+        throw PlatformException(code: 'USB_CLEANUP');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              removed == 1
+                  ? 'Removed 1 archived phone copy'
+                  : 'Removed $removed archived phone copies',
+            ),
+          ),
+        );
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not finish removing local copies'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _eligible = _countEligibleReceipts();
+          _savedReturn = _loadSavedReturn();
+        });
+      }
+    }
   }
 
   Future<UsbArchiveBatch?> _verifiedBatch(Map<String, Object?> data) async {
@@ -404,12 +466,25 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                 FutureBuilder(
                   future: _savedReturn,
                   builder: (context, snapshot) {
-                    final count = snapshot.data;
-                    if (count == null) return const SizedBox.shrink();
-                    return Text(
-                      count == 1
-                          ? '1 desktop receipt verified'
-                          : '$count desktop receipts verified',
+                    final batch = snapshot.data;
+                    if (batch == null) return const SizedBox.shrink();
+                    final count = batch.members.length;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          count == 1
+                              ? '1 desktop receipt verified'
+                              : '$count desktop receipts verified',
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _saving
+                              ? null
+                              : () => _removeLocalCopies(batch),
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Remove verified phone copies'),
+                        ),
+                      ],
                     );
                   },
                 ),

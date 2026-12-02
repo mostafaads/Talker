@@ -154,6 +154,7 @@ void main() {
     var saved = false;
     var validSignature = true;
     var verifications = 0;
+    var removals = 0;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
@@ -175,6 +176,11 @@ void main() {
           expectSync(call.arguments['files'], candidate['files']);
           saved = true;
           return true;
+        case 'removeConfirmedUsbCopies':
+          expectSync(call.arguments, {'origin': origin, 'batchId': batchId});
+          removals++;
+          saved = false;
+          return 1;
         default:
           throw StateError(call.method);
       }
@@ -208,5 +214,25 @@ void main() {
     await open();
     expect(verifications, 3);
     expect(find.text('1 desktop receipt verified'), findsNothing);
+    final remove = find.text('Remove verified phone copies');
+    expect(remove, findsNothing);
+    expect(removals, 0);
+
+    validSignature = true;
+    await open();
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(removals, 0);
+    await tester.ensureVisible(remove);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from phone'));
+    await tester.pumpAndSettle();
+    expect(removals, 1);
+    expect(remove, findsNothing);
+    expect(find.text('Removed 1 archived phone copy'), findsOneWidget);
   });
 }

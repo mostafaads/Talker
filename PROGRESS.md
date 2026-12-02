@@ -255,3 +255,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Android stores a complete verified return in private storage using an atomic write. The proof is bound to the current frozen batch and its pinned signer. Archive settings reverifies every saved signature and manifest before reporting that the desktop confirmed the batch.
 - Flutter analysis, 38 Flutter tests and the Android debug build passed. The isolated physical Galaxy S9 accepted two signed receipts, saved them privately, and continued to show two verified confirmations after force-stop and relaunch. Existing sources remain protected.
+
+## 2026-12-03 · Remove only verified receipt copies on Android
+
+- Archive settings offers explicit removal after the signed Windows return is saved. Android rechecks the full batch, the paired key, the receipt dates and the local file hashes at removal time. The receipt list labels cleared photos as archived on the desktop.
+- Flutter analysis, 38 tests and both debug builds passed. On the isolated physical Galaxy S9, canceling, a partial return, a tampered signature and a changed local image all kept the synthetic files. A verified return removed exactly two old images. The recent and unresolved images, all four receipt and approval records, and the signed proof remained. The regular app returned to the foreground with USB stay-awake enabled.

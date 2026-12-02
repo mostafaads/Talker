@@ -168,14 +168,19 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                       child: TextButton(
                         onPressed: _busy
                             ? null
-                            : () => Navigator.of(context).push<void>(
-                                MaterialPageRoute(
-                                  builder: (_) => ArchivePreferencesPage(
-                                    channel: receiptChannel,
-                                    origin: widget.backupEndpoint?.origin,
+                            : () async {
+                                await Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) => ArchivePreferencesPage(
+                                      channel: receiptChannel,
+                                      origin: widget.backupEndpoint?.origin,
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                                if (mounted) {
+                                  setState(() => _pending = _load());
+                                }
+                              },
                         child: const Text('Archive settings'),
                       ),
                     ),
@@ -200,8 +205,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                     else
                       Text(
                         items.length == 1
-                            ? '1 image awaiting review'
-                            : '${items.length} images awaiting review',
+                            ? '1 receipt'
+                            : '${items.length} receipts',
                       ),
                   ],
                 ),
@@ -215,6 +220,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   key: ValueKey(items[index]['id']),
                   id: items[index]['id'] as String,
                   path: items[index]['path'] as String?,
+                  usbArchived: items[index]['usbArchived'] == true,
                   backupEndpoint: widget.backupEndpoint,
                   backupToken: widget.backupToken,
                   expenses: widget.expenses,
@@ -240,6 +246,7 @@ class _ReceiptTile extends StatelessWidget {
     super.key,
     required this.id,
     required this.path,
+    required this.usbArchived,
     required this.received,
     required this.bytes,
     required this.captureKind,
@@ -250,6 +257,7 @@ class _ReceiptTile extends StatelessWidget {
   });
   final String id;
   final String? path;
+  final bool usbArchived;
   final DateTime received;
   final int bytes;
   final String? captureKind;
@@ -276,7 +284,11 @@ class _ReceiptTile extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: ListTile(
           leading: image == null
-              ? const Icon(Icons.image_not_supported_outlined)
+              ? Icon(
+                  usbArchived
+                      ? Icons.inventory_2_outlined
+                      : Icons.image_not_supported_outlined,
+                )
               : ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: Image.file(
@@ -292,7 +304,11 @@ class _ReceiptTile extends StatelessWidget {
                 ),
           title: Text(label),
           subtitle: Text(
-            image == null ? '$date · Image unavailable' : '$date · $size KB',
+            image != null
+                ? '$date · $size KB'
+                : usbArchived
+                ? '$date · Archived on desktop'
+                : '$date · Image unavailable',
           ),
           trailing: image == null ? null : const Icon(Icons.chevron_right),
           onTap: image == null
