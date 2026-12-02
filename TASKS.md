@@ -10,10 +10,10 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/33) is visible from the repository Issues tab.
+[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/38) is visible from the repository Issues tab.
 
-- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `docs/desktop-release-review`. Identify which backend PRs are already included in the combined stack, verify upgrade and recovery from a disposable database, and propose a review and merge order. [Windows upgrade CI passed in PR #32](https://github.com/mostafaads/Talker/pull/32). Post completion in issue #33.
-- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-income-entry`. Add manual income and reusable sources to Cash flow using the existing backend contract. Verify offline save, restart, and replay without adding income to expense totals. Bank approval, refund retry, revocation and picker scope passed on the S9 in [PR #34](https://github.com/mostafaads/Talker/pull/34) and [PR #35](https://github.com/mostafaads/Talker/pull/35).
+- **Second desktop** · [@mostafaads](https://github.com/mostafaads), `test/desktop-android-income`. Verify manual income, reusable sources, mixed currencies and offline replay on the Android 16 emulator against the [reviewed backend](https://github.com/mostafaads/Talker/pull/37). Record the exact Android and backend commits and report findings in issue #38.
+- **Primary laptop** · [@mostafaads](https://github.com/mostafaads), `feature/mobile-income-breakdown`. Show where confirmed income came from for the selected period, grouped by reusable source and original currency. The S9 verified [manual income and replay](https://github.com/mostafaads/Talker/pull/36) and [offline restart with a saved desktop address](https://github.com/mostafaads/Talker/pull/39).
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
