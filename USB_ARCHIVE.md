@@ -1,5 +1,7 @@
 # Offline USB archive handoff
 
+For a separate folder of older transaction records, use the [ledger bundle verifier](LEDGER_ARCHIVE.md).
+
 Stage one folder per transfer. Each folder contains exactly two ordinary files at its top level.
 
 | File | Contents |

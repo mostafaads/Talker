@@ -57,12 +57,16 @@ def folder_entries(folder: Path) -> set[str]:
     return {entry.name for entry in folder.iterdir()}
 
 
-def read_json_file(path: Path, maximum: int):
+def read_copied_bytes(path: Path, maximum: int) -> bytes:
     with open_copied_file(path) as (source, size):
         raw = source.read(maximum + 1)
         if not 0 < len(raw) == size <= maximum:
             raise ValueError(f"Invalid or changed {path.name} size")
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+    return raw
+
+
+def read_json_file(path: Path, maximum: int):
+    return json.loads(read_copied_bytes(path, maximum).decode("utf-8"), object_pairs_hook=unique_keys)
 
 
 def parse_manifest(data) -> Manifest:

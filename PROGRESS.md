@@ -245,3 +245,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the exact identity filename, three JSON fields, fingerprint display, and public-only synthetic fixture in issue #56 before implementing the command.
 - All 68 Python tests and both Windows smokes passed. The export smoke checked the compact public file and grouped fingerprint, preserved an existing output, rejected public-only and P-384 certificates, and used the exported SPKI to verify signed single and batch receipts.
 - The test used disposable synthetic certificates. Owner-confirmed Android pairing and the physical cable workflow remain with the laptop.
+
+## 2026-12-02 · Older ledger archive bundle
+
+- Published the versioned format and reproducible synthetic fixture in issue #58 before implementing the local verifier. The verifier checks confirmed ledger rows and complete canonical bank and receipt links through read-only database connections.
+- Seven tests covered Cairo daylight-time conversion, original currency, canonical links, modified and unconfirmed rows, exact replay and restore, and unchanged live databases. All 75 Python tests passed on rerun after a Windows loopback connection abort. Both Windows smokes passed.
+- Issued durable desktop archive receipts using synthetic data. The phone retains its ledger index and protected copy while ledger-specific confirmation and cleanup are developed.
