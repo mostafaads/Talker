@@ -13,7 +13,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 [Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/60) is visible from the repository Issues tab.
 
 - **Second desktop** · `feature/desktop-ledger-archive-confirmation`. Add the signed return acknowledgement for already verified ledger bundles in issue #60. [The canonical ledger archive verifier](https://github.com/mostafaads/Talker/pull/59) passed the desktop suite and smoke checks.
-- **Primary laptop** · `feature/mobile-usb-desktop-pairing`. Verify explicit fingerprint confirmation on the S9. [The S9 folder copy and Windows import](https://github.com/mostafaads/Talker/pull/61) passed with two matching signed receipts. Android still needs to import the return folder before offering cleanup.
+- **Primary laptop** · Prepare explicit receipt cleanup gated by the saved signed Windows return. Validate refusal on missing, partial or invalid proof, and retain the receipt's ledger reference. Use synthetic data on the S9. [Explicit pairing](https://github.com/mostafaads/Talker/pull/62), [physical USB return](https://github.com/mostafaads/Talker/pull/63) and [proof rechecked after app restart](https://github.com/mostafaads/Talker/pull/64) passed.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
