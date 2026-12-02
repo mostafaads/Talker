@@ -104,15 +104,20 @@ def verify_records(records: list[dict], ledger_db: Path, receipt_db: Path) -> No
         raise ValueError("Ledger bundle differs from the confirmed records or canonical evidence")
 
 
+def store_paths(ledger_db: Path, receipt_db: Path, archive_db: Path) -> tuple[Path, Path, Path]:
+    ledger, receipts = ledger_db.resolve(strict=True), receipt_db.resolve(strict=True)
+    archive = archive_db.resolve()
+    if archive.exists() and any(archive.samefile(source) for source in (ledger, receipts)):
+        raise ValueError("Archive database must be separate from the canonical stores")
+    return ledger, receipts, archive
+
+
 def import_bundle(folder: Path, ledger_db: Path, receipt_db: Path, archive_db: Path) -> TransferStatus:
     if folder_entries(folder) != {"manifest.json", "ledger-bundle.json"}:
         raise ValueError("Ledger folder must contain exactly manifest.json and ledger-bundle.json")
-    ledger, receipts = ledger_db.resolve(strict=True), receipt_db.resolve(strict=True)
-    archive = archive_db.resolve()
+    ledger, receipts, archive = store_paths(ledger_db, receipt_db, archive_db)
     if archive.is_relative_to(folder.resolve()):
         raise ValueError("Archive database must be outside the copied folder")
-    if archive.exists() and any(archive.samefile(source) for source in (ledger, receipts)):
-        raise ValueError("Archive database must be separate from the canonical stores")
     manifest = parse_manifest(read_json_file(folder / "manifest.json", MAX_MANIFEST_BYTES))
     payload = read_copied_bytes(folder / "ledger-bundle.json", MAX_BUNDLE_BYTES)
     records = parse_bundle(payload, manifest)
@@ -121,21 +126,50 @@ def import_bundle(folder: Path, ledger_db: Path, receipt_db: Path, archive_db: P
     return TransferStatus(manifest.byte_count, receipt)
 
 
+def acknowledgement(
+    transfer_id: str, key_id: str, ledger_db: Path, receipt_db: Path, archive_db: Path,
+) -> dict:
+    if not re.fullmatch(r"[0-9a-f]{64}", key_id):
+        raise ValueError("Invalid desktop key ID")
+    ledger, receipts, archive = store_paths(ledger_db, receipt_db, archive_db)
+    if not archive.is_file():
+        raise ValueError("Archive database does not exist")
+    receipt, payload = EvidenceArchive(archive).read_verified(transfer_id, max_bytes=MAX_BUNDLE_BYTES)
+    records = parse_bundle(payload, receipt.manifest)
+    verify_records(records, ledger, receipts)
+    return {
+        "type": "talker.usb.ledger.ack.v1",
+        "key_id": key_id,
+        "bundle_id": receipt.manifest.evidence_id,
+        "transaction_ids": [record["transaction_id"] for record in records],
+        "receipt": asdict(receipt),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--folder", type=Path, required=True)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--folder", type=Path, help="Import a copied ledger bundle")
+    action.add_argument("--acknowledge-transfer", help="Prepare signed claims for a verified ledger bundle")
+    parser.add_argument("--key-id", help="Paired signing key fingerprint for the acknowledgement")
     parser.add_argument("--ledger-db", type=Path, required=True)
     parser.add_argument("--receipt-db", type=Path, required=True)
     parser.add_argument("--archive-db", type=Path, required=True)
     args = parser.parse_args()
+    if (args.acknowledge_transfer is None) != (args.key_id is None):
+        parser.error("--acknowledge-transfer and --key-id must be used together")
     try:
-        status = import_bundle(args.folder, args.ledger_db, args.receipt_db, args.archive_db)
+        if args.folder is not None:
+            result = asdict(import_bundle(args.folder, args.ledger_db, args.receipt_db, args.archive_db))
+        else:
+            result = acknowledgement(args.acknowledge_transfer, args.key_id, args.ledger_db, args.receipt_db,
+                                     args.archive_db)
     except ExportTooLarge:
         parser.exit(1, "Ledger archive import failed: too many canonical evidence references\n")
     except (OSError, ValueError, OverflowError, RecursionError, ZoneInfoNotFoundError, sqlite3.Error):
         # Paths and database exceptions can contain private local details.
         parser.exit(1, "Ledger archive import failed: invalid bundle, canonical records, or storage\n")
-    print(json.dumps(asdict(status)))
+    print(json.dumps(result, separators=(",", ":")))
 
 
 if __name__ == "__main__":

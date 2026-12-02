@@ -28,6 +28,16 @@ The command checks the bundle hash and opens the canonical stores read-only. Eve
 
 ## Signed ledger acknowledgement returned by USB
 
+After importing, sign with the same desktop certificate used for [paired USB receipts](USB_ARCHIVE.md#signed-receipt-returned-by-usb).
+
+```powershell
+$transferId = "c9053222-2e2d-4b38-9a97-b949a29c6b56"
+$ack = ./tools/sign_usb_ledger_acknowledgement.ps1 -LedgerDb data/ledger.sqlite3 -ReceiptDb data/receipts.sqlite3 -ArchiveDb data/archive.sqlite3 -TransferId $transferId -SigningCertificate $signingCertificate
+$ack | Set-Content -LiteralPath C:/TalkerReturn/ledger-acknowledgement.json -Encoding utf8NoBOM
+```
+
+The signer looks up the durable receipt, checks the archived payload and rechecks the confirmed rows and evidence links before signing. It reads the archived bytes directly and does not require the copied folder. A lookup for a photo receipt, incomplete transfer, corrupted archive or bundle that no longer matches the canonical stores fails.
+
 Return a separate file named `ledger-acknowledgement.json`. The outer JSON object contains exactly `payload_b64` and `signature_b64`, both standard padded Base64 without whitespace. The decoded payload is UTF-8 JSON containing exactly these fields.
 
 | Field | Value |

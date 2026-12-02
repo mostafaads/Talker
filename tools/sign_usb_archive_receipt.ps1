@@ -23,16 +23,7 @@ try {
         Pop-Location
     }
     $payload = '{"type":"talker.usb.receipt.v1","key_id":"' + $keyId + '","receipt":' + $receipt + '}'
-    $message = [System.Text.Encoding]::UTF8.GetBytes("Talker USB receipt v1`n" + $payload)
-    $signature = $key.SignData(
-        $message,
-        [System.Security.Cryptography.HashAlgorithmName]::SHA256,
-        [System.Security.Cryptography.DSASignatureFormat]::Rfc3279DerSequence
-    )
-    [ordered] @{
-        payload_b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($payload))
-        signature_b64 = [Convert]::ToBase64String($signature)
-    } | ConvertTo-Json -Compress
+    New-TalkerUsbSignedEnvelope -Key $key -Domain 'Talker USB receipt v1' -Payload $payload
 } finally {
     $key.Dispose()
 }

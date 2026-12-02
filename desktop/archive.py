@@ -3,6 +3,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import os
 from pathlib import Path
 import re
@@ -185,6 +186,8 @@ class EvidenceArchive:
             if offset != length:
                 raise VerificationFailed("Stored chunks are not contiguous")
             length += len(data)
+            if length > manifest.byte_count:
+                raise VerificationFailed("Stored bytes differ from the archive manifest")
             digest.update(data)
             if output is not None:
                 output.write(data)
@@ -262,6 +265,17 @@ class EvidenceArchive:
             receipt = self._require_receipt(db, transfer_id)
             self.verify_chunks(db, receipt.manifest)
             return receipt
+
+    def read_verified(self, transfer_id: str, *, max_bytes: int) -> tuple[Receipt, bytes]:
+        """Read a bounded payload with its receipt from one verified archive snapshot."""
+        with closing(self.connect()) as db:
+            db.execute("BEGIN")
+            receipt = self._require_receipt(db, transfer_id)
+            if receipt.manifest.byte_count > max_bytes:
+                raise VerificationFailed("Archive payload exceeds the read limit")
+            output = BytesIO()
+            self.verify_chunks(db, receipt.manifest, output)
+            return receipt, output.getvalue()
 
     def restore(self, transfer_id: str, destination: Path) -> Receipt:
         """Verify again, then publish to a new local filename without overwriting a file."""

@@ -251,3 +251,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the versioned format and reproducible synthetic fixture in issue #58 before implementing the local verifier. The verifier checks confirmed ledger rows and complete canonical bank and receipt links through read-only database connections.
 - Seven tests covered Cairo daylight-time conversion, original currency, canonical links, modified and unconfirmed rows, exact replay and restore, and unchanged live databases. All 75 Python tests passed on rerun after a Windows loopback connection abort. Both Windows smokes passed.
 - Issued durable desktop archive receipts using synthetic data. The phone retains its ledger index and protected copy while ledger-specific confirmation and cleanup are developed.
+
+## 2026-12-02 · Signed ledger acknowledgements
+
+- Published the exact ledger return envelope, signature domain and public-only signed fixture in issue #60 before implementing the Windows signer.
+- All 78 Python tests and both Windows smokes passed. The signed claims kept the exact durable receipt and complete transaction membership on replay. Tests rejected altered membership, a wrong key, photo-domain proof, unverified receipts and corrupt archive bytes.
+- The signer verified the archived payload and canonical records without needing the source staging folder. It used a disposable synthetic desktop identity. Android ledger acknowledgement import and cleanup remain separate.

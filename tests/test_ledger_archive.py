@@ -2,8 +2,11 @@ from contextlib import closing
 from copy import deepcopy
 from dataclasses import asdict
 from hashlib import sha256
+from io import BytesIO
 import json
+import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,8 +14,8 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-from desktop.archive import EvidenceArchive, TransferConflict
-from desktop.ledger_archive import import_bundle
+from desktop.archive import EvidenceArchive, Manifest, TransferConflict, TransferUnverified, VerificationFailed
+from desktop.ledger_archive import acknowledgement, import_bundle
 from desktop.receipts import ReceiptStore
 from desktop.server import connect, ingest, migrate
 
@@ -155,3 +158,51 @@ class LedgerArchiveTest(unittest.TestCase):
     def test_rejects_using_canonical_database_for_archive(self):
         with self.assertRaisesRegex(ValueError, "separate from the canonical"):
             import_bundle(self.folder, self.ledger, self.receipts, self.ledger)
+
+    def test_acknowledgement_binds_verified_receipt_and_exact_membership(self):
+        status = self.run_import()
+        self.folder.rename(self.root / "source-staging")
+        args = (self.manifest["transfer_id"], "a" * 64, self.ledger, self.receipts, self.archive)
+        claims = acknowledgement(*args)
+        self.assertEqual(claims, {
+            "type": "talker.usb.ledger.ack.v1",
+            "key_id": "a" * 64,
+            "bundle_id": self.bundle["bundle_id"],
+            "transaction_ids": [self.first["transaction_id"], self.second["transaction_id"]],
+            "receipt": asdict(status.receipt),
+        })
+        self.assertEqual(acknowledgement(*args), claims)
+        with closing(connect(self.ledger)) as db, db:
+            db.execute("UPDATE transactions SET amount_minor = amount_minor + 1")
+        with self.assertRaisesRegex(ValueError, "differs from the confirmed"):
+            acknowledgement(*args)
+
+    def test_acknowledgement_rejects_unverified_corrupt_and_nonledger_archive(self):
+        archive = EvidenceArchive(self.archive)
+        manifest = Manifest(**self.manifest)
+        archive.start(manifest)
+        args = ("a" * 64, self.ledger, self.receipts, self.archive)
+        with self.assertRaises(TransferUnverified):
+            acknowledgement(manifest.transfer_id, *args)
+        self.run_import()
+        with closing(archive.connect()) as db, db:
+            db.execute("UPDATE archive_chunk SET data = ?", (b"x" * manifest.byte_count,))
+        with self.assertRaises(VerificationFailed):
+            acknowledgement(manifest.transfer_id, *args)
+
+        payload = b'{"type":"synthetic-photo"}'
+        photo = Manifest(str(uuid4()), str(uuid4()), len(payload), sha256(payload).hexdigest())
+        archive.import_complete(photo, BytesIO(payload))
+        with self.assertRaisesRegex(ValueError, "ledger bundle fields"):
+            acknowledgement(photo.transfer_id, *args)
+
+    @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "Windows PowerShell 7.2 required")
+    def test_windows_signer_and_public_fixture(self):
+        self.run_import()
+        script = Path(__file__).with_name("smoke_usb_ledger_acknowledgement_windows.ps1")
+        result = subprocess.run(
+            ["pwsh", "-NoProfile", "-File", str(script),
+             "-LedgerDb", str(self.ledger), "-ReceiptDb", str(self.receipts), "-ArchiveDb", str(self.archive)],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
