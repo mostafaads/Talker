@@ -1,0 +1,450 @@
+{
+  "ledger_transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
+  "steps": [
+    {
+      "name": "bearer_required",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+            "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+            "source": "camera_photo",
+            "captured_at": "2026-12-01T08:05:00Z",
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 96,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Market",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": 0,
+              "discount_minor": 1000,
+              "fees_minor": 0,
+              "line_items": [
+                {
+                  "description": "Synthetic basket",
+                  "quantity": "1",
+                  "amount_minor": 30705
+                }
+              ],
+              "payment_hint": {
+                "method": "card",
+                "last_four": "1234"
+              }
+            }
+          }
+        },
+        "authenticated": false
+      },
+      "response": {
+        "status": 401,
+        "body": {
+          "error": "unauthorized"
+        }
+      }
+    },
+    {
+      "name": "reject_raw_ocr",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+            "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+            "source": "camera_photo",
+            "captured_at": "2026-12-01T08:05:00Z",
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 96,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Market",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": 0,
+              "discount_minor": 1000,
+              "fees_minor": 0,
+              "line_items": [
+                {
+                  "description": "Synthetic basket",
+                  "quantity": "1",
+                  "amount_minor": 30705
+                }
+              ],
+              "payment_hint": {
+                "method": "card",
+                "last_four": "1234"
+              }
+            },
+            "raw_ocr": "synthetic information that is not part of the exchange"
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "body": {
+          "error": "invalid_receipt"
+        }
+      }
+    },
+    {
+      "name": "approve",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+            "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+            "source": "camera_photo",
+            "captured_at": "2026-12-01T08:05:00Z",
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 96,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Market",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": 0,
+              "discount_minor": 1000,
+              "fees_minor": 0,
+              "line_items": [
+                {
+                  "description": "Synthetic basket",
+                  "quantity": "1",
+                  "amount_minor": 30705
+                }
+              ],
+              "payment_hint": {
+                "method": "card",
+                "last_four": "1234"
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d"
+        }
+      }
+    },
+    {
+      "name": "exact_approval_replay",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+            "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+            "source": "camera_photo",
+            "captured_at": "2026-12-01T08:05:00Z",
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 96,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Market",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": 0,
+              "discount_minor": 1000,
+              "fees_minor": 0,
+              "line_items": [
+                {
+                  "description": "Synthetic basket",
+                  "quantity": "1",
+                  "amount_minor": 30705
+                }
+              ],
+              "payment_hint": {
+                "method": "card",
+                "last_four": "1234"
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d"
+        }
+      }
+    },
+    {
+      "name": "changed_approval",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+            "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+            "source": "camera_photo",
+            "captured_at": "2026-12-01T08:05:00Z",
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 96,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Different Merchant",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": 0,
+              "discount_minor": 1000,
+              "fees_minor": 0,
+              "line_items": [
+                {
+                  "description": "Synthetic basket",
+                  "quantity": "1",
+                  "amount_minor": 30705
+                }
+              ],
+              "payment_hint": {
+                "method": "card",
+                "last_four": "1234"
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "receipt_conflict"
+        }
+      }
+    },
+    {
+      "name": "missing_expense",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-decisions",
+        "body": {
+          "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+          "decided_at": "2026-12-01T08:30:00Z",
+          "action": "link_existing",
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      },
+      "response": {
+        "status": 404,
+        "body": {
+          "error": "receipt_target_missing"
+        }
+      }
+    },
+    {
+      "operation": "seed_confirmed_expense"
+    },
+    {
+      "name": "link",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-decisions",
+        "body": {
+          "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+          "decided_at": "2026-12-01T08:30:00Z",
+          "action": "link_existing",
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      }
+    },
+    {
+      "operation": "restart_server"
+    },
+    {
+      "name": "approval_after_restart",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+            "sha256": "a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8a8",
+            "source": "camera_photo",
+            "captured_at": "2026-12-01T08:05:00Z",
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 96,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Market",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": 0,
+              "discount_minor": 1000,
+              "fees_minor": 0,
+              "line_items": [
+                {
+                  "description": "Synthetic basket",
+                  "quantity": "1",
+                  "amount_minor": 30705
+                }
+              ],
+              "payment_hint": {
+                "method": "card",
+                "last_four": "1234"
+              }
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d"
+        }
+      }
+    },
+    {
+      "name": "link_after_restart",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-decisions",
+        "body": {
+          "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+          "decided_at": "2026-12-01T08:30:00Z",
+          "action": "link_existing",
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      }
+    },
+    {
+      "name": "changed_decision",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-decisions",
+        "body": {
+          "decision_id": "f364a951-52d1-4ae8-8a12-3e74f3daf505",
+          "decided_at": "2026-12-01T08:31:00Z",
+          "action": "link_existing",
+          "evidence_id": "a2fca473-ed3d-4e89-a889-3834eed6510d",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "receipt_conflict"
+        }
+      }
+    },
+    {
+      "name": "approve_second_source",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-candidates",
+        "body": {
+          "approved": true,
+          "candidate": {
+            "schema_version": 1,
+            "evidence_id": "6822662f-3d46-42b8-b14a-7556ad30440d",
+            "sha256": "b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+            "source": "screenshot",
+            "captured_at": null,
+            "staged_at": "2026-12-01T08:10:00Z",
+            "assessment": {
+              "classification": "likely_receipt",
+              "confidence": 94,
+              "quality_flags": []
+            },
+            "extraction": {
+              "merchant": "Synthetic Market",
+              "receipt_date": "2026-12-01",
+              "currency": "EGP",
+              "total_minor": 29705,
+              "tax_minor": null,
+              "discount_minor": null,
+              "fees_minor": null,
+              "line_items": null,
+              "payment_hint": null
+            }
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "evidence_id": "6822662f-3d46-42b8-b14a-7556ad30440d"
+        }
+      }
+    },
+    {
+      "name": "link_second_source",
+      "request": {
+        "method": "POST",
+        "path": "/v1/receipt-decisions",
+        "body": {
+          "decision_id": "a80df55d-3d64-4e21-96db-7f9561c6950d",
+          "decided_at": "2026-12-01T08:30:01Z",
+          "action": "link_existing",
+          "evidence_id": "6822662f-3d46-42b8-b14a-7556ad30440d",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "decision_id": "a80df55d-3d64-4e21-96db-7f9561c6950d",
+          "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+        }
+      }
+    }
+  ]
+}
