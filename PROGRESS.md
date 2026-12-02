@@ -124,3 +124,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Cash flow lists the confirmed income from each reusable source for the selected Cairo period. Amounts appear under their original currency. Multiple payments from the same source in one currency add to its subtotal.
 - Flutter analysis, all 26 tests, the 0.14.2 APK and API 28 signature verification passed. On the Galaxy S9, two synthetic EGP payments combined under their source, a USD payment appeared separately, and a November payment was excluded from the December view.
+
+## 2026-12-02 · Physical S9 reversal and transfer verification
+
+- The physical Galaxy S9 recorded a full synthetic reversal once against the original approved purchase.
+- The transfer run exposed an unsupported valU option in the debug app. Android now offers synthetic transfer legs only for approved NBE sources, follows the backend's provider rule, and allows an invalid saved pair to be reviewed again.
+- Flutter analysis and all 27 tests passed. On Android 0.14.3, the S9 recovered the old queued pair, excluded the same-account incoming candidate, and combined two distinct approved accounts into one transfer with two canonical evidence links.
