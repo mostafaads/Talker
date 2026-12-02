@@ -15,6 +15,20 @@ python -m desktop.usb_archive --archive-db data/archive.sqlite3 --folder C:/Talk
 
 The command takes no network connection and leaves the copied folder in place. It rejects missing, unexpected, unsafe, oversized or mismatched files. A successful import prints the same status JSON as the [authenticated archive status route](ARCHIVE_TRANSFER.md#authenticated-http-exchanges), including the durable receipt. Reimporting the same intact folder returns the original receipt. A different manifest for the same transfer or evidence ID is a conflict.
 
-Confirm delivery from the authenticated status route before making any phone cleanup decision. A receipt JSON copied back over USB is informational until the phone can authenticate it. The phone retains its protected source through USB copy, import failure and unauthenticated receipt delivery.
-
 The [synthetic fixture](tests/fixtures/usb_archive.json) shows the exact manifest and a UTF-8 representation of the payload. Write `payload_utf8` as UTF-8 bytes without adding a newline or BOM to produce `payload.bin`. The fixture wrapper is for tests. Write only its `manifest` object into `manifest.json`.
+
+## Signed receipt returned by USB
+
+The version 1 proposal returns a separate `receipt.json` containing two strings, `payload_b64` and `signature_b64`. Use standard padded Base64 without whitespace in both fields. The decoded payload is UTF-8 JSON with the following fields.
+
+| Field | Value |
+| --- | --- |
+| `type` | `talker.usb.receipt.v1` |
+| `key_id` | Lowercase SHA-256 hex digest of the desktop signing public key's DER SubjectPublicKeyInfo bytes |
+| `receipt` | The canonical archive receipt with its original four-field `manifest` and UTC `verified_at` |
+
+The desktop signs the ASCII bytes `Talker USB receipt v1` followed by one LF and the exact decoded payload bytes with a dedicated P-256 key and SHA-256. The signature uses ASN.1 DER encoding for `(r, s)`. Android can verify with `Signature.getInstance("SHA256withECDSA")`. Verify the received bytes directly without reserializing JSON. [Android signature algorithm reference](https://developer.android.com/reference/java/security/Signature)
+
+During owner-approved pairing, register the desktop's public key and confirm its SHA-256 fingerprint through a separate trusted channel, such as comparing it on the two devices in person. Keep the private key on the desktop. Bind each pending transfer to the approved signer. Select the verification key only from that previously trusted pairing. After signature verification, require the version, signer and all four manifest fields to match the pending transfer, and accept a valid replay idempotently. A key replacement requires a new trusted pairing. The receipt carries no public key or certificate.
+
+The authenticated status route remains available when connected. Retain the protected phone copy through USB copy, import failure, unknown or changed signer, an unsigned or altered receipt, or a signed receipt for a different transfer.
