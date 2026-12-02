@@ -42,7 +42,7 @@ def https_request(port: int, ca_cert: Path, token: str):
     return request
 
 
-def run(port: int, ca_cert: Path, token: str) -> None:
+def run(port: int, ca_cert: Path, token: str) -> tuple[str, bytes]:
     request = https_request(port, ca_cert, token)
     require(request("GET", "/health", 200) == {"status": "ok"}, "health")
     cash = fixture("manual_cash.json")
@@ -102,6 +102,7 @@ def run(port: int, ca_cert: Path, token: str) -> None:
     results = request("GET", "/v1/ledger/export?format=json&start=2026-11-29&end=2026-11-29", 200)
     require(all(row["transaction_id"] != transaction_id for row in results["records"]), "Cairo range exclusion")
     print("Verified filtered export and stable linked evidence over HTTPS.")
+    return transfer + "/restore", evidence_bytes
 
 
 def main() -> None:

@@ -220,3 +220,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added the create, verify and fresh-directory restore commands. The recovery set contains all three databases and a size and SHA-256 manifest. Staged copies pass SQLite integrity and foreign-key checks before publication.
 - All 57 Python tests passed. Six focused tests exercised the CLI round trip, committed WAL recovery, hash and database corruption, incomplete input, existing destination and cleanup after a partial copy. The Windows HTTPS upgrade and rollback smoke passed using the new snapshot workflow on synthetic files.
+
+## 2026-12-02 · Combined candidate recovery
+
+- Integrated the snapshot tooling from PR #46 into the combined S9 and Windows review candidate at 840a718 on the separate branch for issue #47.
+- The Windows loopback HTTPS smoke upgraded schema 5 to 8, confirmed and replayed a synthetic income once, approved and linked synthetic receipt evidence, and stored its verified archive. A fresh schema-8 restore returned the same cash-flow page, income-source list and linked export. The archives created before and after migration matched byte for byte.
+- All 57 Python tests passed. The schema-5 rollback still passed from its own restore directory. The old backend refused to open the upgraded database. This run covered synthetic desktop data. Physical camera and screenshot intake remain with the primary laptop.

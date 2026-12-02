@@ -92,3 +92,4 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Desktop recovery snapshot
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-recovery-snapshot`. Implement and verify the [offline recovery snapshot workflow](RECOVERY_SNAPSHOT.md) for issue #43.
+- [x] **Second desktop** (@mostafaads) · `test/desktop-combined-recovery`. Verify the combined candidate's Windows HTTPS upgrade, fresh restore with confirmed income and linked evidence, and rollback for [issue #47](https://github.com/mostafaads/Talker/issues/47).

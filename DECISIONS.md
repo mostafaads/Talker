@@ -73,3 +73,7 @@
 
 - Keep activation and revocation in an explicit local owner command. The Android bearer can request and read enrollment, and the server allocates opaque binding IDs after approval.
 - Read active bindings inside each bank review or reconciliation transaction. Keep the audit append-only and preserve previously confirmed evidence when the source is revoked.
+
+## 2026-12-02 · Combined recovery verification
+
+- Verify both recovery directions over the same loopback HTTPS smoke. Keep the pre-upgrade rollback snapshot and the post-upgrade snapshot in separate directories so each test can check its own schema and expected records.

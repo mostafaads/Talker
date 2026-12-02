@@ -73,6 +73,22 @@ def owner(work: Path, env: dict, action: str, enrollment_id: str, decision_id: s
     return json.loads(result.stdout)
 
 
+def confirm_income(request) -> None:
+    cashflow = fixture("cashflow_contract.json")
+    income = next(case["request"] for case in cashflow["event_cases"] if case["name"] == "salary_offline_replay")
+    source_id = income["income_source_id"]
+    request("PUT", f"/v1/income-sources/{source_id}", 201, body={"label": income["label"]})
+    saved = request("POST", "/v1/events", 201, body=income)
+    require(request("POST", "/v1/events", 200, body=income) == saved, "confirmed income replay")
+    rows = request("GET", "/v2/transactions", 200)["records"]
+    matching = [row for row in rows if row["transaction_id"] == saved["transaction_id"]]
+    require(len(matching) == 1, "one confirmed income row")
+    row = matching[0]
+    require((row["kind"], row["status"], row["amount_minor"], row["currency"], row["income_source_id"])
+            == ("income", "confirmed", income["amount_minor"], income["currency"], source_id),
+            "confirmed income and source fields")
+
+
 def exercise_bank(work: Path, cert: Path, key: Path, ca_cert: Path, env: dict, old: dict) -> None:
     token = env["TALKER_TOKEN"]
     enrollment_data = fixture("bank_source_enrollment.json")
@@ -180,8 +196,28 @@ def main() -> None:
                     "prior checkpoint remains valid")
             request("GET", "/v1/bank-source-enrollments/" + str(uuid4()), 404)
             request("GET", "/v1/bank-alerts/" + str(uuid4()), 404)
-            combined_smoke(port, ca_cert, token)
+            upgraded_archive_route, upgraded_archive_bytes = combined_smoke(port, ca_cert, token)
+            confirm_income(request)
+            upgraded_page = request("GET", "/v2/transactions", 200)
+            upgraded_export = request("GET", DAY_QUERY, 200)
+            upgraded_sources = request("GET", "/v1/income-sources", 200)
         print("Verified schema 5 to 8, preserved export and checkpoint, and combined HTTPS with enrollment off.")
+
+        upgraded_snapshot, recovered = base / "upgraded-snapshot", base / "recovered"
+        create_snapshot(upgraded / "ledger.sqlite3", upgraded / "receipts.sqlite3",
+                        upgraded / "archive.sqlite3", upgraded_snapshot)
+        verify_snapshot(upgraded_snapshot)
+        restore_snapshot(upgraded_snapshot, recovered)
+        with running(ROOT, recovered, cert, key, env) as port:
+            request = https_request(port, ca_cert, token)
+            require(database_version(recovered / "ledger.sqlite3") == 8, "recovered schema 8")
+            require(request("GET", "/v2/transactions", 200) == upgraded_page, "recovered confirmed cash flow")
+            require(request("GET", "/v1/income-sources", 200) == upgraded_sources, "recovered income source")
+            require(request("GET", DAY_QUERY, 200) == upgraded_export, "recovered linked evidence export")
+            require(request("GET", upgraded_archive_route, 200) == upgraded_archive_bytes,
+                    "recovered post-upgrade archive bytes")
+            require(request("GET", restore_route, 200) == old_archive, "recovered pre-upgrade archive bytes")
+        print("Verified fresh restore of the upgraded income, linked export, and original and new archive bytes.")
         exercise_bank(upgraded, cert, key, ca_cert, env, old_export["records"][0])
 
         rejected = subprocess.run(
