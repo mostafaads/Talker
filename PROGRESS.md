@@ -73,3 +73,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Started the actual combined backend at 8424c27, created a synthetic ledger, receipt link and verified archive, then copied all three SQLite databases into the upgrade run. The upgraded service migrated the ledger from schema 5 to 8 and preserved the legacy feed, v2 checkpoint, filtered export and original archived bytes.
 - All 51 desktop tests passed. The combined loopback HTTPS smoke passed with enrollment off. When enabled, the smoke verified local owner approval and opaque bindings, one reconciliation despite replay, revocation retained across restart and preservation of original and reviewed evidence IDs in export.
 - The runnable upgrade workflow is in DESKTOP_INTEGRATION.md. The physical S9 bank enrollment and reconciliation checks belong to the primary laptop.
+
+## 2026-12-02 · Windows bank upgrade CI
+
+- Added a Windows Actions job for the pinned schema-5 to schema-8 HTTPS smoke. It makes a short-lived loopback certificate with PowerShell and deletes it after the run. The existing checks still run independently.
+- The checked-in PowerShell smoke and actionlint 1.7.7 passed locally. All 51 Python tests passed on the Windows rerun after one loopback socket abort in an existing enrollment test. See PR #32 and issue #31 for the hosted Actions result.
