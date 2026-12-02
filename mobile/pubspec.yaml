@@ -1,7 +1,7 @@
 name: talker
 description: "Local-first personal expense capture for Android."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.14.1+17
 
 environment:
   sdk: ^3.11.1
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  timezone: ^0.11.2
 
 dev_dependencies:
   flutter_test:
@@ -17,3 +18,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/DM-Sans-OFL.txt
+  fonts:
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/DM-Sans.ttf

@@ -1,0 +1,655 @@
+import 'package:flutter/material.dart';
+
+import 'app_theme.dart';
+import 'ledger.dart';
+
+class SpendingView extends StatelessWidget {
+  const SpendingView({
+    super.key,
+    required this.showHistory,
+    required this.period,
+    required this.range,
+    required this.summary,
+    required this.category,
+    required this.onSelectPeriod,
+    required this.onOpenHistory,
+    required this.onOpenSafetyNet,
+    required this.onOpenCashFlow,
+    required this.onReviewCategory,
+    required this.localError,
+  });
+
+  final bool showHistory;
+  final SpendingPeriod period;
+  final SpendingRange range;
+  final SpendingSummary summary;
+  final String? category;
+  final ValueChanged<SpendingPeriod> onSelectPeriod;
+  final void Function([String? category]) onOpenHistory;
+  final VoidCallback onOpenSafetyNet;
+  final VoidCallback onOpenCashFlow;
+  final ValueChanged<LedgerEntry> onReviewCategory;
+  final bool localError;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final dates = MaterialLocalizations.of(context);
+    final start = dates.formatShortDate(range.start);
+    final end = dates.formatShortDate(range.end);
+    final rows = showHistory
+        ? summary.entries
+              .where(
+                (entry) => category == null || entry.categoryId == category,
+              )
+              .toList()
+        : summary.entries.take(4).toList();
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          sliver: SliverList.list(
+            children: [
+              Text(
+                showHistory ? 'Transactions' : 'Your spending',
+                style: text.headlineMedium,
+              ),
+              const SizedBox(height: 14),
+              _PeriodControl(period: period, onSelect: onSelectPeriod),
+              const SizedBox(height: 11),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 14,
+                    color: mutedInk,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      '${start == end ? start : '$start – $end'} · Cairo time',
+                      style: text.bodySmall?.copyWith(color: mutedInk),
+                    ),
+                  ),
+                ],
+              ),
+              if (localError) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Showing previously loaded expenses',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (showHistory)
+                Align(alignment: Alignment.centerLeft, child: _categoryFilter())
+              else ...[
+                _SummaryCard(summary: summary),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Wrap(
+                    spacing: 6,
+                    children: [
+                      TextButton.icon(
+                        onPressed: onOpenCashFlow,
+                        icon: const Icon(Icons.swap_vert, size: 19),
+                        label: const Text('Cash flow'),
+                      ),
+                      TextButton.icon(
+                        onPressed: onOpenSafetyNet,
+                        icon: const Icon(Icons.savings_outlined, size: 19),
+                        label: const Text('Safety net'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('By category', style: text.titleLarge),
+                    ),
+                    if (summary.byCategory.isNotEmpty ||
+                        summary.queuedByCategory.isNotEmpty)
+                      Text(
+                        'EGP',
+                        style: text.labelMedium?.copyWith(color: mutedInk),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (summary.byCategory.isEmpty &&
+                    summary.queuedByCategory.isEmpty)
+                  const TalkerPanel(
+                    child: Row(
+                      children: [
+                        _CategoryIcon(id: uncategorized),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text('Spending by category will appear here.'),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  _CategoryBreakdown(
+                    summary: summary,
+                    onSelected: onOpenHistory,
+                  ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('Recent activity', style: text.titleLarge),
+                    ),
+                    if (rows.isNotEmpty)
+                      TextButton(
+                        onPressed: onOpenHistory,
+                        child: const Text('View all'),
+                      ),
+                  ],
+                ),
+              ],
+              if (rows.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: TalkerPanel(
+                    child: Text(
+                      category == null || !showHistory
+                          ? 'No expenses in this period.'
+                          : 'No expenses match this category.',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+          sliver: SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              final day = cairoDay(row.occurredAt);
+              final newDay =
+                  showHistory &&
+                  (index == 0 || day != cairoDay(rows[index - 1].occurredAt));
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (newDay)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: index == 0 ? 4 : 12,
+                        bottom: 8,
+                      ),
+                      child: Text(
+                        dates.formatFullDate(day),
+                        style: text.labelMedium?.copyWith(color: mutedInk),
+                      ),
+                    ),
+                  _LedgerRow(entry: row, onReviewCategory: onReviewCategory),
+                  const SizedBox(height: 8),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _categoryFilter() {
+    return PopupMenuButton<String>(
+      tooltip: 'Filter by category',
+      onSelected: (value) => onOpenHistory(value.isEmpty ? null : value),
+      itemBuilder: (context) {
+        final allCategories = {
+          ...categories.keys,
+          ...summary.entries.map((entry) => entry.categoryId),
+        };
+        return [
+          CheckedPopupMenuItem(
+            value: '',
+            checked: category == null,
+            child: const Text('All categories'),
+          ),
+          for (final id in allCategories)
+            CheckedPopupMenuItem(
+              value: id,
+              checked: category == id,
+              child: Text(categoryLabel(id)),
+            ),
+        ];
+      },
+      child: Chip(
+        backgroundColor: canvasCard,
+        side: const BorderSide(color: line),
+        label: Text(
+          category == null ? 'All categories' : categoryLabel(category!),
+        ),
+        avatar: const Icon(Icons.filter_list_rounded, size: 18),
+      ),
+    );
+  }
+}
+
+class _PeriodControl extends StatelessWidget {
+  const _PeriodControl({required this.period, required this.onSelect});
+
+  final SpendingPeriod period;
+  final ValueChanged<SpendingPeriod> onSelect;
+
+  @override
+  Widget build(BuildContext context) => TalkerPanel(
+    padding: const EdgeInsets.all(4),
+    child: Row(
+      children: [
+        for (final option in SpendingPeriod.values)
+          Expanded(
+            child: Semantics(
+              selected: option == period,
+              child: TextButton(
+                onPressed: () => onSelect(option),
+                style: TextButton.styleFrom(
+                  backgroundColor: option == period ? mist : Colors.transparent,
+                  foregroundColor: option == period ? deepGreen : mutedInk,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: 'DM Sans',
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(option.label),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.summary});
+  final SpendingSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(26),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [deepGreen, Color(0xff22624c)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -82,
+              right: -56,
+              child: ExcludeSemantics(
+                child: SizedBox.square(
+                  dimension: 260,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      for (final radius in [260.0, 218.0, 176.0, 134.0])
+                        Container(
+                          width: radius,
+                          height: radius,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0x268de3be)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 19, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 19,
+                        color: mist,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          'Confirmed spending',
+                          style: text.titleSmall?.copyWith(
+                            color: mist,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      egp(summary.confirmed),
+                      style: text.headlineLarge?.copyWith(
+                        color: Colors.white,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.5,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  if (summary.queued != 0 || summary.blocked != 0) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (summary.queued != 0)
+                          _QueuePill(
+                            icon: Icons.schedule_rounded,
+                            label:
+                                'Awaiting desktop sync · ${egp(summary.queued)}',
+                          ),
+                        if (summary.blocked != 0)
+                          _QueuePill(
+                            icon: Icons.priority_high_rounded,
+                            label:
+                                'Sync needs attention · ${egp(summary.blocked)}',
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QueuePill extends StatelessWidget {
+  const _QueuePill({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+    decoration: BoxDecoration(
+      color: warmPaper,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: warmInk),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: warmInk),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CategoryIcon extends StatelessWidget {
+  const _CategoryIcon({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, background, foreground) = switch (id) {
+      'groceries' => (Icons.shopping_basket_outlined, mist, deepGreen),
+      'dining' => (Icons.restaurant_rounded, warmPaper, warmInk),
+      'transport' => (
+        Icons.directions_bus_outlined,
+        const Color(0xffdeebf8),
+        const Color(0xff304a69),
+      ),
+      'bills' => (
+        Icons.receipt_outlined,
+        const Color(0xffece5f6),
+        const Color(0xff52436b),
+      ),
+      'health' => (
+        Icons.favorite_border_rounded,
+        const Color(0xfff8e3e6),
+        const Color(0xff723e4a),
+      ),
+      'shopping' => (Icons.local_mall_outlined, const Color(0xffeee8df), ink),
+      'entertainment' => (
+        Icons.local_activity_outlined,
+        const Color(0xfff7e6de),
+        ink,
+      ),
+      _ => (Icons.label_outline_rounded, paper, mutedInk),
+    };
+    return ExcludeSemantics(
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, color: foreground, size: 20),
+      ),
+    );
+  }
+}
+
+class _CategoryBreakdown extends StatelessWidget {
+  const _CategoryBreakdown({required this.summary, required this.onSelected});
+  final SpendingSummary summary;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    int combined(String id) =>
+        (summary.byCategory[id] ?? 0) + (summary.queuedByCategory[id] ?? 0);
+    final ranked = {
+      ...summary.byCategory.keys,
+      ...summary.queuedByCategory.keys,
+    }.toList()..sort((a, b) => combined(b).compareTo(combined(a)));
+    return TalkerPanel(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final id in ranked) ...[
+            if (id != ranked.first)
+              const Divider(height: 1, indent: 65, endIndent: 16, color: line),
+            InkWell(
+              onTap: () => onSelected(id),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _CategoryIcon(id: id),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  categoryLabel(id),
+                                  style: text.titleSmall,
+                                ),
+                              ),
+                              if (summary.byCategory[id]
+                                  case final int confirmed)
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 112,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      egp(confirmed),
+                                      style: text.titleSmall,
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 5),
+                              const Icon(
+                                Icons.chevron_right_rounded,
+                                color: mutedInk,
+                                size: 18,
+                              ),
+                            ],
+                          ),
+                          if (summary.queuedByCategory[id]
+                              case final int queued)
+                            Text(
+                              'Awaiting sync · ${egp(queued)}',
+                              style: text.bodySmall?.copyWith(color: mutedInk),
+                            ),
+                          if (summary.confirmed > 0 &&
+                              summary.byCategory[id] != null) ...[
+                            const SizedBox(height: 7),
+                            LinearProgressIndicator(
+                              value:
+                                  (summary.byCategory[id]! / summary.confirmed)
+                                      .clamp(0.0, 1.0),
+                              color: jade,
+                              backgroundColor: mist,
+                              minHeight: 4,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LedgerRow extends StatelessWidget {
+  const _LedgerRow({required this.entry, required this.onReviewCategory});
+  final LedgerEntry entry;
+  final ValueChanged<LedgerEntry> onReviewCategory;
+
+  String get _statusLabel => switch (entry.status) {
+    'confirmed' => 'Confirmed',
+    'queued' => 'Awaiting sync',
+    'blocked' => 'Sync needs attention',
+    'pending' => 'Pending',
+    'reversed' => 'Reversed',
+    'declined' => 'Declined',
+    _ => entry.status,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final date = MaterialLocalizations.of(
+      context,
+    ).formatShortDate(cairoDay(entry.occurredAt));
+    final amount = displayAmount(entry.currency, entry.amountMinor);
+    final category = categoryLabel(entry.categoryId);
+    return TalkerPanel(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: _CategoryIcon(id: entry.categoryId),
+        title: Text(
+          entry.merchant,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.titleSmall,
+        ),
+        subtitle: Text('$category · $_statusLabel', maxLines: 2),
+        trailing: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 114),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              amount,
+              style: text.labelLarge?.copyWith(
+                color: entry.status == 'queued' ? warmInk : ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) => SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+              children: [
+                Text(entry.merchant, style: text.headlineSmall),
+                const SizedBox(height: 6),
+                Text(amount, style: text.headlineMedium),
+                const SizedBox(height: 18),
+                TalkerPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('$date · Cairo time'),
+                      const SizedBox(height: 6),
+                      Text(category),
+                      Text(_statusLabel),
+                      if (entry.source == 'manual_cash')
+                        const Text('Manual cash'),
+                      if (entry.status == 'confirmed' &&
+                          entry.transactionId != null)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onReviewCategory(entry);
+                          },
+                          child: const Text('Review category'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
