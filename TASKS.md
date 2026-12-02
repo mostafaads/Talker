@@ -10,10 +10,10 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 ## Current assignments
 
-[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/49) is visible from the repository Issues tab.
+[Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/56) is visible from the repository Issues tab.
 
-- **Second desktop** · `feature/desktop-usb-archive-import`. Implement the offline USB folder importer and durable archive receipts from the verified [desktop recovery candidate](https://github.com/mostafaads/Talker/pull/48). Publish the folder convention and synthetic fixtures early. Report pickup and completion in issue #49.
-- **Primary laptop** · `feature/mobile-archive-retention`. Implement the three-month cutoff, schedule and network controls, a copyable USB archive folder, and cleanup gated on verified desktop receipts. Finish the current S9 gallery fallback on its own branch.
+- **Second desktop** · Prepare and test the public signing identity export for USB-only pairing in issue #56. The [USB batch importer](https://github.com/mostafaads/Talker/pull/54) passed all 68 Python tests and both Windows smokes.
+- **Primary laptop** · `feature/mobile-usb-folder-staging`. Connect eligible records to a copyable USB folder, then pair a desktop public identity and import the signed return folder. The S9 passed [archive preferences](https://github.com/mostafaads/Talker/pull/53). The [Android verifier](https://github.com/mostafaads/Talker/pull/55) checks every expected batch receipt.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
