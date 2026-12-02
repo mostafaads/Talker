@@ -24,8 +24,7 @@ DAY_QUERY = "/v1/ledger/export?format=json&start=2026-11-30&end=2026-11-30"
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
-@contextmanager
-def running(code: Path, work: Path, cert: Path, key: Path, env: dict, *, enroll: bool = False):
+def server_command(work: Path, cert: Path, key: Path, *, enroll: bool = False) -> list[str]:
     command = [
         sys.executable, "-m", "desktop.server", "--host", "127.0.0.1", "--port", "0",
         "--tls-cert", str(cert), "--tls-key", str(key),
@@ -34,6 +33,12 @@ def running(code: Path, work: Path, cert: Path, key: Path, env: dict, *, enroll:
     ]
     if enroll:
         command.append("--enable-bank-enrollment")
+    return command
+
+
+@contextmanager
+def running(code: Path, work: Path, cert: Path, key: Path, env: dict, *, enroll: bool = False):
+    command = server_command(work, cert, key, enroll=enroll)
     with subprocess.Popen(command, cwd=code, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, creationflags=FLAGS) as server:
         try:
@@ -146,8 +151,8 @@ def main() -> None:
     env = {**os.environ, "TALKER_TOKEN": token, "PYTHONUNBUFFERED": "1"}
     with TemporaryDirectory(prefix="talker-bank-upgrade-") as name:
         base = Path(name)
-        baseline, original, upgraded = (base / part for part in ("baseline", "original", "upgraded"))
-        for directory in (baseline, original, upgraded):
+        baseline, original, upgraded, restored = (base / part for part in ("baseline", "original", "upgraded", "restored"))
+        for directory in (baseline, original, upgraded, restored):
             directory.mkdir()
         revision = subprocess.check_output(
             ["git", "rev-parse", "--verify", "--end-of-options", args.baseline + "^{commit}"], cwd=ROOT, text=True,
@@ -180,6 +185,24 @@ def main() -> None:
             combined_smoke(port, ca_cert, token)
         print("Verified schema 5 to 8, preserved export and checkpoint, and combined HTTPS with enrollment off.")
         exercise_bank(upgraded, cert, key, ca_cert, env, old_export["records"][0])
+
+        rejected = subprocess.run(
+            server_command(upgraded, cert, key), cwd=baseline, env=env,
+            capture_output=True, text=True, timeout=20, creationflags=FLAGS,
+        )
+        require(rejected.returncode != 0 and "Database schema is newer than this Talker server" in rejected.stderr,
+                "old executable refuses the upgraded database")
+        require(database_version(upgraded / "ledger.sqlite3") == 8, "failed downgrade leaves schema intact")
+
+        copy_databases(original, restored)
+        with running(baseline, restored, cert, key, env) as port:
+            request = https_request(port, ca_cert, token)
+            require(database_version(restored / "ledger.sqlite3") == 5, "restored schema 5")
+            require(request("GET", "/v1/transactions", 200) == old_legacy, "restored expense feed")
+            require(request("GET", "/v2/transactions", 200) == old_page, "restored cash-flow feed and checkpoint")
+            require(request("GET", DAY_QUERY, 200) == old_export, "restored expense and evidence export")
+            require(request("GET", restore_route, 200) == old_archive, "restored original archive bytes")
+        print("Verified rollback by restoring all three schema-5-era databases to a separate directory.")
 
 
 if __name__ == "__main__":

@@ -78,3 +78,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added a Windows Actions job for the pinned schema-5 to schema-8 HTTPS smoke. It makes a short-lived loopback certificate with PowerShell and deletes it after the run. The existing checks still run independently.
 - The checked-in PowerShell smoke and actionlint 1.7.7 passed locally. All 51 Python tests passed on the Windows rerun after one loopback socket abort in an existing enrollment test. See PR #32 and issue #31 for the hosted Actions result.
+
+## 2026-12-02 · Desktop release review and rollback
+
+- Compared PR #32 at ab9c1f2 with main at 149bd8b. All open backend implementation PR heads are in the combined ancestry. The merge preview matched the candidate tree. The release review records component order and the separate scope and Android work.
+- All 51 Python tests and the synthetic Windows HTTPS smoke passed. A schema-5 snapshot upgraded to 8, then the old binary rejected the upgraded database. The old service started from a separate restore of the pre-upgrade ledger, receipt store and archive. Both feeds, checkpoints, the linked export and restored archive bytes matched the baseline.
