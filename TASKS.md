@@ -12,7 +12,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 [Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/60) is visible from the repository Issues tab.
 
-- **Second desktop** · `feature/desktop-ledger-archive-restore`. Recover a verified ledger archive into a separate folder in [issue #66](https://github.com/mostafaads/Talker/issues/66). The desktop signed the ledger acknowledgement and published its [contract, fixture and tests](https://github.com/mostafaads/Talker/pull/65).
+- **Second desktop** · `feature/desktop-ledger-archive-wireless`. [Resume wireless ledger archive uploads](https://github.com/mostafaads/Talker/issues/68) after interrupted connections. [Windows recovery](https://github.com/mostafaads/Talker/pull/67) passed.
 - **Primary laptop** · `feature/mobile-usb-confirmed-cleanup`. Implement explicit receipt cleanup gated by the saved signed Windows return. Validate refusal on missing, partial or invalid proof, and retain the receipt's ledger reference. Use synthetic data on the S9. [Explicit pairing](https://github.com/mostafaads/Talker/pull/62), [physical USB return](https://github.com/mostafaads/Talker/pull/63) and [proof rechecked after app restart](https://github.com/mostafaads/Talker/pull/64) passed.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
