@@ -24,6 +24,9 @@ from urllib.parse import parse_qs
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfoNotFoundError
 
+from .archive import EvidenceArchive
+from .archive_http import install_archive_routes
+from .ledger_archive_http import install_ledger_archive_routes
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
 
 MIGRATIONS = Path(__file__).with_name("migrations")
@@ -881,6 +884,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1", help="IPv4 bind address")
     parser.add_argument("--archive-db", type=Path)
+    parser.add_argument("--ledger-archive-db", type=Path)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", type=Path, default=Path("data/talker.sqlite3"))
     parser.add_argument("--receipt-db", type=Path)
@@ -890,9 +894,15 @@ def main() -> None:
     parser.add_argument("--tls-cert")
     parser.add_argument("--tls-key")
     args = parser.parse_args()
-    databases = [path.resolve() for path in (args.db, args.receipt_db, args.archive_db) if path is not None]
-    if len(databases) != len(set(databases)):
-        parser.error("Use separate database paths for the ledger, receipts and archive")
+    databases = [path.resolve() for path in (args.db, args.receipt_db, args.archive_db, args.ledger_archive_db)
+                 if path is not None]
+    if len(databases) != len(set(databases)) or any(
+        left.exists() and right.exists() and left.samefile(right)
+        for position, left in enumerate(databases) for right in databases[position + 1:]
+    ):
+        parser.error("Use separate database files for the ledger, receipts and archives")
+    if args.ledger_archive_db is not None and args.receipt_db is None:
+        parser.error("--ledger-archive-db requires --receipt-db")
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error("Provide both --tls-cert and --tls-key")
     tls = None
@@ -916,11 +926,13 @@ def main() -> None:
         parser.error(str(error))
     with server:
         if args.archive_db is not None:
-            from .archive import EvidenceArchive
-            from .archive_http import install_archive_routes
-
             install_archive_routes(
                 server, EvidenceArchive(args.archive_db), os.environ.get("TALKER_TOKEN", ""),
+            )
+        if args.ledger_archive_db is not None:
+            install_ledger_archive_routes(
+                server, EvidenceArchive(args.ledger_archive_db), args.db, args.receipt_db,
+                os.environ.get("TALKER_TOKEN", ""),
             )
         print(f"Talker listening on {args.host}:{server.server_port}", flush=True)
         try:

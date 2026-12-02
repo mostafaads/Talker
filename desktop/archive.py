@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import sqlite3
 import tempfile
-from typing import BinaryIO
+from typing import BinaryIO, Callable
 from uuid import UUID
 
 
@@ -211,7 +211,10 @@ class EvidenceArchive:
         if length != manifest.byte_count or digest.hexdigest() != manifest.sha256:
             raise VerificationFailed("Stored bytes differ from the archive manifest")
 
-    def finish(self, transfer_id: str) -> Receipt:
+    def finish(
+        self, transfer_id: str, *, verify_payload: Callable[[Manifest, bytes], None] | None = None,
+        max_bytes: int | None = None,
+    ) -> Receipt:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             row = self.find(db, transfer_id)
@@ -221,7 +224,12 @@ class EvidenceArchive:
             manifest = self.manifest(row)
             if row["next_offset"] != manifest.byte_count:
                 raise OffsetMismatch(row["next_offset"])
-            self.verify_chunks(db, manifest)
+            if max_bytes is not None and manifest.byte_count > max_bytes:
+                raise VerificationFailed("Archive payload exceeds the read limit")
+            output = BytesIO() if verify_payload is not None else None
+            self.verify_chunks(db, manifest, output)
+            if verify_payload is not None:
+                verify_payload(manifest, output.getvalue())
             return self._record_receipt(db, manifest)
 
     @staticmethod

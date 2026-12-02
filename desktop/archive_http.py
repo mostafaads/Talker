@@ -24,10 +24,14 @@ class InvalidRequest(ValueError):
         self.code = code
 
 
-def install_archive_routes(server, archive: EvidenceArchive, token: str) -> None:
+def install_archive_routes(
+    server, archive: EvidenceArchive, token: str, *, root: str = ROOT,
+    max_bundle_bytes: int | None = None, finish=None, allow_restore: bool = True,
+) -> None:
     """Install before starting the server, reusing its existing authenticated transport."""
     original = server.RequestHandlerClass
     expected_auth = f"Bearer {token}".encode("ascii")
+    complete = archive.finish if finish is None else finish
 
     class ArchiveHandler(original):
         def read_archive_body(self, content_type: str, maximum: int) -> bytes:
@@ -61,35 +65,38 @@ def install_archive_routes(server, archive: EvidenceArchive, token: str) -> None
 
         def dispatch_archive(self, method: str) -> bool:
             path, separator, query = self.path.partition("?")
-            if path != ROOT and not path.startswith(ROOT + "/"):
+            if path != root and not path.startswith(root + "/"):
                 return False
             supplied_auth = self.headers.get("Authorization", "").encode("latin-1")
             if not hmac.compare_digest(supplied_auth, expected_auth):
                 self.respond(401, {"error": "unauthorized"})
                 return True
             try:
-                if method == "POST" and path == ROOT and not separator:
+                if method == "POST" and path == root and not separator:
                     data = json.loads(self.read_archive_body("application/json", 4096).decode("utf-8"))
                     if not isinstance(data, dict) or data.keys() != {
                         "transfer_id", "evidence_id", "byte_count", "sha256",
                     }:
                         raise InvalidRequest(400, "archive_invalid_manifest")
-                    status, created = archive.register(Manifest(**data))
+                    manifest = Manifest(**data)
+                    if max_bundle_bytes is not None and manifest.byte_count > max_bundle_bytes:
+                        raise InvalidRequest(413, "archive_bundle_too_large")
+                    status, created = archive.register(manifest)
                     self.respond(201 if created else 200, asdict(status))
                     return True
-                match = ROUTE.fullmatch(path[len(ROOT):])
+                match = ROUTE.fullmatch(path[len(root):])
                 if not match:
                     raise InvalidRequest(404, "archive_not_found")
                 transfer_id, action = match.groups()
                 if method == "GET" and not separator:
-                    if action == "restore":
-                        self.archive_restore(transfer_id)
+                    if action == "restore" and allow_restore:
+                        ArchiveHandler.archive_restore(self, transfer_id)
                     elif action is None:
                         self.respond(200, asdict(archive.get_status(transfer_id)))
                     else:
                         raise InvalidRequest(404, "archive_not_found")
                 elif method == "POST" and action == "finish" and not separator:
-                    receipt = archive.finish(transfer_id)
+                    receipt = complete(transfer_id)
                     self.respond(200, {"next_offset": receipt.manifest.byte_count, "receipt": asdict(receipt)})
                 elif method == "PATCH" and action is None:
                     offset = re.fullmatch(r"offset=(0|[1-9][0-9]{0,18})", query)
@@ -111,22 +118,26 @@ def install_archive_routes(server, archive: EvidenceArchive, token: str) -> None
                 self.respond(404, {"error": "archive_not_found"})
             except InvalidRequest as exc:
                 self.respond(exc.status, {"error": exc.code})
-            except (ValueError, TimeoutError):
+            except (ValueError, TimeoutError, RecursionError):
                 self.respond(400, {"error": "archive_invalid_request"})
             except (sqlite3.Error, OSError):
                 self.respond(503, {"error": "archive_storage_unavailable"})
             return True
 
         def do_GET(self):
-            if not self.dispatch_archive("GET"):
+            if not ArchiveHandler.dispatch_archive(self, "GET"):
                 super().do_GET()
 
         def do_POST(self):
-            if not self.dispatch_archive("POST"):
+            if not ArchiveHandler.dispatch_archive(self, "POST"):
                 super().do_POST()
 
         def do_PATCH(self):
-            if not self.dispatch_archive("PATCH"):
-                self.respond(404, {"error": "not_found"})
+            if not ArchiveHandler.dispatch_archive(self, "PATCH"):
+                original_patch = getattr(super(), "do_PATCH", None)
+                if original_patch is None:
+                    self.respond(404, {"error": "not_found"})
+                else:
+                    original_patch()
 
     server.RequestHandlerClass = ArchiveHandler

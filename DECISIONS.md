@@ -87,3 +87,4 @@
 - Keep ledger bundles minimal and verify each proposed record against the canonical ledger and complete evidence links. Use the existing archive for durable storage and byte-identical restore, while the phone retains its ledger index and protected copy.
 - Sign ledger acknowledgements with the paired desktop identity and a ledger-specific type and signature domain. Bind the frozen bundle ID, transaction membership and exact durable manifest. Recheck the archived bytes and current canonical records before signing.
 - Recover a ledger bundle and its archived receipt files into a staged directory using read-only stores. Derive output names from verified evidence IDs. Preserve bank-only evidence as references and publish the complete folder together.
+- Store wireless ledger transfers separately from photo transfers. Confirm ledger bytes and canonical records while finalizing the archive transaction, then publish the durable receipt on the authenticated ledger route.

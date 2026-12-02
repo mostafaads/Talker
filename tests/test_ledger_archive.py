@@ -25,7 +25,7 @@ from desktop.server import connect, ingest, migrate
 FIXTURE = json.loads((Path(__file__).with_name("fixtures") / "ledger_archive_bundle.json").read_text(encoding="utf-8"))
 
 
-class LedgerArchiveTest(unittest.TestCase):
+class LedgerArchiveFixture:
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
@@ -68,6 +68,8 @@ class LedgerArchiveTest(unittest.TestCase):
     def run_import(self):
         return import_bundle(self.folder, self.ledger, self.receipts, self.archive)
 
+
+class LedgerArchiveTest(LedgerArchiveFixture, unittest.TestCase):
     def test_offline_cli_replay_and_restore_leave_canonical_files_untouched(self):
         originals = (self.ledger.read_bytes(), self.receipts.read_bytes())
         command = [sys.executable, "-m", "desktop.ledger_archive", "--folder", str(self.folder),

@@ -65,3 +65,5 @@ The command reads all three source databases in read-only mode. It verifies the 
 The new directory contains the original `ledger-bundle.json`, its `manifest.json`, and `index.json` with the ledger receipt, ordered transaction IDs and receipt evidence manifests. The `evidence` subdirectory contains each linked receipt as `<evidence_id>.bin`. All staged files are verified before the directory is published. An unsafe destination, existing destination, missing file or changed payload leaves no new recovery output.
 
 The recovered folder can contain private ledger data and receipt bytes. Keep it in approved local storage outside Git, PRs and logs.
+
+For a [wireless ledger bundle](LEDGER_ARCHIVE_WIRELESS.md), pass the wireless ledger database as `--archive-db` and the separate photo archive as `--evidence-archive-db` to find linked receipt files.

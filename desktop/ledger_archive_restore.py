@@ -55,11 +55,16 @@ def restore_payloads(
 
 def recover_bundle(
     transfer_id: str, ledger_db: Path, receipt_db: Path, archive_db: Path, destination: Path,
+    *, evidence_archive_db: Path | None = None,
 ) -> int:
     destination = destination.absolute()
     verify_destination(destination)
     ledger, receipts, archive_path = store_paths(ledger_db, receipt_db, archive_db)
     archive = EvidenceArchive(archive_path, read_only=True)
+    evidence_archive = archive
+    if evidence_archive_db is not None:
+        _, _, evidence_path = store_paths(ledger_db, receipt_db, evidence_archive_db)
+        evidence_archive = EvidenceArchive(evidence_path, read_only=True)
     bundle, payload = archive.read_verified(transfer_id, max_bytes=MAX_BUNDLE_BYTES)
     records = parse_bundle(payload, bundle.manifest)
     hashes = verify_records(records, ledger, receipts, include_receipt_hashes=True)
@@ -67,7 +72,7 @@ def recover_bundle(
         staged = Path(work)
         evidence_dir = staged / "evidence"
         evidence_dir.mkdir()
-        evidence = restore_payloads(archive, hashes, evidence_dir)
+        evidence = restore_payloads(evidence_archive, hashes, evidence_dir)
         index = {
             "type": "talker.ledger.recovery.v1",
             "ledger_receipt": asdict(bundle),
@@ -95,10 +100,12 @@ def main() -> None:
     parser.add_argument("--ledger-db", type=Path, required=True)
     parser.add_argument("--receipt-db", type=Path, required=True)
     parser.add_argument("--archive-db", type=Path, required=True)
+    parser.add_argument("--evidence-archive-db", type=Path, help="Optional separate archive for linked receipt files")
     parser.add_argument("--destination", type=Path, required=True)
     args = parser.parse_args()
     try:
-        count = recover_bundle(args.transfer_id, args.ledger_db, args.receipt_db, args.archive_db, args.destination)
+        count = recover_bundle(args.transfer_id, args.ledger_db, args.receipt_db, args.archive_db, args.destination,
+                               evidence_archive_db=args.evidence_archive_db)
     except (SnapshotError, FileExistsError):
         parser.exit(1, "Ledger recovery requires a new destination with an existing parent\n")
     except (OSError, ValueError, OverflowError, RecursionError, sqlite3.Error, ZoneInfoNotFoundError, ExportTooLarge):

@@ -56,6 +56,6 @@ jobs:
       - name: Verify USB identity export and offline receipt signing
         shell: pwsh
         run: ./tools/smoke_usb_archive_receipt_windows.ps1
-      - name: Verify the signed ledger acknowledgement
+      - name: Verify ledger archive signing, recovery and resumable uploads
         shell: pwsh
-        run: python -m unittest discover -s tests -p test_ledger_archive.py -v
+        run: python -m unittest discover -s tests -p 'test_ledger_archive*.py' -v

@@ -263,3 +263,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Added a Windows recovery command that checks the durable ledger receipt, current canonical values and evidence links, and the archived receipt payloads before publishing a fresh folder.
 - All 81 Python tests and both Windows smoke tests passed. Recovery tests checked byte-identical output, index membership, unchanged source database files, rejection of missing and altered receipt bytes, and refusal of existing destinations and traversal.
 - Tests used synthetic ledger and receipt data. The command copies data to local storage and performs no phone cleanup.
+
+## 2026-12-03 · Resumable wireless ledger archive
+
+- Published the route contract and synthetic checkpoint fixture in issue #68. The Windows server opts in through a dedicated ledger archive database and verifies the completed bundle before making its receipt durable.
+- All 84 Python tests and both Windows smoke tests passed. Three loopback tests exercised authenticated upload, partial-body interruption, restart, persisted checkpoints, exact replay, changed retries and complete data that failed verification. The photo route stayed independent, and recovery combined a wireless ledger bundle with receipt bytes from the separate photo archive.
+- Tests used synthetic data over Windows loopback. Android scheduling, network policy and physical wireless verification remain with the laptop.
