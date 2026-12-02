@@ -59,6 +59,13 @@ flowchart TD
 
 Mobile data and automatic archival transfer start off. Keep ledger/event synchronization and evidence/backup transfers visible as separate jobs so the owner can tell what has reached the desktop. Monitor Talker-managed space including the outbox and staged evidence. At 5 GB decimal by default, notify and offer staging for eligible older files. Protect the last three months, unresolved reviews and unsynced evidence. If protected data alone exceeds the threshold, notify the owner and retain it. Staging still uses phone storage. Offer local cleanup only after verified durable archive receipt and protect the sole copy.
 
+### Three-month archive and USB handoff
+
+- Keep data dated within the last three calendar months on the phone. For the initial cutoff, use Cairo calendar dates and keep the cutoff day protected. Treat unknown dates, unresolved reviews and unsynced records as protected until they are eligible.
+- Prepare copyable archive batches under a Talker archive subfolder for eligible older records and evidence. Keep an index on the phone so archived records remain findable. Expose the USB folder with stable batch and transfer IDs and a manifest of byte counts and hashes. Keep the protected source bytes on the phone while a copy is pending.
+- Support manual transfer and an owner-chosen time window for automatic transfer. Default automatic transfer and mobile data to off. With automatic transfer enabled, obey the selected Wi-Fi-only or Wi-Fi plus mobile-data mode and the schedule. An outage or unavailable permitted connection leaves batches queued.
+- USB copying and desktop verification can run without wireless. Copy the folder to the desktop and import it there. Keep the batch and its protected copies on the phone until Talker authenticates the desktop receipts and matches every expected ID, byte count and hash. An unverified copied receipt file, incomplete copy, or mismatch keeps the batch protected. Offer explicit cleanup after verification.
+
 The archive manifest records UUIDs, hashes, sizes and original and archive locations. Retain ledger, evidence indexes and learned rules locally. Verify encrypted backups and a restore using synthetic data before relying on them for real records. Export XLSX, CSV, JSON/JSONL and a human-readable evidence mapping from the canonical ledger.
 
 ## Acceptance cases for both machines
