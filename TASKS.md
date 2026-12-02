@@ -2,6 +2,10 @@
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
+## Ready for the desktop
+
+Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this branch. Publish the ledger-specific signed USB acknowledgement contract and a public-only synthetic fixture first. Then build the offline signer that binds the exact verified ledger bundle and membership to the pinned desktop identity. Receipt-photo confirmations must not authorize ledger retirement. Test wrong kind, tampering, wrong key and exact replay. Post pickup and the verified PR in issue #60.
+
 ## Milestone 1 · Manual cash and offline sync
 
 - [x] Bootstrap Flutter Android and the Windows desktop service.
