@@ -32,7 +32,9 @@ class MainActivity : FlutterActivity() {
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
     private var reviewChannel: MethodChannel? = null
-    private val usbArchive by lazy { UsbArchiveDocuments(contentResolver, backupPreferences, receipts) }
+    private val usbArchive by lazy {
+        UsbArchiveDocuments(contentResolver, backupPreferences, receipts, File(noBackupFilesDir, "usb-confirmations"))
+    }
     private var pendingUsbArchive: Pair<String, MethodChannel.Result>? = null
     private var pendingUsbIdentity: MethodChannel.Result? = null
     private var pendingUsbReturn: Pair<String, MethodChannel.Result>? = null
@@ -372,6 +374,23 @@ class MainActivity : FlutterActivity() {
                         val signature = call.argument<ByteArray>("signature")
                         result.success(key != null && fingerprint != null && payload != null &&
                             signature != null && UsbArchiveSignature.verify(key, fingerprint, payload, signature))
+                    }
+                    "loadUsbSavedReturn", "saveUsbVerifiedReturn" -> receiptWorker.execute {
+                        try {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val value = if (call.method == "loadUsbSavedReturn") usbArchive.savedReturn(origin) else {
+                                usbArchive.saveVerifiedReturn(
+                                    origin,
+                                    checkNotNull(call.argument<String>("batchId")),
+                                    checkNotNull(call.argument<String>("keyId")),
+                                    checkNotNull(call.argument<Map<String, String>>("files")),
+                                )
+                                true
+                            }
+                            runOnUiThread { result.success(value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("USB_RETURN", "Could not access saved verification", null) }
+                        }
                     }
                     "chooseUsbReturn" -> {
                         try {

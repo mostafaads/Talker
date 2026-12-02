@@ -4,9 +4,11 @@ import android.content.ContentResolver
 import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
@@ -20,6 +22,7 @@ internal class UsbArchiveDocuments(
     private val resolver: ContentResolver,
     private val preferences: SharedPreferences,
     private val receipts: ReceiptInbox,
+    private val proofDirectory: File,
 ) {
     fun export(tree: Uri, origin: String): String {
         val batch = freeze(origin)
@@ -50,18 +53,37 @@ internal class UsbArchiveDocuments(
         return documentName(batchDirectory)
     }
 
-    fun readReturn(tree: Uri, origin: String): Map<String, Any> {
-        val batch = checkNotNull(preferences.getString("usb-batch|$origin", null))
-        val keyId = checkNotNull(preferences.getString("usb-batch-key|$origin", null))
-        val publicKey = checkNotNull(preferences.getString("usb-key|$origin|$keyId", null))
-        val members = JSONObject(batch).getJSONArray("members")
+    private data class PendingReturn(
+        val batch: String,
+        val batchId: String,
+        val keyId: String,
+        val publicKey: String,
+        val expected: Set<String>,
+    ) {
+        fun withFiles(files: Map<String, String>): Map<String, Any> =
+            mapOf("batch" to batch, "keyId" to keyId, "publicKey" to publicKey, "files" to files)
+    }
+
+    private fun pendingReturn(origin: String): PendingReturn? {
+        val batch = preferences.getString("usb-batch|$origin", null) ?: return null
+        val keyId = preferences.getString("usb-batch-key|$origin", null) ?: return null
+        val key = preferences.getString("usb-key|$origin|$keyId", null) ?: return null
+        val record = JSONObject(batch)
+        val id = record.getString("batch_id")
+        check(UUID.fromString(id).toString() == id)
+        val members = record.getJSONArray("members")
         check(members.length() in 1..1024)
-        val expected = buildSet {
+        val names = buildSet {
             for (index in 0 until members.length()) {
                 add(members.getJSONObject(index).getString("transfer_id") + ".receipt.json")
             }
         }
-        check(expected.size == members.length())
+        check(names.size == members.length())
+        return PendingReturn(batch, id, keyId, key, names)
+    }
+
+    fun readReturn(tree: Uri, origin: String): Map<String, Any> {
+        val pending = checkNotNull(pendingReturn(origin))
         val returned = mutableMapOf<String, String>()
         val treeId = DocumentsContract.getTreeDocumentId(tree)
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, treeId)
@@ -73,27 +95,62 @@ internal class UsbArchiveDocuments(
         checkNotNull(resolver.query(children, projection, null, null, null)).use { rows ->
             while (rows.moveToNext()) {
                 val name = rows.getString(1)
-                check(name in expected && name !in returned && rows.getString(2) != DIRECTORY)
+                check(name in pending.expected && name !in returned && rows.getString(2) != DIRECTORY)
                 val document = DocumentsContract.buildDocumentUriUsingTree(tree, rows.getString(0))
-                returned[name] = readText(document, 8192)
+                returned[name] = readText(document, MAX_ENVELOPE)
             }
         }
-        check(returned.keys == expected)
-        return mapOf("batch" to batch, "keyId" to keyId, "publicKey" to publicKey, "files" to returned)
+        check(returned.keys == pending.expected)
+        return pending.withFiles(returned)
+    }
+
+    fun saveVerifiedReturn(origin: String, batchId: String, keyId: String, files: Map<String, String>) {
+        val pending = checkNotNull(pendingReturn(origin))
+        check(pending.batchId == batchId && pending.keyId == keyId && files.keys == pending.expected)
+        check(files.values.all { it.length in 1..MAX_ENVELOPE })
+        check(proofDirectory.isDirectory || proofDirectory.mkdirs())
+        val record = JSONObject().put("key_id", keyId).put("files", JSONObject(files))
+        val bytes = record.toString().toByteArray(Charsets.UTF_8)
+        check(bytes.size <= MAX_PROOF)
+        val proof = AtomicFile(File(proofDirectory, "$batchId.json"))
+        val output = proof.startWrite()
+        try {
+            output.write(bytes)
+            proof.finishWrite(output)
+        } catch (error: Exception) {
+            proof.failWrite(output)
+            throw error
+        }
+    }
+
+    fun savedReturn(origin: String): Map<String, Any>? {
+        val pending = pendingReturn(origin) ?: return null
+        val proof = AtomicFile(File(proofDirectory, "${pending.batchId}.json"))
+        val record = try {
+            proof.openRead().use { JSONObject(readText(it, MAX_PROOF)) }
+        } catch (_: FileNotFoundException) {
+            return null
+        }
+        check(record.getString("key_id") == pending.keyId)
+        val files = record.getJSONObject("files")
+        check(files.keys().asSequence().toSet() == pending.expected)
+        return pending.withFiles(pending.expected.associateWith(files::getString))
     }
 
     fun readText(uri: Uri, limit: Int): String =
-        checkNotNull(resolver.openInputStream(uri)).use { input ->
-            val bytes = java.io.ByteArrayOutputStream()
-            val buffer = ByteArray(1024)
-            while (true) {
-                val size = input.read(buffer)
-                if (size < 0) break
-                check(bytes.size() + size <= limit)
-                bytes.write(buffer, 0, size)
-            }
-            bytes.toString("UTF-8")
+        checkNotNull(resolver.openInputStream(uri)).use { readText(it, limit) }
+
+    private fun readText(input: InputStream, limit: Int): String {
+        val bytes = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(1024)
+        while (true) {
+            val size = input.read(buffer)
+            if (size < 0) break
+            check(bytes.size() + size <= limit)
+            bytes.write(buffer, 0, size)
         }
+        return bytes.toString("UTF-8")
+    }
 
     private fun freeze(origin: String): JSONObject {
         val key = "usb-batch|$origin"
@@ -190,6 +247,8 @@ internal class UsbArchiveDocuments(
     }
 
     companion object {
+        private const val MAX_ENVELOPE = 8192
+        private const val MAX_PROOF = 10 * 1024 * 1024
         private const val DIRECTORY = DocumentsContract.Document.MIME_TYPE_DIR
         private val DATE = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
     }

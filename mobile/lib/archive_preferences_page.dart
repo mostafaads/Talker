@@ -21,6 +21,7 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
   late Future<ArchiveTransferPreferences?> _preferences = _load();
   late final Future<int?> _eligible = _countEligibleReceipts();
   late Future<String?> _desktopFingerprint = _loadDesktopFingerprint();
+  late Future<int?> _savedReturn = _loadSavedReturn();
   bool _saving = false;
 
   Future<int?> _countEligibleReceipts() async {
@@ -177,15 +178,23 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
         {'origin': origin},
       );
       if (data == null || !mounted) return;
-      final batch = UsbArchiveBatch.fromJson(data['batch'] as String);
-      final valid = await batch.verifyReturnedReceipts(
-        files: Map<String, String>.from(data['files'] as Map),
-        trustedKeyId: data['keyId'] as String,
-        trustedPublicKey: base64Decode(data['publicKey'] as String),
-        channel: widget.channel,
-      );
-      if (!valid) throw const FormatException('Unverified USB return');
+      final batch = await _verifiedBatch(data);
+      if (batch == null) throw const FormatException('Unverified USB return');
+      if (!mounted) return;
+      final saved = await widget.channel
+          .invokeMethod<bool>('saveUsbVerifiedReturn', {
+            'origin': origin,
+            'batchId': batch.id,
+            'keyId': data['keyId'],
+            'files': data['files'],
+          });
+      if (saved != true) {
+        throw const FormatException('Could not save the USB return');
+      }
       if (mounted) {
+        setState(() {
+          _savedReturn = Future.value(batch.members.length);
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -207,6 +216,27 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<int?> _loadSavedReturn() async {
+    final origin = widget.origin;
+    if (origin == null) return null;
+    final data = await widget.channel.invokeMapMethod<String, Object?>(
+      'loadUsbSavedReturn',
+      {'origin': origin},
+    );
+    return data == null ? null : (await _verifiedBatch(data))?.members.length;
+  }
+
+  Future<UsbArchiveBatch?> _verifiedBatch(Map<String, Object?> data) async {
+    final batch = UsbArchiveBatch.fromJson(data['batch'] as String);
+    final valid = await batch.verifyReturnedReceipts(
+      files: Map<String, String>.from(data['files'] as Map),
+      trustedKeyId: data['keyId'] as String,
+      trustedPublicKey: base64Decode(data['publicKey'] as String),
+      channel: widget.channel,
+    );
+    return valid ? batch : null;
   }
 
   Future<void> _prepareUsbFolder() async {
@@ -369,6 +399,19 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                           label: const Text('Verify USB return folder'),
                         )
                       : const SizedBox.shrink(),
+                ),
+              if (widget.origin != null)
+                FutureBuilder(
+                  future: _savedReturn,
+                  builder: (context, snapshot) {
+                    final count = snapshot.data;
+                    if (count == null) return const SizedBox.shrink();
+                    return Text(
+                      count == 1
+                          ? '1 desktop receipt verified'
+                          : '$count desktop receipts verified',
+                    );
+                  },
                 ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

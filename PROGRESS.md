@@ -250,3 +250,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Archive settings can open a local return folder. Android reads the expected filenames from the privately frozen batch, uses its pinned desktop identity, and accepts the return only when every signature and manifest agrees.
 - Flutter analysis, 37 Flutter tests, the debug build and the focused receipt tests passed. On the isolated physical Galaxy S9, a partial return failed and the two signed Windows confirmations passed. The originals were checked byte for byte after return verification. The complete test used a physical USB copy and local Windows import.
 - The current flow reports verification without removing files. Durable proof across restarts, explicit cleanup, ledger bundle staging and scheduled wireless execution remain follow-up work.
+
+## 2026-12-02 · Keep signed USB confirmation across restart
+
+- Android stores a complete verified return in private storage using an atomic write. The proof is bound to the current frozen batch and its pinned signer. Archive settings reverifies every saved signature and manifest before reporting that the desktop confirmed the batch.
+- Flutter analysis, 38 Flutter tests and the Android debug build passed. The isolated physical Galaxy S9 accepted two signed receipts, saved them privately, and continued to show two verified confirmations after force-stop and relaunch. Existing sources remain protected.
