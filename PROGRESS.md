@@ -130,3 +130,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - The physical Galaxy S9 recorded a full synthetic reversal once against the original approved purchase.
 - The transfer run exposed an unsupported valU option in the debug app. Android now offers synthetic transfer legs only for approved NBE sources, follows the backend's provider rule, and allows an invalid saved pair to be reviewed again.
 - Flutter analysis and all 27 tests passed. On Android 0.14.3, the S9 recovered the old queued pair, excluded the same-account incoming candidate, and combined two distinct approved accounts into one transfer with two canonical evidence links.
+
+## 2026-12-02 · Refresh an open Cash flow statement after sync
+
+- The Android 16 desktop verification in PR #42 found an open statement that briefly retained an older view after the new payment reached the local cache. Cash flow now reloads when the completed statement page commits.
+- Flutter analysis and all 28 Flutter tests passed. The 0.14.4 debug APK signature verified for API 28. On the physical Galaxy S9, a synthetic payment added on the desktop appeared in the open Money in total after the next foreground sync without tapping Refresh or reopening the page.

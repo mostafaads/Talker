@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
@@ -20,6 +21,7 @@ class CashFlowPage extends StatefulWidget {
   const CashFlowPage({
     super.key,
     required this.store,
+    required this.statementRevision,
     required this.outbox,
     required this.endpoint,
     required this.period,
@@ -28,6 +30,7 @@ class CashFlowPage extends StatefulWidget {
   });
 
   final AndroidCashFlow store;
+  final ValueListenable<int> statementRevision;
   final Outbox outbox;
   final Uri? endpoint;
   final SpendingPeriod period;
@@ -43,6 +46,30 @@ class _CashFlowPageState extends State<CashFlowPage> {
   late SpendingRange _range = widget.range;
   late Future<_Statement> _statement = _load();
   bool _refreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.statementRevision.addListener(_statementChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.statementRevision.removeListener(_statementChanged);
+    super.dispose();
+  }
+
+  void _statementChanged() {
+    if (_refreshing) return;
+    _reloadStatement();
+  }
+
+  void _reloadStatement() {
+    final next = _load();
+    setState(() {
+      _statement = next;
+    });
+  }
 
   Future<_Statement> _load() async {
     final origin = widget.endpoint?.origin;
@@ -71,7 +98,7 @@ class _CashFlowPageState extends State<CashFlowPage> {
           _IncomeForm(sources: sources, store: widget.store, endpoint: origin),
     );
     if (saved != true || !mounted) return;
-    setState(() => _statement = _load());
+    _reloadStatement();
     unawaited(_refresh());
   }
 
