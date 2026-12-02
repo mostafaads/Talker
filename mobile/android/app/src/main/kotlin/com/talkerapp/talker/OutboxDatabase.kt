@@ -174,8 +174,8 @@ internal class OutboxDatabase(context: Context) :
                  WHEN outbox.id IS NOT NULL THEN 'queued'
                  ELSE ledger.status END
         FROM ledger LEFT JOIN outbox ON outbox.id = ledger.event_id
-        WHERE (? IS NULL OR ledger.desktop_endpoint = ?)
-        """.trimIndent(), arrayOf(endpoint, endpoint),
+        WHERE ${if (endpoint == null) "1" else "ledger.desktop_endpoint = ?"}
+        """.trimIndent(), endpoint?.let { arrayOf(it) },
     ).use { rows ->
         buildList {
             while (rows.moveToNext()) {
