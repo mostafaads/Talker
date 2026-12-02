@@ -1,0 +1,25 @@
+{
+  "enrollment_id": "99999999-9999-4999-8999-999999999999",
+  "request": {
+    "provider": "valu",
+    "channel": "sms"
+  },
+  "ack": {
+    "enrollment_id": "99999999-9999-4999-8999-999999999999",
+    "status": "pending"
+  },
+  "pending": {
+    "enrollment_id": "99999999-9999-4999-8999-999999999999",
+    "provider": "valu",
+    "channel": "sms",
+    "status": "pending",
+    "binding": null
+  },
+  "revoked": {
+    "enrollment_id": "99999999-9999-4999-8999-999999999999",
+    "provider": "valu",
+    "channel": "sms",
+    "status": "revoked",
+    "binding": null
+  }
+}

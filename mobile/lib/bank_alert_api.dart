@@ -7,6 +7,8 @@ import 'sync.dart' show desktopEndpoint;
 
 typedef BankAlertState = ({String status, List<String> matches});
 
+typedef BankEnrollment = ({String status, String? sourceId, String? accountId});
+
 class BankAlertError implements Exception {
   const BankAlertError(this.message, {this.reviewAgain = false});
   final String message;
@@ -59,6 +61,61 @@ class BankAlertApi {
     return expected;
   }
 
+  Future<void> requestEnrollment(String id, String provider) async {
+    final reply = await _request('PUT', '/v1/bank-source-enrollments/$id', {
+      'provider': provider,
+      'channel': 'sms',
+    });
+    if (reply['enrollment_id'] != id || reply['status'] != 'pending') {
+      throw const FormatException('Invalid source enrollment acknowledgement');
+    }
+  }
+
+  Future<BankEnrollment> loadEnrollment(String id, String provider) async {
+    final reply = await _request('GET', '/v1/bank-source-enrollments/$id');
+    final status = reply['status'];
+    final binding = reply['binding'];
+    if (reply['enrollment_id'] != id ||
+        reply['provider'] != provider ||
+        reply['channel'] != 'sms' ||
+        !const {'pending', 'active', 'revoked'}.contains(status) ||
+        (status == 'active'
+            ? binding is! Map ||
+                  !_isUuid(binding['source_id']) ||
+                  !_isUuid(binding['account_id'])
+            : binding != null)) {
+      throw const FormatException('Invalid source enrollment state');
+    }
+    return (
+      status: status as String,
+      sourceId: binding is Map ? binding['source_id'] as String : null,
+      accountId: binding is Map ? binding['account_id'] as String : null,
+    );
+  }
+
+  Future<String> reconcile(String id, Map body) async {
+    final reply = await _request('PUT', '/v1/bank-reconciliation/$id', body);
+    final transfer = body['action'] == 'confirm_transfer';
+    final expected = transfer
+        ? [body['debit_evidence_id'], body['credit_evidence_id']]
+        : [body['evidence_id']];
+    final evidence = reply['evidence_ids'];
+    if (reply['decision_id'] != id ||
+        reply['action'] != body['action'] ||
+        reply['kind'] != (transfer ? 'transfer' : 'refund') ||
+        !_isUuid(reply['transaction_id']) ||
+        evidence is! List ||
+        evidence.length != expected.length ||
+        !expected.every(evidence.contains)) {
+      throw const FormatException(
+        'Invalid bank reconciliation acknowledgement',
+      );
+    }
+    return reply['transaction_id'] as String;
+  }
+
+  bool _isUuid(Object? value) => value is String && ledgerUuid.hasMatch(value);
+
   Future<Map> _request(String method, String path, [Map? body]) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     Future<Map> exchange() async {
@@ -102,6 +159,20 @@ class BankAlertApi {
           const BankAlertError(
             'The alert changed on the desktop. Reload and review it again.',
             reviewAgain: true,
+          ),
+        (400, 'invalid_bank_reconciliation') ||
+        (
+          409,
+          'bank_reconciliation_mismatch' ||
+              'bank_reconciliation_ownership_unconfirmed' ||
+              'bank_reconciliation_id_conflict',
+        ) => const BankAlertError(
+          'Check the original expense, the alert date, and the approved bank sources before trying again.',
+          reviewAgain: true,
+        ),
+        (404, _) when path.startsWith('/v1/bank-source-enrollments/') =>
+          const BankAlertError(
+            'Bank source enrollment is unavailable. Check with the desktop.',
           ),
         (404, _) => const BankAlertError(
           'Bank-alert review is unavailable on this desktop.',

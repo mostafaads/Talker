@@ -21,3 +21,9 @@
 
 - Store the approved receipt envelope and optional link decision together, scoped to the configured desktop origin. Freeze the payload and stable decision ID before any network request. Record the candidate acknowledgement before dispatching the link.
 - Send only the approved review fields and evidence metadata. OCR text and images remain outside this exchange. Receipt backup is a separate action.
+
+## 2026-12-02 · Android bank source approval and reconciliation
+
+- Keep source approval on the desktop. Android stores a pending enrollment ID before the first request and refreshes its state with the same ID. Opaque bindings are returned after approval and cleared from cached enrollment state when revoked.
+- Keep synthetic alert and reconciliation rows scoped to the desktop origin in the existing private review store. Freeze the decision ID, target and UTC instant before sending. A transfer's outgoing row owns the decision and reserves its paired incoming alert until the review is resolved.
+- Use the shared synthetic date and timestamp in the debug flow. Reversals project as refunds and paired internal transfers remain separate from income and spending. Canonical results arrive through the existing desktop feed.
