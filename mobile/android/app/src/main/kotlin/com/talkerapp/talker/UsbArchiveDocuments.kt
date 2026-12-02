@@ -87,6 +87,9 @@ internal class UsbArchiveDocuments(
             .put("type", "talker.usb.batch.v1")
             .put("batch_id", UUID.randomUUID().toString())
             .put("members", members)
+        preferences.getString("usb-active-key|$origin", null)?.let {
+            changes.putString("usb-batch-key|$origin", it)
+        }
         check(changes.putString(key, batch.toString()).commit())
         return batch
     }

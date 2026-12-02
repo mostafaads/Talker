@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +51,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Talker Archive synthetic'), findsOneWidget);
       expect(prepares, 2);
+    },
+  );
+
+  testWidgets(
+    'pairing only pins a checked fingerprint after explicit confirmation',
+    (tester) async {
+      const channel = MethodChannel('test.talker/usb-pairing');
+      const origin = 'https://fixture.example.test';
+      final fixture = File(
+        '../tests/fixtures/usb_desktop_identity.json',
+      ).readAsStringSync();
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? pinned;
+      var confirmations = 0;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'archivePreferences':
+            return {'startMinute': -1, 'endMinute': -1, 'mobileData': false};
+          case 'approvedArchiveCandidates':
+            return [];
+          case 'usbDesktopFingerprint':
+            return pinned;
+          case 'chooseUsbDesktopIdentity':
+            return fixture;
+          case 'validateUsbDesktopIdentity':
+            return true;
+          case 'confirmUsbDesktopIdentity':
+            expectSync(call.arguments['origin'], origin);
+            pinned = call.arguments['keyId'] as String;
+            confirmations++;
+            return true;
+          default:
+            throw StateError(call.method);
+        }
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ArchivePreferencesPage(channel: channel, origin: origin),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final pair = find.text('Pair USB desktop identity');
+      await tester.ensureVisible(pair);
+      await tester.tap(pair);
+      await tester.pumpAndSettle();
+      expect(find.text('Compare desktop fingerprint'), findsOneWidget);
+      expect(confirmations, 0);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(confirmations, 0);
+      await tester.tap(pair);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fingerprint matches'));
+      await tester.pumpAndSettle();
+      expect(confirmations, 1);
+      expect(pinned, hasLength(64));
     },
   );
 }

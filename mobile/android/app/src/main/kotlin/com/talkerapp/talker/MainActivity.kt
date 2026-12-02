@@ -34,6 +34,7 @@ class MainActivity : FlutterActivity() {
     private var reviewChannel: MethodChannel? = null
     private val usbArchive by lazy { UsbArchiveDocuments(contentResolver, backupPreferences, receipts) }
     private var pendingUsbArchive: Pair<String, MethodChannel.Result>? = null
+    private var pendingUsbIdentity: MethodChannel.Result? = null
     private var takingPhoto = false
     private var galleryCaptureKind: String? = null
     private var importingPhoto = false
@@ -84,6 +85,34 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == LedgerDocuments.REQUEST) {
             ledgerDocuments.finish(resultCode, data?.data)
+            return
+        }
+        if (requestCode == USB_IDENTITY_REQUEST) {
+            val result = pendingUsbIdentity ?: return
+            pendingUsbIdentity = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+                return
+            }
+            receiptWorker.execute {
+                try {
+                    val text = checkNotNull(contentResolver.openInputStream(uri)).use { input ->
+                        val bytes = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(1024)
+                        while (true) {
+                            val size = input.read(buffer)
+                            if (size < 0) break
+                            check(bytes.size() + size <= 4096)
+                            bytes.write(buffer, 0, size)
+                        }
+                        bytes.toString("UTF-8")
+                    }
+                    runOnUiThread { result.success(text) }
+                } catch (_: Exception) {
+                    runOnUiThread { result.error("USB_IDENTITY", "Could not read the desktop identity", null) }
+                }
+            }
             return
         }
         if (requestCode == USB_ARCHIVE_REQUEST) {
@@ -287,6 +316,44 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.success(pending) }
                         } catch (_: Exception) {
                             runOnUiThread { result.error("RECEIPTS", "Could not read the inbox", null) }
+                        }
+                    }
+                    "chooseUsbDesktopIdentity" -> {
+                        try {
+                            check(pendingUsbIdentity == null)
+                            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivityForResult(picker, USB_IDENTITY_REQUEST)
+                            pendingUsbIdentity = result
+                        } catch (_: Exception) {
+                            result.error("USB_IDENTITY", "Could not choose the desktop identity", null)
+                        }
+                    }
+                    "usbDesktopFingerprint" -> result.success(
+                        backupPreferences.getString("usb-active-key|${call.argument<String>("origin")}", null),
+                    )
+                    "validateUsbDesktopIdentity", "confirmUsbDesktopIdentity" -> receiptWorker.execute {
+                        try {
+                            val key = checkNotNull(call.argument<ByteArray>("publicKey"))
+                            val id = checkNotNull(call.argument<String>("keyId"))
+                            val valid = UsbArchiveSignature.isIdentity(key, id)
+                            val accepted = if (!valid || call.method == "validateUsbDesktopIdentity") valid else {
+                                val origin = checkNotNull(call.argument<String>("origin"))
+                                val edit = backupPreferences.edit()
+                                    .putString("usb-key|$origin|$id", android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP))
+                                    .putString("usb-active-key|$origin", id)
+                                if (backupPreferences.contains("usb-batch|$origin") &&
+                                    !backupPreferences.contains("usb-batch-key|$origin")
+                                ) edit.putString("usb-batch-key|$origin", id)
+                                edit.commit()
+                            }
+                            runOnUiThread { result.success(accepted) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("USB_IDENTITY", "Could not verify the desktop identity", null) }
                         }
                     }
                     "verifyUsbArchiveSignature" -> {
@@ -582,6 +649,7 @@ class MainActivity : FlutterActivity() {
         private const val CAMERA_REQUEST = 418
         private const val GALLERY_REQUEST = 420
         private const val USB_ARCHIVE_REQUEST = 421
+        private const val USB_IDENTITY_REQUEST = 422
         private const val GALLERY_KIND = "talker.gallery.kind"
         private const val CAMERA_GRANT =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'archive_retention.dart';
+import 'usb_desktop_identity.dart';
 
 class ArchivePreferencesPage extends StatefulWidget {
   const ArchivePreferencesPage({super.key, required this.channel, this.origin});
@@ -16,6 +17,7 @@ class ArchivePreferencesPage extends StatefulWidget {
 class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
   late Future<ArchiveTransferPreferences?> _preferences = _load();
   late final Future<int?> _eligible = _countEligibleReceipts();
+  late Future<String?> _desktopFingerprint = _loadDesktopFingerprint();
   bool _saving = false;
 
   Future<int?> _countEligibleReceipts() async {
@@ -73,6 +75,88 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
           const SnackBar(
             content: Text('Could not save the archive preference'),
           ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<String?> _loadDesktopFingerprint() {
+    final origin = widget.origin;
+    if (origin == null) return Future.value(null);
+    return widget.channel.invokeMethod<String>('usbDesktopFingerprint', {
+      'origin': origin,
+    });
+  }
+
+  Future<void> _pairDesktop() async {
+    final origin = widget.origin;
+    if (_saving || origin == null) return;
+    setState(() => _saving = true);
+    try {
+      final text = await widget.channel.invokeMethod<String>(
+        'chooseUsbDesktopIdentity',
+      );
+      if (text == null || !mounted) return;
+      final identity = UsbDesktopIdentity.parse(text);
+      if (identity == null) throw PlatformException(code: 'USB_IDENTITY');
+      final values = {
+        'origin': origin,
+        'keyId': identity.keyId,
+        'publicKey': identity.publicKey,
+      };
+      final valid = await widget.channel.invokeMethod<bool>(
+        'validateUsbDesktopIdentity',
+        values,
+      );
+      if (valid != true) throw PlatformException(code: 'USB_IDENTITY');
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Compare desktop fingerprint'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Compare all 16 groups with the fingerprint shown on your desktop.',
+              ),
+              const SizedBox(height: 12),
+              SelectableText(identity.fingerprint),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Fingerprint matches'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      if (await widget.channel.invokeMethod<bool>(
+            'confirmUsbDesktopIdentity',
+            values,
+          ) !=
+          true) {
+        throw PlatformException(code: 'USB_IDENTITY');
+      }
+      if (mounted) {
+        final next = _loadDesktopFingerprint();
+        setState(() {
+          _desktopFingerprint = next;
+        });
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not pair this desktop identity')),
         );
       }
     } finally {
@@ -213,6 +297,23 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                   );
                 },
               ),
+              if (widget.origin != null)
+                FutureBuilder(
+                  future: _desktopFingerprint,
+                  builder: (context, snapshot) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Pair USB desktop identity'),
+                    subtitle: snapshot.data == null
+                        ? null
+                        : Text(
+                            UsbDesktopIdentity.formatFingerprint(
+                              snapshot.data!,
+                            ),
+                          ),
+                    trailing: const Icon(Icons.verified_user_outlined),
+                    onTap: _saving ? null : _pairDesktop,
+                  ),
+                ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Allow mobile data for backups'),

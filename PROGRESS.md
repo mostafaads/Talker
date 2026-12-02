@@ -236,5 +236,11 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 ## 2026-12-02 · Stage an Android receipt batch for USB copy
 
 - Added Prepare USB folder in Archive settings. Android freezes the selected desktop's eligible receipt manifests, writes a copy into a local folder chosen through Android storage, checks each payload size and hash, and publishes the batch index last. The existing receipt files stay in private storage. A retry uses the same frozen batch and member IDs.
-- Flutter analysis and 35 tests passed. On an isolated Galaxy S9 build, two old synced receipts qualified while a recent receipt and a queued review stayed out. A deliberately damaged synthetic source stopped publication of a complete index. After restoring the synthetic bytes, copied the finished folder over USB and checked every file and all original private copies.
+- Flutter analysis and 35 tests passed. On an isolated Galaxy S9 build, two old synced receipts qualified while a recent receipt and a queued review stayed out. A truncated synthetic source stopped publication of a complete index. After restoring the synthetic bytes, copied the finished folder over USB and checked every file and all original private copies.
 - Imported that physical S9 batch with the Windows operator command, then verified two signed confirmations against its exact manifests. Android's pairing confirmation and import of the returned receipts are separate follow-up work.
+
+## 2026-12-02 · Confirm a desktop identity on Android
+
+- Archive settings can read the desktop's public-only identity file locally. Android checks P-256 and the fingerprint before showing all 16 groups. The app pins the origin-scoped identity only after explicit confirmation. Existing batch pins survive later changes to the selected key.
+- Flutter analysis, 37 tests and the isolated debug build passed. The physical S9 displayed the fingerprint matching the Windows signer, stored nothing on cancellation, and pinned the matching signer to the test batch after confirmation.
+- Signed receipt import, ledger bundle staging and scheduled wireless execution are separate follow-up work.
