@@ -119,3 +119,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Sync now saves the valid desktop origin in private Android settings. Talker restores that origin on startup so the matching saved data is available even while the desktop is down. The bearer token remains in memory and has to be entered again for authenticated sync after a restart.
 - Flutter analysis, 26 Flutter tests, the 0.14.1 debug build and API 28 signature verification passed. On the physical Galaxy S9, disconnected USB forwarding and restarted Talker. Cash flow opened the same cached statement with its synthetic EGP 1,234.56 income without address entry. The stored settings contained only the origin and the token field was empty.
+
+## 2026-12-02 · Income grouped by source
+
+- Cash flow lists the confirmed income from each reusable source for the selected Cairo period. Amounts appear under their original currency. Multiple payments from the same source in one currency add to its subtotal.
+- Flutter analysis, all 26 tests, the 0.14.2 APK and API 28 signature verification passed. On the Galaxy S9, two synthetic EGP payments combined under their source, a USD payment appeared separately, and a November payment was excluded from the December view.

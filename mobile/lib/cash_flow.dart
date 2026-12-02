@@ -38,6 +38,8 @@ class CashFlowRecord {
   final int amount;
   final Map<String, Object?> data;
 
+  String? get incomeSourceId => data['income_source_id'] as String?;
+
   static CashFlowKind _kind(Object? value) => switch (value) {
     'expense' => CashFlowKind.expense,
     'income' => CashFlowKind.income,
@@ -90,6 +92,15 @@ class CashFlowSummary {
             ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)) {
     final synced = records.map((entry) => entry.eventId).toSet();
     for (final entry in entries) {
+      if (entry.kind == CashFlowKind.income) {
+        final source = entry.incomeSourceId!;
+        final amounts = incomeBySource.putIfAbsent(entry.currency, () => {});
+        amounts.update(
+          source,
+          (total) => total + entry.amount,
+          ifAbsent: () => entry.amount,
+        );
+      }
       final current = totals[entry.currency] ?? _zero;
       totals[entry.currency] = (
         moneyIn:
@@ -138,4 +149,5 @@ class CashFlowSummary {
   );
   final List<CashFlowRecord> entries;
   final Map<String, CashFlowTotals> totals = {};
+  final Map<String, Map<String, int>> incomeBySource = {};
 }

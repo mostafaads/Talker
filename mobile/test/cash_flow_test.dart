@@ -130,6 +130,33 @@ void main() {
         blocked: 0,
       ));
       expect(summary.totals['USD']?.moneyIn, 12500);
+      final sources = contract['income_sources'] as List;
+      expect(summary.incomeBySource, {
+        'EGP': {sources[0]['source_id']: 100000},
+        'USD': {sources[1]['source_id']: 12500},
+      });
+      final salary = store.records.values.firstWhere(
+        (entry) => entry.incomeSourceId == sources[0]['source_id'],
+      );
+      final samePeriod = CashFlowRecord.fromMap({
+        ...salary.data,
+        'event_id': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        'transaction_id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+        'amount_minor': 5000,
+      });
+      final outOfPeriod = CashFlowRecord.fromMap({
+        ...salary.data,
+        'event_id': 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        'transaction_id': 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        'occurred_at': '2026-11-30T22:00:00Z',
+      });
+      final grouped = CashFlowSummary(
+        [salary, samePeriod, outOfPeriod],
+        const [],
+        SpendingRange(DateTime.utc(2026, 11, 30), DateTime.utc(2026, 11, 30)),
+      );
+      expect(grouped.incomeBySource['EGP'], {sources[0]['source_id']: 105000});
+
       expect(
         summary.entries.where((row) => row.kind == CashFlowKind.transfer),
         hasLength(1),

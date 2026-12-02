@@ -152,6 +152,9 @@ class _CashFlowPageState extends State<CashFlowPage> {
             _range,
           );
           final currencies = summary.totals.keys.toList()..sort();
+          final sourceLabels = {
+            for (final source in statement.sources) source.id: source.label,
+          };
           final confirmed = statement.entries
               .map((entry) => entry.eventId)
               .toSet();
@@ -207,6 +210,19 @@ class _CashFlowPageState extends State<CashFlowPage> {
                     complete: statement.complete,
                   ),
                 ),
+              if (summary.incomeBySource.isNotEmpty) ...[
+                Text('Income by source', style: text.titleLarge),
+                for (final currency in currencies)
+                  if (summary.incomeBySource[currency] case final amounts?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _IncomeBreakdown(
+                        currency: currency,
+                        amounts: amounts,
+                        sourceLabels: sourceLabels,
+                      ),
+                    ),
+              ],
               if (pending.isNotEmpty) ...[
                 Text('Pending income', style: text.titleLarge),
                 for (final entry in pending)
@@ -247,6 +263,55 @@ class _CashFlowPageState extends State<CashFlowPage> {
     CashFlowKind.refund => 'Refund',
     CashFlowKind.transfer => 'Transfer',
   };
+}
+
+class _IncomeBreakdown extends StatelessWidget {
+  const _IncomeBreakdown({
+    required this.currency,
+    required this.amounts,
+    required this.sourceLabels,
+  });
+
+  final String currency;
+  final Map<String, int> amounts;
+  final Map<String, String> sourceLabels;
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = amounts.entries.toList()
+      ..sort((a, b) {
+        final byAmount = b.value.compareTo(a.value);
+        return byAmount == 0 ? a.key.compareTo(b.key) : byAmount;
+      });
+    return TalkerPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(currency, style: Theme.of(context).textTheme.titleMedium),
+          for (final entry in sorted)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      sourceLabels[entry.key] ?? 'Unavailable source name',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      displayAmount(currency, entry.value),
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CurrencyStatement extends StatelessWidget {
