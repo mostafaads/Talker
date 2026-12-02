@@ -26,4 +26,18 @@ python -m desktop.ledger_archive --folder C:/TalkerStaging/example-ledger --ledg
 
 The command checks the bundle hash and opens the canonical stores read-only. Every listed row must have a synced source event and confirmed transaction. The fields and all links must match the current stores. The command archives the original bytes and prints the durable receipt. A retry with identical bytes and the same matching canonical records returns the existing receipt. Invalid bundles produce no receipt and leave the copied source and live rows in place.
 
-The receipt confirms durable storage of those bytes. The phone keeps its local index and protected ledger data while the ledger-specific confirmation and cleanup workflow is developed.
+## Signed ledger acknowledgement returned by USB
+
+Return a separate file named `ledger-acknowledgement.json`. The outer JSON object contains exactly `payload_b64` and `signature_b64`, both standard padded Base64 without whitespace. The decoded payload is UTF-8 JSON containing exactly these fields.
+
+| Field | Value |
+| --- | --- |
+| `type` | `talker.usb.ledger.ack.v1` |
+| `key_id` | SHA-256 lowercase hex fingerprint of the previously paired desktop P-256 SPKI |
+| `bundle_id` | The phone's archived ledger bundle ID, equal to the receipt manifest's `evidence_id` |
+| `transaction_ids` | Every transaction ID in the bundle, sorted and unique |
+| `receipt` | The durable archive receipt with its original manifest and UTC `verified_at` |
+
+Sign the ASCII text `Talker USB ledger acknowledgement v1` followed by one LF and the exact decoded payload bytes. Use P-256 with SHA-256 and the ASN.1 DER encoding of the ECDSA signature. The phone verifies these exact bytes using its previously paired public key and this ledger-specific domain. It checks the type, signer, bundle ID, complete expected membership and all four fields of its frozen manifest. The manifest hash commits to the original bundle, including all record and evidence fields. An existing photo receipt uses a different type and signature domain and is invalid for confirming a ledger bundle.
+
+The [public-only synthetic acknowledgement fixture](tests/fixtures/ledger_archive_acknowledgement.json) contains `desktop_identity` and `acknowledgement` for test setup. Only the acknowledgement envelope goes into the return file. Its manifest matches the synthetic ledger bundle fixture. Replay preserves the signed claims and original archive verification time. ECDSA may produce a different valid signature for the same claims. Retain the phone's ledger index and protected source until its ledger-specific confirmation and cleanup flow is implemented and verified.
