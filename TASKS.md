@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop**: [Serve approved receipt session analysis](https://github.com/mostafaads/Talker/issues/91). Follow the acceptance checks for authenticated receipt analysis.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-segment-overlap`. [Assemble overlapping receipt segments](https://github.com/mostafaads/Talker/issues/88) for local review.
