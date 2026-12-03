@@ -103,3 +103,9 @@
 
 - Give Talker and Camera separate tap targets in one row. The camera target uses the existing private capture flow directly and the in-app camera remains available. Use a non-exported entry activity for the camera shortcut.
 - Make desktop wide and close suggestions advisory. Respect optional manual labels and show uncertain assignments in receipt review.
+
+## Approved receipt session text
+
+- The home-screen widget has two targets. The Apps screen keeps the existing single Talker icon and standard launch behavior.
+- Recognize the included images locally and show editable redacted text before approval. If typing introduces sensitive text caught by the filter, show the changed version and require another approval. Keep image bytes on the phone.
+- Use the existing authenticated analysis route. Read the returned item suggestions, original currency, differences and uncertain roles as a draft. Preserve the current screen's edits on connection failure. A durable retry queue is a separate task.

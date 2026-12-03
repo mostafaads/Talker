@@ -296,3 +296,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - The widget offers one tap target to open Talker and another to launch the existing receipt camera with its private capture session. The target size is one row and two columns. An interrupted local photo routes back to Review for retry before opening the camera again.
 - Flutter analysis, 46 tests and both Android debug APK builds passed. Desktop automatic wide and close suggestions were assigned in issue #97.
 - The isolated Galaxy S9 launcher reported two columns by one row. Talker opened the app and Camera opened the system camera in one tap. Canceling returned to active receipt review, and the in-app camera button still opened the camera. No photograph was taken.
+
+## Approve receipt text before asking the desktop
+
+- Receipt groups can preview the text for included photos. The phone trims recognized contact and payment fields and lets the owner edit the remaining text. The desktop receives an authenticated text-only request after explicit approval. The response displays the receipt draft, category suggestions, uncertain wide or close views, and possible reconciliation changes.
+- Flutter analysis and all 49 Flutter tests passed. Tests cover Arabic and English payment or contact redaction, another review after post-edit redaction, and a text-only HTTP request with response identity checks. Automatic retries after closing the app remain follow-up work.
+- The normal and isolated Android debug builds passed. The Android client read the real Windows analyzer's synthetic EUR draft and automatic view suggestions over loopback.

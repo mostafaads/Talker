@@ -6,8 +6,9 @@
 - [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
 - [x] Label wide and close views, exclude and restore photos, and split a second receipt within the local session review.
 - [x] Add the Android home-screen widget with separate Talker and Camera buttons. Keep the in-app camera button.
-- [ ] Add a continuous receipt-camera preview and opted-in screenshot sessions. Connect the approved local text request to [desktop analysis](https://github.com/mostafaads/Talker/pull/93).
-- [ ] Suggest wide views and close-ups in the desktop draft and offer the phone's manual labels as optional overrides. [Desktop photo roles](https://github.com/mostafaads/Talker/issues/97)
+- [x] Preview and explicitly approve redacted local receipt text before running [desktop analysis](https://github.com/mostafaads/Talker/pull/99). Show the draft and uncertain view suggestions without posting a purchase.
+- [ ] Store approved requests privately for automatic retry after outages or restart.
+- [ ] Add a continuous receipt-camera preview and opted-in screenshot sessions.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 

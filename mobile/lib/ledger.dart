@@ -35,7 +35,7 @@ String _formatAmount(String currency, int minor) {
 }
 
 String displayAmount(String currency, int minor) =>
-    currency == 'EGP' || currency == 'USD'
+    currency == 'EGP' || currency == 'USD' || currency == 'EUR'
     ? _formatAmount(currency, minor)
     : '$currency $minor minor units';
 

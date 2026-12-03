@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'app_theme.dart';
 import 'archive_preferences_page.dart';
 import 'ledger.dart';
+import 'receipt_analysis_api.dart';
+import 'receipt_analysis_page.dart';
 import 'receipt_approval_page.dart';
 import 'receipt_backup_page.dart';
 import 'receipt_screening.dart';
@@ -113,6 +115,46 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _reviewSessionText(String session, List<_CaptureRow> items) {
+    final selected = items
+        .where(
+          (row) =>
+              row.item['sessionId'] == session &&
+              row.item['receiptExcluded'] != true,
+        )
+        .toList();
+    if (selected.isEmpty ||
+        selected.length > ReceiptAnalysisApi.maxSegments ||
+        selected.any((row) => row.item['path'] == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose up to 12 included photos with local copies.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReceiptAnalysisPage(
+          channel: receiptChannel,
+          session: session,
+          source: selected.first.item['captureKind'] == 'screenshot'
+              ? 'screenshot'
+              : 'camera_photo',
+          photos: [
+            for (final row in selected)
+              (
+                id: row.item['id'] as String,
+                view: row.item['receiptView'] as String? ?? 'auto',
+              ),
+          ],
+          endpoint: widget.backupEndpoint,
+          token: widget.backupToken,
+        ),
+      ),
+    );
   }
 
   Future<void> _cameraAction(bool retry) async {
@@ -316,14 +358,29 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (row.sessionCount case final count?)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            count == 1
-                                ? 'Receipt session · 1 photo'
-                                : 'Receipt session · $count photos',
-                            style: text.titleSmall,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                count == 1
+                                    ? 'Receipt session · 1 photo'
+                                    : 'Receipt session · $count photos',
+                                style: text.titleSmall,
+                              ),
+                            ),
+                            if (row.canReview)
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _reviewSessionText(
+                                        item['sessionId'] as String,
+                                        items,
+                                      ),
+                                child: const Text('Review text for desktop'),
+                              ),
+                          ],
                         ),
                       _ReceiptTile(
                         id: item['id'] as String,
@@ -362,6 +419,7 @@ typedef _CaptureRow = ({
   Map<Object?, Object?> item,
   int? sessionCount,
   int? position,
+  bool canReview,
 });
 
 List<_CaptureRow> _captureOrder(List<Map<Object?, Object?>> items) {
@@ -375,7 +433,12 @@ List<_CaptureRow> _captureOrder(List<Map<Object?, Object?>> items) {
   for (final item in items) {
     final id = item['sessionId'] as String?;
     if (id == null) {
-      rows.add((item: item, sessionCount: null, position: null));
+      rows.add((
+        item: item,
+        sessionCount: null,
+        position: null,
+        canReview: false,
+      ));
     } else if (sessions.remove(id) case final group?) {
       group.sort(
         (a, b) =>
@@ -386,6 +449,12 @@ List<_CaptureRow> _captureOrder(List<Map<Object?, Object?>> items) {
           item: group[index],
           sessionCount: index == 0 ? group.length : null,
           position: index + 1,
+          canReview:
+              index == 0 &&
+              group.any(
+                (item) =>
+                    item['path'] != null && item['receiptExcluded'] != true,
+              ),
         ));
       }
     }
