@@ -40,3 +40,13 @@ For a category summary over confirmed expenses, select the canonical expense row
 The per-transaction lookup exposes the approved decision. The shared `expense_category_contributions` SQL view supplies category summaries with the replacement amounts and original `occurred_at` for Cairo date filtering. It projects confirmed expenses. Existing cash-flow, refund and export behavior stays on the existing routes.
 
 The [synthetic exchange fixture](tests/fixtures/receipt_spending_splits.json) covers the original expense, the complete split, an exact replay, conflicting reuse, invalid currency and sum, and totals for split and unsplit expenses in separate currencies.
+
+## Rehearse receipt review and splits on Windows
+
+The review branch combines automatic-role commit `b4916d8` from [PR #99](https://github.com/mostafaads/Talker/pull/99) and approved-split commit `2d6f7ad` from [PR #96](https://github.com/mostafaads/Talker/pull/96). Run the combined synthetic test from the checkout root.
+
+```powershell
+python -m unittest discover -s tests -p test_receipt_spending_splits.py -k combined_receipt_review -v
+```
+
+The test uses temporary databases and the loopback listener. It reviews one approved text session with automatic and manual roles, preserves distinct repeated purchases, and checks an ambiguous view and currency. It then approves a separate split against the confirmed expense, checks exact and changed replay, and verifies the two allocations still sum to the original expense once.

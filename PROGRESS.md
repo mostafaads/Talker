@@ -320,3 +320,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the proposed approval, replay and category-summary contract for issue #94. Checked the synthetic allocation sums, currency mismatch, changed-replay fixture and split plus unsplit category totals.
 - After the laptop confirmed the slice, added one immutable split per expense, authenticated PUT and lookup, and the shared category contribution view. Exact replay after restart returned the original decision. Invalid requests left both tables empty, and split and unsplit expenses contributed their original amounts once per currency.
 - All 117 ordinary Windows tests and all three smoke commands passed. The rollback smoke upgraded schema 5 to 9 and restored the schema-5 copy separately.
+
+## 2026-12-03 · Combined Windows receipt review
+
+- Combined the tested automatic-role implementation at `b4916d8` and approved-split implementation at `2d6f7ad` for issue #100. Resolved the shared documentation conflicts and confirmed that the combined implementation files match those commits.
+- One Windows loopback rehearsal verified automatic and manual roles, ambiguous payable currency, distinct repeated purchases, separate split approval, deterministic replay and rejection of a changed retry. The category view counted the original 4,246 EGP minor units once.
+- All 122 ordinary Windows tests and three Windows smoke commands passed. The test used synthetic text and temporary stores.
