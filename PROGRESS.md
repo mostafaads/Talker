@@ -309,3 +309,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the wire contract and synthetic request/response fixtures before wiring the session assembler into the authenticated desktop server for issue #91.
 - Four focused Windows loopback tests covered authorization, explicit approval and redaction, body bounds, text-only inputs, exact replay across restart, repeated rows, ambiguous currencies, signed remainder suggestions and unchanged stores.
 - All 115 ordinary Windows tests and all three smoke commands passed. Android capture and the approval screen remain with the laptop.
+
+## 2026-12-03 · Automatic receipt view suggestions
+
+- Published optional `auto` and `unknown` views and a synthetic fixture for issue #97. The authenticated analyzer returns supporting cues separately while the existing assembler continues to use submitted roles and verified position evidence.
+- Four focused tests verified wide and close cues, close-first and all-close sessions, misleading shape, ambiguity, exact replay, manual override and separate identical purchases. All 119 ordinary Windows tests passed on rerun after a connection reset in an existing archive test. All three Windows smokes passed.

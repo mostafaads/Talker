@@ -8,9 +8,9 @@ import sys
 
 from .receipt_line_items import (
     INCLUDED_TAX, MAX_LINES, MAX_TEXT_BYTES, METADATA, SUMMARY, SUMMARY_LABELS,
-    join_wrapped_lines, normalize_line, reconcile, review_item, summarize_amounts,
+    join_wrapped_lines, match_item, normalize_line, reconcile, review_item, summarize_amounts,
 )
-from .receipts import NUMBER, check_id, distinct, minor, priced
+from .receipts import NUMBER, check_id, distinct, minor, priced, safe_label
 from .usb_archive import unique_keys
 
 
@@ -21,6 +21,8 @@ MERCHANT = re.compile(r"^(?:merchant|المتجر)\s*:\s*(.+)$", re.IGNORECASE)
 SECONDARY = re.compile(r"^(?:equivalent|secondary total)\b", re.IGNORECASE)
 ROUNDING = re.compile(r"^(?:rounding|تقريب)(?:\s*:\s*|\s+|$)(.*)$", re.IGNORECASE)
 BARCODE = re.compile(r"\s*\[barcode:\s*([0-9]{8}|[0-9]{12,14})\]$", re.IGNORECASE)
+MANUAL_VIEWS = ("wide", "close")
+SUGGESTED_VIEWS = ("auto", "unknown")
 
 
 @dataclass
@@ -44,18 +46,25 @@ def ordered_segments(session: dict) -> list[dict]:
     if not isinstance(segments, list) or len(segments) > 2 * MAX_SEGMENTS:
         raise ValueError("Invalid segment list")
     by_id, by_ordinal = {}, {}
+    fields = {"segment_id", "ordinal", "view", "start_row", "text"}
     for segment in segments:
-        if not isinstance(segment, dict) or segment.keys() != {"segment_id", "ordinal", "view", "start_row", "text"}:
+        if not isinstance(segment, dict) or segment.keys() not in (fields, fields | {"layout"}):
             raise ValueError("Invalid segment fields")
         segment_id, ordinal = segment["segment_id"], segment["ordinal"]
         check_id(segment_id)
         if type(ordinal) is not int or not 1 <= ordinal <= expected:
             raise ValueError("Invalid segment ordinal")
         start, transcript = segment["start_row"], segment["text"]
-        if segment["view"] not in ("wide", "close") or (
+        if segment["view"] not in MANUAL_VIEWS + SUGGESTED_VIEWS or (
             start is not None and (type(start) is not int or not 1 <= start <= MAX_LINES)
         ):
             raise ValueError("Invalid segment view or position")
+        if "layout" in segment:
+            layout = segment["layout"]
+            if (not isinstance(layout, dict) or not layout.keys() <= {"coverage", "shape"}
+                    or layout.get("coverage", "unknown") not in ("full_receipt", "partial", "unknown")
+                    or layout.get("shape", "unknown") not in ("wide", "tall", "unknown")):
+                raise ValueError("Invalid coarse segment layout")
         if not isinstance(transcript, str) or len(transcript.encode("utf-8")) > MAX_TEXT_BYTES:
             raise ValueError("Invalid segment text size")
         if len(transcript.splitlines()) > MAX_LINES:
@@ -101,6 +110,34 @@ def capture(segment: dict) -> tuple[str | None, list, dict]:
         (numbers, text, distinct(barcodes[n] for n in numbers if n in barcodes))
         for numbers, text in join_wrapped_lines(lines)
     ], summaries
+
+
+def suggest_view(segment: dict, merchant: str | None, rows: list, amounts: dict) -> dict:
+    readable = [(match, barcode) for _, text, barcode in rows
+                if (match := match_item(text)) is not None and safe_label(match["label"])]
+    has_total = distinct(priced(value) for value in amounts["total"]) is not None
+    has_detail = any(match["quantity"] is not None or barcode is not None for match, barcode in readable)
+    coverage = segment.get("layout", {}).get("coverage", "unknown")
+    full, partial = coverage == "full_receipt", coverage == "partial"
+    cues = [cue for present, cue in (
+        (merchant, "merchant_heading"),
+        (has_total, "payable_total"),
+        (len(readable) >= 2, "multiple_readable_rows"),
+        (has_detail, "item_detail"),
+        (full, "full_coverage_hint"),
+        (partial, "partial_coverage_hint"),
+    ) if present]
+
+    view = None
+    wide_text = len(readable) >= 2 and has_total and (merchant or full)
+    if wide_text and partial:
+        cues.append("coverage_conflicts")
+    elif wide_text:
+        view = "wide"
+    elif readable and not full and (partial or (has_detail and not merchant and not has_total)):
+        view = "close"
+    return {"segment_id": segment["segment_id"], "ordinal": segment["ordinal"],
+            "suggested_view": view, "cues": cues or ["insufficient_cues"]}
 
 
 def signature(row: CapturedRow) -> tuple:
@@ -226,13 +263,20 @@ def assemble_receipt(session: dict) -> dict:
     absent = sorted(set(range(1, session["expected_segments"] + 1)) - {segment["ordinal"] for segment in segments})
     issues = [{"code": "missing_segments", "sources": [], "ordinals": absent}] if absent else []
     summaries = {key: [] for key in ("total", "subtotal", "discount", "tax", "fees", "rounding")}
-    captures, merchant = [], None
+    captures, view_suggestions, merchant = [], [], None
     total_sources, rounding_sources = [], []
     for segment in segments:
         heading, rows, amounts = capture(segment)
         if heading and merchant and heading != merchant:
             issues.append({"code": "possible_second_receipt", "sources": [reference(segment)]})
+            if segment["view"] in SUGGESTED_VIEWS:
+                view_suggestions.append({
+                    "segment_id": segment["segment_id"], "ordinal": segment["ordinal"],
+                    "suggested_view": None, "cues": ["possible_second_receipt"],
+                })
             continue
+        if segment["view"] in SUGGESTED_VIEWS:
+            view_suggestions.append(suggest_view(segment, heading, rows, amounts))
         merchant = merchant or heading
         captures.append((segment, rows))
         if amounts["total"]:
@@ -278,7 +322,7 @@ def assemble_receipt(session: dict) -> dict:
         for action, index, row in flagged
         if row.item["amount_minor"] and row.item["reason"] in ("matched_keyword", "category_unknown")
     ]
-    return {
+    result = {
         "schema_version": 1,
         "session_id": session["session_id"],
         "source": session["source"],
@@ -288,6 +332,9 @@ def assemble_receipt(session: dict) -> dict:
         "issues": issues,
         "suggestions": explain_remainder(candidates, currency, reconciliation["total_remainder_minor"]),
     }
+    if view_suggestions:
+        result["view_suggestions"] = view_suggestions
+    return result
 
 
 def main() -> None:
