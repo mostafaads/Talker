@@ -23,7 +23,7 @@ void main() {
             photos: const [
               (id: 'e36679b0-7f56-4c61-96b3-b9c76aecd520', view: 'auto'),
             ],
-            endpoint: Uri.parse('https://fixture.example.test'),
+            endpoint: Uri.parse('http://127.0.0.1:8765'),
             token: 'synthetic-receipt-test-token-aaaaaaaa',
           ),
         ),
@@ -45,6 +45,12 @@ void main() {
       );
       expect(
         find.textContaining('Check this version before sending'),
+        findsOneWidget,
+      );
+      await tester.tap(approve);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The desktop could not accept this receipt selection.'),
         findsOneWidget,
       );
     },

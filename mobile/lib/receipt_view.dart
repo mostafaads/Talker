@@ -18,12 +18,14 @@ const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
 class ReceiptInboxView extends StatefulWidget {
   const ReceiptInboxView({
     super.key,
+    this.analysisEndpoint,
     this.backupEndpoint,
     this.backupToken = '',
     this.expenses = const [],
     this.syncApprovals,
   });
 
+  final Uri? analysisEndpoint;
   final Uri? backupEndpoint;
   final String backupToken;
   final List<LedgerEntry> expenses;
@@ -150,7 +152,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                 view: row.item['receiptView'] as String? ?? 'auto',
               ),
           ],
-          endpoint: widget.backupEndpoint,
+          endpoint: widget.analysisEndpoint,
           token: widget.backupToken,
         ),
       ),

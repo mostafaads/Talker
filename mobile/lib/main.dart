@@ -292,6 +292,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
             3 => _buildSync(status),
             2 => ReceiptInboxView(
               key: ValueKey(_receiptRevision),
+              analysisEndpoint: desktopEndpoint(
+                _desktop.text,
+                debug: kDebugMode,
+              ),
               backupEndpoint: desktopEndpoint(_desktop.text, debug: false),
               backupToken: _token.text.trim(),
               expenses: _entries ?? const [],

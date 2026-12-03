@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -99,7 +100,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
       _message = null;
     });
     try {
-      final api = ReceiptAnalysisApi(endpoint, widget.token);
+      final api = ReceiptAnalysisApi(endpoint, widget.token, debug: kDebugMode);
       final draft = await api.analyze(
         session: widget.session,
         source: widget.source,
