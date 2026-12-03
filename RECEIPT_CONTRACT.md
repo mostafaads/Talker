@@ -25,6 +25,8 @@ Include `merchant`, `receipt_date` (ISO calendar date), `currency` (three-letter
 
 Use integer minor units in the stated currency. Store a discount as a nonnegative amount to subtract. For a line item, include `description`, `quantity` as a decimal string such as `"1"` or null, and `amount_minor` or null. The payment hint is null or an object with `method` (`cash`, `card`, `bank_transfer`, `mobile_wallet`, or `other`) and optional `last_four` digits. Strip full card and account numbers, authorization codes, paths and private OCR text from the contract. Confidence describes the receipt assessment. It is neither match confidence nor approval.
 
+The [local line-item review](RECEIPT_LINE_ITEMS.md) covers category suggestions, unit prices and reconciliation for explicitly approved synthetic OCR text.
+
 ## Review and privacy
 
 - Keep likely and uncertain candidates in local review. A blurry photo may need review even when its merchant is legible. Rotate a working copy for OCR and retain the hash of the original.

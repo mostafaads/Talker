@@ -291,3 +291,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Reused the archive rehearsal from PR #79 and the bank smoke's certificate wrapper for issue #81. Authenticated canonical selection, interrupted transfer, restart, resume and receipt lookup passed over HTTPS. Wrong tokens returned 401. A mismatched hostname and an untrusted certificate both failed the handshake.
 - The full Windows suite passed 95 test cases. The certificate-dependent case is skipped by default and passed via `./tools/smoke_bank_upgrade_windows.ps1 -ArchiveOnly`. Both standard Windows smoke commands passed. Windows CI runs the dedicated HTTPS smoke.
 - The server bound to loopback and the client used temporary certificate material. No Windows trust store or firewall changes were made. Physical network checks remain with the laptop.
+
+## 2026-12-03 · Local receipt line-item review
+
+- Published the review contract and synthetic English and Arabic/English EGP examples before implementing the explicitly approved local parser for issue #84.
+- Tissues and chocolate receive different category suggestions. Quantity math uses half-up rounding. Printed mismatches, unreadable names, unclear adjustments and subtotal-to-total gaps stay visible for review.
+- All seven focused parser tests passed. The full Windows suite passed 102 cases with the certificate-dependent case skipped by default. That case passed separately along with the ordinary Windows upgrade and USB smokes. Tests used synthetic text.

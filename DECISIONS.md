@@ -92,3 +92,4 @@
 - Report archive status from persisted checkpoints in registration order. Keep the receipt and ledger stores independent and show an unavailable state without opening either store for writes.
 - Use format 2 when a snapshot includes the separate wireless ledger archive. Continue accepting three-database format 1. Verify the additional archive's chunk checkpoints and completed payload hashes before publishing.
 - Run the archive HTTPS rehearsal with a disposable loopback certificate provided directly to the smoke client's trust context. Reuse the existing Windows certificate wrapper and exercise the same archive flow as the plain loopback rehearsal.
+- Keep line-item suggestions in explicit local review. Preserve the printed receipt total and printed line amounts, flag disagreements with quantity and unit-price math, and expose any reconciliation difference without allocating it to a category.
