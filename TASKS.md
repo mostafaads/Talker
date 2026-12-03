@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current laptop assignment
+
+- [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
+
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
 ## Milestone 1 · Manual cash and offline sync
