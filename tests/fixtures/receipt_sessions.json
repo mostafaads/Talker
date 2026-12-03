@@ -1,0 +1,37 @@
+{
+  "overlap": {
+    "schema_version": 1,
+    "approved": true,
+    "session_id": "f3b199e8-26e1-4e43-a805-f3c8859dc545",
+    "source": "camera_photo",
+    "expected_segments": 3,
+    "segments": [
+      {"segment_id": "69d70804-095c-4a44-9103-420d66848eee", "ordinal": 3, "view": "close", "start_row": 3, "text": "Soap 3.00 EGP\nSubtotal 18.00 EGP\nTotal 18.00 EGP"},
+      {"segment_id": "8cf19164-3aa4-4013-b6ca-c41f76c68266", "ordinal": 1, "view": "close", "start_row": null, "text": "Tissues 10.00 EGP\nChocolate 5.00 EGP"},
+      {"segment_id": "b7a7110d-0950-4ddc-9760-f40375b629ed", "ordinal": 2, "view": "close", "start_row": null, "text": "Tissues 10.00 EGP\nChocolate 5.00 EGP\nSoap 3.00 EGP\nSubtotal 18.00 EGP"}
+    ]
+  },
+  "wide_repeated": {
+    "schema_version": 1,
+    "approved": true,
+    "session_id": "58697106-6ff7-4f91-8414-bcf7ab6f1802",
+    "source": "screenshot",
+    "expected_segments": 3,
+    "segments": [
+      {"segment_id": "e36679b0-7f56-4c61-96b3-b9c76aecd520", "ordinal": 1, "view": "wide", "start_row": null, "text": "? 5.00 EUR\n? 5.00 EUR\nTotal 10.00 EUR\nEquivalent 11.00 USD"},
+      {"segment_id": "40e0463e-57a3-435a-92a7-08c7d442eb70", "ordinal": 2, "view": "close", "start_row": 1, "text": "Chocolate 5.00 EUR [barcode: 4006381333931]"},
+      {"segment_id": "ace56071-75fd-44ef-a351-dc278cfb92e5", "ordinal": 3, "view": "close", "start_row": 2, "text": "Chocolate 5.00 EUR [barcode: 4006381333931]"}
+    ]
+  },
+  "usd_remainder": {
+    "schema_version": 1,
+    "approved": true,
+    "session_id": "d3097d7d-f333-4af2-8c62-b9946dfc468f",
+    "source": "camera_photo",
+    "expected_segments": 2,
+    "segments": [
+      {"segment_id": "078d95f5-e363-4ded-9b71-78d551757b13", "ordinal": 1, "view": "wide", "start_row": null, "text": "Tissues 5.00 USD\nTotal 15.00 USD"},
+      {"segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11", "ordinal": 2, "view": "close", "start_row": null, "text": "Chocolate 10.00 USD\nSoap 5.00 USD\nFruit 5.00 USD\nPaper 12.00 USD"}
+    ]
+  }
+}
