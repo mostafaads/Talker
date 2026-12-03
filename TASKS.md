@@ -13,7 +13,7 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 [Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/60) is visible from the repository Issues tab.
 
 - **Second desktop** · `feature/desktop-archive-tls-smoke`. [Verify archive uploads over TLS](https://github.com/mostafaads/Talker/issues/81) with synthetic data. [Windows ledger recovery snapshots](https://github.com/mostafaads/Talker/pull/80) passed, including legacy recovery.
-- **Primary laptop** · Verify and retain the signed ledger-specific USB return, then connect protected bundles to scheduled wireless execution. [Android protected copy and physical USB import](https://github.com/mostafaads/Talker/pull/76) and [wireless checkpoint interoperability](https://github.com/mostafaads/Talker/pull/72) passed.
+- **Primary laptop** · Schedule the prepared ledger transfer during the selected Cairo window and allowed network. The S9 [signed ledger return](https://github.com/mostafaads/Talker/pull/82) passed, including re-verification after relaunch. The cable copy and Windows import passed in #76.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
