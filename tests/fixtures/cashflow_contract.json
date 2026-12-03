@@ -1,0 +1,462 @@
+{
+  "status": "Proposed synthetic contract fixture. These exchanges are acceptance examples for the next implementation.",
+  "cairo_range": {
+    "start": "2026-11-30",
+    "end": "2026-11-30"
+  },
+  "income_sources": [
+    {
+      "source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+      "label": "Synthetic salary"
+    },
+    {
+      "source_id": "e9461d10-a375-48de-90f6-8af0d09be560",
+      "label": "Synthetic other income"
+    }
+  ],
+  "event_cases": [
+    {
+      "name": "acceptance_purchase",
+      "request": {
+        "event_id": "81e5ad99-26f7-45f6-9749-51286723e914",
+        "type": "manual_cash",
+        "occurred_at": "2026-11-30T08:14:00.000Z",
+        "time_zone": "Africa/Cairo",
+        "merchant": "Synthetic acceptance purchase",
+        "amount_minor": 20000,
+        "currency": "EGP"
+      },
+      "expected": {
+        "transaction_id": "91dce243-9461-408a-97fe-f0515666266e",
+        "kind": "expense",
+        "category_id": "uncategorized",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "salary_offline_replay",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "2d4c5689-a30d-4f98-a8ab-115c3840758e",
+        "type": "manual_income",
+        "income_source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+        "label": "Synthetic salary",
+        "amount_minor": 100000
+      },
+      "expected": {
+        "transaction_id": "deacda6a-403d-4543-9f4c-a02b92cab0a2",
+        "kind": "income",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "other_currency_income",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "USD",
+        "event_id": "314af7ae-a245-4ce4-ae1d-32d570549fd6",
+        "type": "manual_income",
+        "income_source_id": "e9461d10-a375-48de-90f6-8af0d09be560",
+        "label": "Synthetic other income",
+        "amount_minor": 12500
+      },
+      "expected": {
+        "transaction_id": "5424b989-3d22-4609-b254-3ac2c4611625",
+        "kind": "income",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "linked_refund_offline_replay",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "469bace5-9d02-4d1d-90a8-e94711ba48d2",
+        "type": "manual_refund",
+        "refund_of_transaction_id": "91dce243-9461-408a-97fe-f0515666266e",
+        "label": "Synthetic partial refund",
+        "amount_minor": 5000
+      },
+      "expected": {
+        "transaction_id": "d7df3e6c-3756-4a7d-ae14-ef196bf2a7fb",
+        "kind": "refund",
+        "first_status": 201,
+        "replay_status": 200
+      }
+    },
+    {
+      "name": "owned_account_transfer",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "3bbd2204-eff9-4eae-b99e-38ac955303d0",
+        "type": "manual_transfer",
+        "from_account_ref": "synthetic-checking",
+        "to_account_ref": "synthetic-reserve",
+        "label": "Synthetic internal transfer",
+        "amount_minor": 30000,
+        "transfer_id": "abc97d27-0936-4e93-8687-e189d298479e"
+      },
+      "expected": {
+        "transaction_id": "408fcbff-73f4-4baf-b95e-055c5a7582cc",
+        "kind": "transfer",
+        "first_status": 201,
+        "replay_status": 200,
+        "transfer_id": "abc97d27-0936-4e93-8687-e189d298479e"
+      }
+    }
+  ],
+  "asset_cases": [
+    {
+      "asset_id": "9a50566a-c60f-4c57-abf5-65425e4fbdac",
+      "label": "Synthetic reserve",
+      "asset_type": "savings",
+      "availability": "readily_available",
+      "snapshots": [
+        {
+          "snapshot_id": "11899bde-95e7-41eb-983e-e3d820d1657b",
+          "valuation_date": "2026-11-01",
+          "amount_minor": 100000,
+          "currency": "EGP",
+          "replay_returns_same_snapshot": true
+        },
+        {
+          "snapshot_id": "e539b405-cc70-4308-8a24-8556a280ac23",
+          "valuation_date": "2026-11-30",
+          "amount_minor": 90000,
+          "currency": "EGP",
+          "replay_returns_same_snapshot": true
+        }
+      ]
+    },
+    {
+      "asset_id": "89d2a18f-879a-45d8-954e-ba59dd43d763",
+      "label": "Synthetic investment",
+      "asset_type": "investment",
+      "availability": "less_liquid",
+      "snapshots": [
+        {
+          "snapshot_id": "bda01479-5bf6-4f56-b98c-59a0e6ed4b30",
+          "valuation_date": "2026-11-30",
+          "amount_minor": 200000,
+          "currency": "USD",
+          "replay_returns_same_snapshot": true
+        }
+      ]
+    },
+    {
+      "asset_id": "20deb8bf-2898-4b56-b7e3-b96c87afb09e",
+      "label": "Synthetic unvalued asset",
+      "asset_type": "other",
+      "availability": null,
+      "snapshots": []
+    }
+  ],
+  "expected": {
+    "v1_expense_count": 1,
+    "v2_transaction_count_after_replays": 5,
+    "cashflow": {
+      "EGP": {
+        "income_minor": 100000,
+        "spending_minor": 15000,
+        "net_minor": 85000
+      },
+      "USD": {
+        "income_minor": 12500,
+        "spending_minor": 0,
+        "net_minor": 12500
+      }
+    },
+    "asset_current_subtotals": {
+      "readily_available": {
+        "EGP": 90000
+      },
+      "less_liquid": {
+        "USD": 200000
+      }
+    },
+    "asset_snapshot_count_after_replays": 3,
+    "unvalued_asset_count": 1
+  },
+  "legacy_compatibility": {
+    "name": "legacy_cash",
+    "request": {
+      "event_id": "3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790",
+      "type": "manual_cash",
+      "occurred_at": "2026-11-30T08:14:00.000Z",
+      "time_zone": "Africa/Cairo",
+      "merchant": "متجر تجريبي",
+      "amount_minor": 29705,
+      "currency": "EGP"
+    },
+    "expected": {
+      "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
+      "kind": "expense",
+      "category_id": "uncategorized",
+      "first_status": 201,
+      "replay_status": 200
+    }
+  },
+  "http_exchanges": {
+    "v2_first_page": {
+      "method": "GET",
+      "path": "/v2/transactions?limit=2",
+      "response": {
+        "status": 200,
+        "body": {
+          "records": [
+            {
+              "event_id": "81e5ad99-26f7-45f6-9749-51286723e914",
+              "occurred_at": "2026-11-30T08:14:00.000Z",
+              "time_zone": "Africa/Cairo",
+              "amount_minor": 20000,
+              "currency": "EGP",
+              "transaction_id": "91dce243-9461-408a-97fe-f0515666266e",
+              "source": "manual_cash",
+              "status": "confirmed",
+              "kind": "expense",
+              "label": "Synthetic acceptance purchase",
+              "merchant": "Synthetic acceptance purchase",
+              "category_id": "uncategorized"
+            },
+            {
+              "event_id": "2d4c5689-a30d-4f98-a8ab-115c3840758e",
+              "occurred_at": "2026-11-30T09:00:00Z",
+              "time_zone": "Africa/Cairo",
+              "amount_minor": 100000,
+              "currency": "EGP",
+              "transaction_id": "deacda6a-403d-4543-9f4c-a02b92cab0a2",
+              "source": "manual_income",
+              "status": "confirmed",
+              "kind": "income",
+              "label": "Synthetic salary",
+              "income_source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7"
+            }
+          ],
+          "next_cursor": "sample-cashflow-feed-checkpoint",
+          "has_more": true
+        }
+      }
+    },
+    "v2_cross_scope_cursor": {
+      "method": "GET",
+      "path": "/v2/transactions?after=sample-expense-feed-checkpoint",
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "cursor_reset_required"
+        }
+      }
+    },
+    "refund_dependency_pending": {
+      "method": "POST",
+      "path": "/v1/events",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "469bace5-9d02-4d1d-90a8-e94711ba48d2",
+        "type": "manual_refund",
+        "refund_of_transaction_id": "91dce243-9461-408a-97fe-f0515666266e",
+        "label": "Synthetic partial refund",
+        "amount_minor": 5000
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "relation_not_ready"
+        }
+      }
+    },
+    "refund_dependency_ready": {
+      "method": "POST",
+      "path": "/v1/events",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "469bace5-9d02-4d1d-90a8-e94711ba48d2",
+        "type": "manual_refund",
+        "refund_of_transaction_id": "91dce243-9461-408a-97fe-f0515666266e",
+        "label": "Synthetic partial refund",
+        "amount_minor": 5000
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "event_id": "469bace5-9d02-4d1d-90a8-e94711ba48d2",
+          "transaction_id": "d7df3e6c-3756-4a7d-ae14-ef196bf2a7fb"
+        }
+      }
+    },
+    "refund_conflicting_replay": {
+      "method": "POST",
+      "path": "/v1/events",
+      "request": {
+        "occurred_at": "2026-11-30T09:00:00Z",
+        "time_zone": "Africa/Cairo",
+        "currency": "EGP",
+        "event_id": "469bace5-9d02-4d1d-90a8-e94711ba48d2",
+        "type": "manual_refund",
+        "refund_of_transaction_id": "91dce243-9461-408a-97fe-f0515666266e",
+        "label": "Synthetic partial refund",
+        "amount_minor": 5001
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "event_id_conflict"
+        }
+      }
+    },
+    "income_source_create": {
+      "method": "PUT",
+      "path": "/v1/income-sources/27d82ac8-2ee9-4482-8038-570c3c3928f7",
+      "request": {
+        "label": "Synthetic salary"
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+          "label": "Synthetic salary"
+        }
+      }
+    },
+    "income_source_replay": {
+      "method": "PUT",
+      "path": "/v1/income-sources/27d82ac8-2ee9-4482-8038-570c3c3928f7",
+      "request": {
+        "label": "Synthetic salary"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+          "label": "Synthetic salary"
+        }
+      }
+    },
+    "income_source_read": {
+      "method": "GET",
+      "path": "/v1/income-sources",
+      "response": {
+        "status": 200,
+        "body": {
+          "records": [
+            {
+              "source_id": "27d82ac8-2ee9-4482-8038-570c3c3928f7",
+              "label": "Synthetic salary"
+            },
+            {
+              "source_id": "e9461d10-a375-48de-90f6-8af0d09be560",
+              "label": "Synthetic other income"
+            }
+          ]
+        }
+      }
+    },
+    "asset_create": {
+      "method": "PUT",
+      "path": "/v1/assets/9a50566a-c60f-4c57-abf5-65425e4fbdac",
+      "request": {
+        "label": "Synthetic reserve",
+        "asset_type": "savings",
+        "availability": "readily_available",
+        "expected_revision": 0,
+        "mutation_id": "63b77fc6-d3ae-4ec8-88b2-dac1ef1f0f44"
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "asset_id": "9a50566a-c60f-4c57-abf5-65425e4fbdac",
+          "mutation_id": "63b77fc6-d3ae-4ec8-88b2-dac1ef1f0f44",
+          "revision": 1
+        }
+      }
+    },
+    "asset_mutation_replay": {
+      "method": "PUT",
+      "path": "/v1/assets/9a50566a-c60f-4c57-abf5-65425e4fbdac",
+      "request": {
+        "label": "Synthetic reserve",
+        "asset_type": "savings",
+        "availability": "readily_available",
+        "expected_revision": 0,
+        "mutation_id": "63b77fc6-d3ae-4ec8-88b2-dac1ef1f0f44"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "asset_id": "9a50566a-c60f-4c57-abf5-65425e4fbdac",
+          "mutation_id": "63b77fc6-d3ae-4ec8-88b2-dac1ef1f0f44",
+          "revision": 1
+        }
+      }
+    },
+    "asset_revision_conflict": {
+      "method": "PUT",
+      "path": "/v1/assets/9a50566a-c60f-4c57-abf5-65425e4fbdac",
+      "request": {
+        "label": "Synthetic reserve",
+        "asset_type": "savings",
+        "availability": "readily_available",
+        "expected_revision": 0,
+        "mutation_id": "aaf18f27-de2f-41aa-9944-ecca80f8ea5b"
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "asset_revision_conflict",
+          "current_revision": 1
+        }
+      }
+    },
+    "valuation_create": {
+      "method": "PUT",
+      "path": "/v1/assets/9a50566a-c60f-4c57-abf5-65425e4fbdac/valuations/e539b405-cc70-4308-8a24-8556a280ac23",
+      "request": {
+        "valuation_date": "2026-11-30",
+        "amount_minor": 90000,
+        "currency": "EGP"
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "valuation_date": "2026-11-30",
+          "amount_minor": 90000,
+          "currency": "EGP",
+          "asset_id": "9a50566a-c60f-4c57-abf5-65425e4fbdac",
+          "snapshot_id": "e539b405-cc70-4308-8a24-8556a280ac23"
+        }
+      }
+    },
+    "valuation_replay": {
+      "method": "PUT",
+      "path": "/v1/assets/9a50566a-c60f-4c57-abf5-65425e4fbdac/valuations/e539b405-cc70-4308-8a24-8556a280ac23",
+      "request": {
+        "valuation_date": "2026-11-30",
+        "amount_minor": 90000,
+        "currency": "EGP"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "valuation_date": "2026-11-30",
+          "amount_minor": 90000,
+          "currency": "EGP",
+          "asset_id": "9a50566a-c60f-4c57-abf5-65425e4fbdac",
+          "snapshot_id": "e539b405-cc70-4308-8a24-8556a280ac23"
+        }
+      }
+    }
+  }
+}
