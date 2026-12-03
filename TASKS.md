@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop**: [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94). Follow the approved spending split acceptance checks.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-session-analysis`. [Serve approved receipt session analysis](https://github.com/mostafaads/Talker/issues/91) over the existing authenticated desktop connection.
