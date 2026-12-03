@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Queued desktop assignment
+
+- [ ] **Second desktop**: [Suggest wide and close receipt views](https://github.com/mostafaads/Talker/issues/97). Follow the automatic receipt view acceptance checks.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-session-analysis`. [Serve approved receipt session analysis](https://github.com/mostafaads/Talker/issues/91) over the existing authenticated desktop connection.
