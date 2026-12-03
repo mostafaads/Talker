@@ -71,6 +71,10 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 
 ## Receipt capture and multi-photo review
 
+- **Laptop** · Build a home-screen widget with one row and two buttons. **Talker** opens the app and **Camera** launches receipt capture directly. Keep **Take receipt photo** in the app.
+- **Desktop** · After [the approved split server slice](https://github.com/mostafaads/Talker/issues/94), [suggest wide and close views automatically](https://github.com/mostafaads/Talker/issues/97) and flag ambiguity. Phone labels are optional overrides.
+
+
 - **Current laptop work** · [Wide/close labels, exclusions and receipt splitting](https://github.com/mostafaads/Talker/pull/95) passed on the S9. Next in [#89](https://github.com/mostafaads/Talker/issues/89), approve and submit redacted OCR text to the desktop for a review-only draft.
 - **Current desktop work** · [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94). [Authenticated draft analysis](https://github.com/mostafaads/Talker/pull/93) passed.
 
