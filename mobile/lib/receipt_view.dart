@@ -178,7 +178,10 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                                   ),
                                 );
                                 if (mounted) {
-                                  setState(() => _pending = _load());
+                                  final refreshed = _load();
+                                  setState(() {
+                                    _pending = refreshed;
+                                  });
                                 }
                               },
                         child: const Text('Archive settings'),
