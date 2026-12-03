@@ -5,16 +5,31 @@ import 'package:talker/receipt_analysis_page.dart';
 
 void main() {
   testWidgets(
-    'previews redacted OCR and requires review after another redaction',
+    'requires redaction review and restores approved text after reopening',
     (tester) async {
       const channel = MethodChannel('test.receipt-analysis-review');
       final messenger = tester.binding.defaultBinaryMessenger;
+      String? saved;
+      var reads = 0;
       messenger.setMockMethodCallHandler(channel, (call) async {
-        expect(call.method, 'readReceiptText');
-        return 'Chocolate 5.00 EUR\nCard number: 4111 1111 1111 1111\nTotal 5.00 EUR';
+        switch (call.method) {
+          case 'readAnalysisRetry':
+            expect(call.arguments['origin'], 'http://127.0.0.1:8765');
+            return saved;
+          case 'writeAnalysisRetry':
+            expect(call.arguments['clear'], false);
+            saved = call.arguments['payload'] as String;
+            expect(saved, isNot(contains('01234567890')));
+            return null;
+          case 'readReceiptText':
+            reads++;
+            return 'Chocolate 5.00 EUR\nCard number: 4111 1111 1111 1111\nTotal 5.00 EUR';
+          default:
+            fail('Unexpected receipt method ${call.method}');
+        }
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      await tester.pumpWidget(
+      Future<void> openReview() => tester.pumpWidget(
         MaterialApp(
           home: ReceiptAnalysisPage(
             channel: channel,
@@ -28,6 +43,7 @@ void main() {
           ),
         ),
       );
+      await openReview();
       await tester.pumpAndSettle();
       final field = find.byType(TextField);
       expect(
@@ -47,12 +63,25 @@ void main() {
         find.textContaining('Check this version before sending'),
         findsOneWidget,
       );
+      expect(saved, isNull);
       await tester.tap(approve);
       await tester.pumpAndSettle();
       expect(
         find.text('The desktop could not accept this receipt selection.'),
         findsOneWidget,
       );
+      final approved = saved;
+      expect(approved, contains('Chocolate 10.00 EUR'));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await openReview();
+      await tester.pumpAndSettle();
+      expect(reads, 1);
+      expect(
+        tester.widget<TextField>(field).controller!.text,
+        'Chocolate 10.00 EUR',
+      );
+      expect(find.textContaining('ready to review and resend'), findsOneWidget);
+      expect(saved, approved);
     },
   );
 }

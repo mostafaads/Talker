@@ -308,3 +308,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - On `d0f78dc`, all seven targeted receipt-analysis and spending-split tests passed. The full desktop run completed 123 tests with one skip and one Windows socket abort in bank enrollment. A targeted rerun saw the same socket error in a different bank-enrollment test. All three item-learning tests passed on desktop commit `a9c221f`.
 - Fixed the Android Review screen to use the Sync endpoint for text analysis, including IPv4 loopback in debug builds. Image backup still uses its HTTPS-only endpoint. Dart analysis and all 49 Flutter tests passed. The widget test confirms the approved text reaches the HTTP request on a debug loopback configuration.
 - All ten focused analysis, spending-split and learning tests passed together at `a9c221f`, including exact analysis replay across a desktop restart with no persisted receipt or ledger row.
+
+## Restart-safe receipt analysis
+
+- Added Android private retry storage for approved redacted text and restoration for the same session, photo selection and desktop origin. The Flutter widget test simulates a failed HTTP response, reopens the screen and checks that approved text is restored without OCR or an automatic send. All 49 Flutter tests passed.
+- Dart analysis reported no issues. The debug APK build stopped before compilation because Gradle could not open its wrapper cache lock in this session. Native storage and force-stop behavior still need verification on the isolated Galaxy S9.

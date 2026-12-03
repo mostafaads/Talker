@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,16 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   String? _message;
   ReceiptAnalysisDraft? _draft;
 
+  Map<String, Object?> get _retryKey => {
+    'session': widget.session,
+    'origin': widget.endpoint!.origin,
+  };
+
+  String get _selection => jsonEncode([
+    widget.source,
+    for (final photo in widget.photos) [photo.id, photo.view],
+  ]);
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +56,8 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   }
 
   Future<void> _prepare() async {
+    if (widget.endpoint != null && await _restoreRetry()) return;
+    if (!mounted) return;
     var unreadable = false;
     for (final (index, photo) in widget.photos.indexed) {
       try {
@@ -68,6 +81,45 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
       }
     });
   }
+
+  Future<bool> _restoreRetry() async {
+    try {
+      final saved = await widget.channel.invokeMethod<String>(
+        'readAnalysisRetry',
+        _retryKey,
+      );
+      if (!mounted || saved == null) return false;
+      final record = jsonDecode(saved);
+      if (record is! Map || record['selection'] != _selection) return false;
+      final texts = record['texts'];
+      if (texts is! List ||
+          texts.length != _fields.length ||
+          !texts.every(
+            (text) => text is String && redactReceiptText(text) == text,
+          )) {
+        return false;
+      }
+      for (final (index, field) in _fields.indexed) {
+        field.text = texts[index] as String;
+      }
+      setState(() {
+        _reading = false;
+        _message = 'Saved approved text is ready to review and resend.';
+      });
+      return true;
+    } on PlatformException {
+      return false;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  Future<void> _saveRetry(String payload, {bool clear = false}) =>
+      widget.channel.invokeMethod<void>('writeAnalysisRetry', {
+        ..._retryKey,
+        'payload': payload,
+        'clear': clear,
+      });
 
   @override
   void dispose() {
@@ -101,15 +153,30 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
     });
     try {
       final api = ReceiptAnalysisApi(endpoint, widget.token, debug: kDebugMode);
+      final segments = [
+        for (final (index, photo) in widget.photos.indexed)
+          (id: photo.id, view: photo.view, text: _fields[index].text),
+      ];
+      final saved = jsonEncode({
+        'selection': _selection,
+        'texts': [for (final segment in segments) segment.text],
+      });
       final draft = await api.analyze(
         session: widget.session,
         source: widget.source,
-        segments: [
-          for (final (index, photo) in widget.photos.indexed)
-            (id: photo.id, view: photo.view, text: _fields[index].text),
-        ],
+        segments: segments,
+        beforeSend: () => _saveRetry(saved),
       );
       if (mounted) setState(() => _draft = draft);
+      await _saveRetry(saved, clear: true);
+    } on PlatformException {
+      if (mounted) {
+        setState(
+          () => _message = _draft == null
+              ? 'Could not save approved text on this phone. Try again.'
+              : 'The draft arrived, but the saved retry could not be cleared.',
+        );
+      }
     } on Exception catch (error) {
       if (!mounted) return;
       setState(() {
@@ -138,9 +205,10 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         : ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              if (_draft case final draft?)
-                ..._draftItems(draft)
-              else ...[
+              if (_draft case final draft?) ...[
+                ..._draftItems(draft),
+                if (_message case final message?) Text(message),
+              ] else ...[
                 const Text(
                   'Check the text for personal details before sharing. Your photos stay on your phone.',
                 ),

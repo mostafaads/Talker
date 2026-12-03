@@ -89,6 +89,7 @@ class ReceiptAnalysisApi {
     required String session,
     required String source,
     required List<ReceiptAnalysisSegment> segments,
+    Future<void> Function()? beforeSend,
   }) async {
     if (!ledgerUuid.hasMatch(session) ||
         !const {'camera_photo', 'screenshot'}.contains(source) ||
@@ -139,6 +140,7 @@ class ReceiptAnalysisApi {
         'Shorten the text or split the receipt before sending.',
       );
     }
+    await beforeSend?.call();
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     Future<ReceiptAnalysisDraft> exchange() async {
       final request = await client.postUrl(

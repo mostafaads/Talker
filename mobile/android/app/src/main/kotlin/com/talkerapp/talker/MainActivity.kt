@@ -33,6 +33,7 @@ class MainActivity : FlutterActivity() {
     private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
+    private val analysisRetries by lazy { ReceiptAnalysisRetries(noBackupFilesDir) }
     private val safetyNet by lazy { SafetyNetDatabase(applicationContext) }
     private var reviewChannel: MethodChannel? = null
     private val usbArchive by lazy {
@@ -404,6 +405,24 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "readAnalysisRetry", "writeAnalysisRetry" -> receiptWorker.execute {
+                        try {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val session = checkNotNull(call.argument<String>("session"))
+                            val value = if (call.method == "readAnalysisRetry") {
+                                analysisRetries.read(origin, session)
+                            } else {
+                                analysisRetries.write(
+                                    origin, session, checkNotNull(call.argument<String>("payload")),
+                                    call.argument<Boolean>("clear") == true,
+                                )
+                                null
+                            }
+                            runOnUiThread { result.success(value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("RECEIPTS", "Could not access receipt analysis retry", null) }
+                        }
+                    }
                     "approveEvidence", "approvalState", "dueApprovals", "updateApproval" -> receiptWorker.execute {
                         try {
                             val origin = checkNotNull(call.argument<String>("origin"))

@@ -109,3 +109,8 @@
 - The home-screen widget has two targets. The Apps screen keeps the existing single Talker icon and standard launch behavior.
 - Recognize the included images locally and show editable redacted text before approval. If typing introduces sensitive text caught by the filter, show the changed version and require another approval. Keep image bytes on the phone.
 - Use the existing authenticated analysis route. Read the returned item suggestions, original currency, differences and uncertain roles as a draft. Preserve the current screen's edits on connection failure. A durable retry queue is a separate task.
+
+## Restart-safe receipt analysis
+
+- Save the explicitly approved, validated redacted text atomically before sending. Scope it to the desktop origin and receipt session. Restore it only when the source and ordered photo IDs and views still match. Keep the record in Android's private no-backup directory and omit images and the sync token.
+- Reopening the matching receipt restores the editable preview for explicit resend. A validated draft clears the matching saved payload. Network failures keep it available.
