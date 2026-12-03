@@ -75,8 +75,8 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 - **Desktop** · After [the approved split server slice](https://github.com/mostafaads/Talker/issues/94), [suggest wide and close views automatically](https://github.com/mostafaads/Talker/issues/97) and flag ambiguity. Phone labels are optional overrides.
 
 
-- **Current laptop work** · [Wide/close labels, exclusions and receipt splitting](https://github.com/mostafaads/Talker/pull/95) passed on the S9. Next in [#89](https://github.com/mostafaads/Talker/issues/89), approve and submit redacted OCR text to the desktop for a review-only draft.
-- **Current desktop work** · [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94). [Authenticated draft analysis](https://github.com/mostafaads/Talker/pull/93) passed.
+- **Current laptop work** · Implement local redaction preview and the optional approved text request in `feature/mobile-receipt-analysis`. Use the [Windows analyzer](https://github.com/mostafaads/Talker/pull/99) and retain the [private photo edits](https://github.com/mostafaads/Talker/pull/95).
+- **Current desktop work** · [Verify automatic receipt review and splits together](https://github.com/mostafaads/Talker/issues/100). [Spending splits](https://github.com/mostafaads/Talker/pull/96) and [automatic photo suggestions](https://github.com/mostafaads/Talker/pull/99) passed separately.
 
 
 - **Primary laptop** · Create a private subfolder and stable session ID when receipt capture starts. Write images with stable IDs and capture order. Start the expiry after the first successfully saved photo and reset it after each subsequent saved photo. Tap or swipe off to end immediately. Let the owner remove a stray image or split a second receipt before any desktop request.
