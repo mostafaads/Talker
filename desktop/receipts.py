@@ -9,7 +9,7 @@ from uuid import UUID
 
 
 # The first normalized formats use currencies with two decimal places.
-CURRENCY = r"EGP|USD"
+CURRENCY = r"EGP|USD|EUR"
 NUMBER = r"[0-9]{1,7}(?:\.[0-9]{1,2})?"
 PRICED = re.compile(
     rf"(?:(?P<prefix>{CURRENCY}) (?P<first>{NUMBER})|(?P<last>{NUMBER}) (?P<suffix>{CURRENCY}))",

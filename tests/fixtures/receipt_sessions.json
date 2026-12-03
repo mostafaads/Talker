@@ -8,7 +8,7 @@
     "segments": [
       {"segment_id": "69d70804-095c-4a44-9103-420d66848eee", "ordinal": 3, "view": "close", "start_row": 3, "text": "Soap 3.00 EGP\nSubtotal 18.00 EGP\nTotal 18.00 EGP"},
       {"segment_id": "8cf19164-3aa4-4013-b6ca-c41f76c68266", "ordinal": 1, "view": "close", "start_row": null, "text": "Tissues 10.00 EGP\nChocolate 5.00 EGP"},
-      {"segment_id": "b7a7110d-0950-4ddc-9760-f40375b629ed", "ordinal": 2, "view": "close", "start_row": null, "text": "Tissues 10.00 EGP\nChocolate 5.00 EGP\nSoap 3.00 EGP\nSubtotal 18.00 EGP"}
+      {"segment_id": "b7a7110d-0950-4ddc-9760-f40375b629ed", "ordinal": 2, "view": "close", "start_row": null, "text": "Tissues 10.00 EGP\nChocolate 5.00 EGP\nSoap 3.00 EGP\nSubtotal 18.00 EGP\nTotal 18.00 EGP"}
     ]
   },
   "wide_repeated": {

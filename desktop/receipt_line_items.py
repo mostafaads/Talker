@@ -67,6 +67,9 @@ def review_item(line: int, text: str, currency: str | None) -> dict:
     item = dict.fromkeys(("description", "quantity", "unit_price_minor", "amount_minor", "amount_source",
                           "category", "subcategory"))
     item.update(line=line, reason="unpriced_or_unsupported")
+    if "$" in text:
+        item["reason"] = "currency_unknown"
+        return item
     match = match_item(text)
     if match is None:
         return item
@@ -103,20 +106,22 @@ def review_item(line: int, text: str, currency: str | None) -> dict:
     return item
 
 
-def reconcile(items: list[dict], amounts: dict, unclear: set[str]) -> dict:
+def reconcile(items: list[dict], amounts: dict, unclear: set[str], *, rounding: int | None = 0) -> dict:
     subtotal, total = amounts["subtotal"], amounts["total"]
     item_sum = None if total is None else sum(
         item["amount_minor"] for item in items if item["amount_minor"] is not None
     )
     subtotal_remainder = subtotal - item_sum if subtotal is not None else None
     total_remainder, subtotal_to_total = None, None
-    if total is not None and not unclear.intersection(("discount", "tax", "fees")):
-        adjustment = (amounts["tax"] or 0) + (amounts["fees"] or 0) - (amounts["discount"] or 0)
+    if total is not None and rounding is not None and not unclear.intersection(("discount", "tax", "fees")):
+        adjustment = (amounts["tax"] or 0) + (amounts["fees"] or 0) - (amounts["discount"] or 0) + rounding
         total_remainder = total - (item_sum + adjustment)
         if subtotal is not None:
             subtotal_to_total = total - (subtotal + adjustment)
     uncertain_items = any(item["reason"] not in ("matched_keyword", "category_unknown") for item in items)
-    needs_review = unclear or uncertain_items or any((subtotal_remainder, total_remainder, subtotal_to_total))
+    needs_review = rounding is None or unclear or uncertain_items or any(
+        (subtotal_remainder, total_remainder, subtotal_to_total)
+    )
     return {
         "state": "unknown_total" if total is None else "needs_review" if needs_review else "balanced",
         "item_sum_minor": item_sum,
@@ -124,6 +129,40 @@ def reconcile(items: list[dict], amounts: dict, unclear: set[str]) -> dict:
         "total_remainder_minor": total_remainder,
         "subtotal_to_total_remainder_minor": subtotal_to_total,
     }
+
+
+def summarize_amounts(summaries: dict[str, list[str]]) -> tuple[str | None, dict, set[str]]:
+    total = distinct(priced(value) for value in summaries["total"])
+    currency, total_minor = total if total is not None else (None, None)
+    amounts = {"total": total_minor}
+    for key in ("subtotal", "discount", "tax", "fees"):
+        values = []
+        for value in summaries[key]:
+            value = value.removeprefix("-") if key == "discount" else value
+            amount = priced(value)
+            if amount is None and currency is not None and re.fullmatch(NUMBER, value):
+                amount = currency, minor(value)
+            values.append(amount[1] if amount is not None and amount[0] == currency else None)
+        amounts[key] = distinct(values)
+    unclear = {key for key in summaries if summaries[key] and amounts[key] is None}
+    return currency, amounts, unclear
+
+
+def join_wrapped_lines(lines: list[tuple[int, str, bool]]) -> list[tuple[tuple[int, ...], str]]:
+    items = []
+    index = 0
+    while index < len(lines):
+        number, text, _ = lines[index]
+        source_lines = (number,)
+        index += 1
+        if index < len(lines) and not match_item(text) and safe_label(text) and not PRIVATE_TEXT.search(text):
+            following_number, following, indented = lines[index]
+            if indented and following_number == number + 1 and match_item(f"{text} {following}"):
+                text = f"{text} {following}"
+                source_lines = (number, following_number)
+                index += 1
+        items.append((source_lines, text))
+    return items
 
 
 def suggest_line_items(transcript: str) -> dict:
@@ -145,32 +184,8 @@ def suggest_line_items(transcript: str) -> dict:
             summaries[SUMMARY_LABELS[match[1].lower()]].append(match[2])
         elif not METADATA.match(line):
             lines.append((number, line, raw.startswith((" ", "\t"))))
-
-    total = distinct(priced(value) for value in summaries["total"])
-    currency, total_minor = total if total is not None else (None, None)
-    amounts = {"total": total_minor}
-    for key in ("subtotal", "discount", "tax", "fees"):
-        values = []
-        for value in summaries[key]:
-            value = value.removeprefix("-") if key == "discount" else value
-            amount = priced(value)
-            if amount is None and currency is not None and re.fullmatch(NUMBER, value):
-                amount = currency, minor(value)
-            values.append(amount[1] if amount is not None and amount[0] == currency else None)
-        amounts[key] = distinct(values)
-    unclear = {key for key in summaries if summaries[key] and amounts[key] is None}
-
-    items = []
-    index = 0
-    while index < len(lines):
-        number, text, _ = lines[index]
-        index += 1
-        if index < len(lines) and not match_item(text) and safe_label(text) and not PRIVATE_TEXT.search(text):
-            following_number, following, indented = lines[index]
-            if indented and following_number == number + 1 and match_item(f"{text} {following}"):
-                text = f"{text} {following}"
-                index += 1
-        items.append(review_item(number, text, currency))
+    currency, amounts, unclear = summarize_amounts(summaries)
+    items = [review_item(numbers[0], text, currency) for numbers, text in join_wrapped_lines(lines)]
     return {
         "schema_version": 1,
         "currency": currency,

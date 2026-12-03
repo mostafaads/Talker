@@ -297,3 +297,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the review contract and synthetic English and Arabic/English EGP examples before implementing the explicitly approved local parser for issue #84.
 - Tissues and chocolate receive different category suggestions. Quantity math uses half-up rounding. Printed mismatches, unreadable names, unclear adjustments and subtotal-to-total gaps stay visible for review.
 - All seven focused parser tests passed. The full Windows suite passed 102 cases with the certificate-dependent case skipped by default. That case passed separately along with the ordinary Windows upgrade and USB smokes. Tests used synthetic text.
+
+## 2026-12-03 · Multi-photo receipt drafts
+
+- Published the ordered session contract and synthetic fixtures before implementing issue #88. The local assembler deduplicates exact segment replay, merges corroborated overlap, preserves distinct wide-view positions and carries forward each row's source references.
+- Tests covered three-shot overlap, independent identical scans, ambiguous or missing segments, unrelated photos, rounded payable totals, and separate EGP, USD and EUR totals. A USD 10 remainder retained both one 10 and two 5s as review suggestions without changing the draft.
+- Nine focused tests and 111 regular Windows cases passed. The separate archive HTTPS and both standard Windows smoke commands passed. Tests used synthetic transcripts. Phone capture sessions and review UI remain with the laptop.

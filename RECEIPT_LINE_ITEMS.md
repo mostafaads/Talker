@@ -2,7 +2,7 @@
 
 Pass explicitly approved OCR text to the local desktop parser. This first phase uses synthetic text. The result is for review. It creates no transaction, category change, or persistent learning. Raw OCR, images and rejected text are excluded from output and storage.
 
-The version 1 result has `schema_version`, `currency`, `total_minor`, `subtotal_minor`, `discount_minor`, `tax_minor`, `fees_minor`, `items` and `reconciliation`. The preserved total is the single supported amount explicitly labeled as the total. Conflicting or unreadable totals stay unknown. Amounts are integer minor units of the printed EGP or USD currency. Unknown fields are null.
+The version 1 result has `schema_version`, `currency`, `total_minor`, `subtotal_minor`, `discount_minor`, `tax_minor`, `fees_minor`, `items` and `reconciliation`. The preserved total is the single supported amount explicitly labeled as the total. Conflicting or unreadable totals stay unknown. Amounts are integer minor units of the printed EGP, USD or EUR currency. Unknown fields are null.
 
 Each item has `line` (one-based source line), `description`, `quantity` (decimal string or null), `unit_price_minor`, `amount_minor`, `amount_source`, `category`, `subcategory` and `reason`. A readable printed amount uses `printed`. An amount calculated from explicit quantity and unit price uses `calculated`, rounded half up to the nearest minor unit. If a printed line total disagrees with the calculation, preserve the printed amount and flag it for review.
 

@@ -1,11 +1,8 @@
 # Talker tasks
 
-## Current desktop assignment
-
-- [ ] **Second desktop** · [Assemble overlapping receipt segments](https://github.com/mostafaads/Talker/issues/88). Follow the acceptance checks for receipt overlap.
-
 ## Recent desktop assignments
 
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-segment-overlap`. [Assemble overlapping receipt segments](https://github.com/mostafaads/Talker/issues/88) for local review.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-line-items`. [Parse receipt line items and suggest split categories](https://github.com/mostafaads/Talker/issues/84) for local review.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-tls-smoke`. [Verify the archive routes over TLS](https://github.com/mostafaads/Talker/issues/81) using a disposable loopback certificate.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-recovery-snapshot`. [Include the separate ledger archive in recovery snapshots](https://github.com/mostafaads/Talker/issues/78).
