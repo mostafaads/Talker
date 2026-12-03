@@ -283,3 +283,4 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - The existing receipt camera stages successive shots in a private ordered folder and Review displays them as one group. The active chip can stop the session by tap or swipe. When a new receipt photo saves, the session stays active for two minutes.
 - Flutter analysis, all 45 tests and the normal Android debug build passed. The widget test checks photo ordering, stop and swipe dismissal. The camera widget, screenshot activation, editing and approved desktop delivery remain follow-up work.
+- The isolated Galaxy S9 build retried three synthetic pending photos into one session, kept them byte-identical and ordered after restart, and ignored an exact replay. The physical test exercised the retry and storage flow. The regular app returned to the foreground with USB stay-awake.
