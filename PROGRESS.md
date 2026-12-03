@@ -280,3 +280,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added a read-only Windows command that reports recent receipt and ledger archive checkpoints separately. Output contains transfer IDs, received and total bytes, verification states and timestamps.
 - All 91 Python tests and both Windows smokes passed. Synthetic checks covered empty, missing, incomplete and verified stores, bounded ordering and unchanged database files. The interrupted wireless upload test verified CLI status before and after completion across actual server restarts.
+
+## 2026-12-03 · Combined Windows archive rehearsal
+
+- Ran the documented synthetic rehearsal in issue #77. Canonical selection, interrupted upload, service restart, checkpoint inspection, resumed upload and durable receipt passed. An altered cable copy was rejected before any ledger receipt appeared.
+- The verified cable import replayed cleanly. The existing signer authenticated the exact returned claims, and recovery from the wireless and cable stores produced matching ledger and linked evidence bytes.
+- All 92 Python tests and both Windows smoke tests passed. The rehearsal used disposable local stores, loopback and a synthetic signing identity. It exercised the cable-import workflow using a copied local folder.

@@ -1,11 +1,8 @@
 # Talker tasks
 
-## Current desktop assignment
-
-- [ ] **Second desktop**: [Run the combined Windows archive rehearsal](https://github.com/mostafaads/Talker/issues/77). Follow the issue acceptance checks for the Windows rehearsal.
-
 ## Recent desktop assignments
 
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-integration-rehearsal`. [Run the combined Windows archive rehearsal](https://github.com/mostafaads/Talker/issues/77).
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-status`. [Show archive progress for interrupted transfers](https://github.com/mostafaads/Talker/issues/74) from separate read-only stores.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-candidates`. [Supply canonical rows for Android ledger archive staging](https://github.com/mostafaads/Talker/issues/71), including complete evidence links.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-wireless`. [Resume wireless ledger archive uploads](https://github.com/mostafaads/Talker/issues/68) with canonical verification before receipt.

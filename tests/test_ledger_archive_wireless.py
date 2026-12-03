@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 from queue import Queue
+import shutil
 import socket
 import subprocess
 import sys
@@ -79,11 +80,23 @@ class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
             client.close()
 
     def test_partial_request_restart_retry_and_durable_receipt(self):
+        self.rehearse_wireless_upload()
+
+    def rehearse_wireless_upload(self, *, select_candidates=False):
         root = WIRE["root"]
+        photo_store = self.root / "photo.sqlite3"
         transfer = f"{root}/{self.manifest['transfer_id']}"
         checkpoint = WIRE["checkpoint"]
         first, second = self.payload[:checkpoint], self.payload[checkpoint:]
         with self.running() as port:
+            if select_candidates:
+                status, body = self.send(port, "POST", "/v1/ledger-archive/candidates", {
+                    "transaction_ids": [record["transaction_id"] for record in self.bundle["records"][::-1]],
+                })
+                self.assertEqual(status, 200)
+                self.assertEqual(body["records"], self.bundle["records"])
+                selected_bytes = self.stage({**self.bundle, "records": body["records"]})
+                self.assertEqual(selected_bytes, first + second)
             self.assertEqual(self.send(port, "POST", root, self.manifest, False)[0], 401)
             self.assertEqual(self.send(port, "POST", root, self.manifest), (201, WIRE["registered"]))
             self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", first),
@@ -92,12 +105,7 @@ class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
                              (400, {"error": "archive_invalid_length"}))
         with self.running() as port:
             self.assertEqual(self.send(port, "GET", transfer), (200, WIRE["first_chunk_committed"]))
-            status_command = [
-                sys.executable, "-m", "desktop.archive_status",
-                "--receipt-archive-db", str(self.root / "photo.sqlite3"),
-                "--ledger-archive-db", str(self.archive),
-            ]
-            status = json.loads(subprocess.check_output(status_command, text=True, timeout=20))
+            status = self.read_status(photo_store)
             self.assertEqual(status["ledger"], {"available": True, "transfers": [{
                 "transfer_id": self.manifest["transfer_id"], "bytes_received": checkpoint,
                 "bytes_total": len(self.payload), "state": "incomplete", "verified_at": None,
@@ -119,11 +127,10 @@ class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
             self.assertEqual(self.send(port, "POST", transfer + "/finish"), (200, completed))
             self.assertEqual(self.send(port, "GET", transfer), (200, completed))
             self.assertEqual(self.send(port, "GET", transfer + "/restore")[0], 404)
-            status = json.loads(subprocess.check_output(status_command, text=True, timeout=20))
+            status = self.read_status(photo_store)
             self.assertEqual(status["ledger"]["transfers"][0]["state"], "verified")
             self.assertEqual(status["ledger"]["transfers"][0]["verified_at"], completed["receipt"]["verified_at"])
         evidence = b"synthetic payload"
-        photo_store = self.root / "photo.sqlite3"
         manifest = Manifest(str(uuid4()), self.first["evidence_ids"][0], len(evidence), sha256(evidence).hexdigest())
         EvidenceArchive(photo_store).import_complete(manifest, BytesIO(evidence))
         destination = self.root / "restored"
@@ -131,6 +138,58 @@ class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
                                         self.archive, destination, evidence_archive_db=photo_store), 1)
         self.assertEqual((destination / "ledger-bundle.json").read_bytes(), self.payload)
         self.assertEqual((destination / "evidence" / (manifest.evidence_id + ".bin")).read_bytes(), evidence)
+        return destination
+
+    @unittest.skipUnless(os.name == "nt" and shutil.which("pwsh"), "Windows PowerShell 7.2 required")
+    def test_windows_archive_rehearsal(self):
+        wireless_copy = self.rehearse_wireless_upload(select_candidates=True)
+        cable_archive = self.root / "photo.sqlite3"
+        copied_folder = self.root / "copied-over-cable"
+        shutil.copytree(self.folder, copied_folder)
+        canonical = ["--ledger-db", str(self.ledger), "--receipt-db", str(self.receipts),
+                     "--archive-db", str(cable_archive)]
+        import_command = [sys.executable, "-m", "desktop.ledger_archive", "--folder", str(copied_folder), *canonical]
+        copied_payload = copied_folder / "ledger-bundle.json"
+        original = copied_payload.read_bytes()
+        copied_payload.write_bytes(original + b" ")
+        rejected = subprocess.run(import_command, capture_output=True, text=True, timeout=20)
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertEqual(rejected.stdout, "")
+        existing = self.read_status(cable_archive)["receipt"]["transfers"]
+        self.assertEqual([row["state"] for row in existing], ["verified"])
+        self.assertNotEqual(existing[0]["transfer_id"], self.manifest["transfer_id"])
+
+        copied_payload.write_bytes(original)
+        imported = json.loads(subprocess.check_output(import_command, text=True, timeout=20))
+        self.assertEqual(imported["receipt"]["manifest"], self.manifest)
+        self.assertEqual(json.loads(subprocess.check_output(import_command, text=True, timeout=20)), imported)
+        signing_smoke = Path(__file__).with_name("smoke_usb_ledger_acknowledgement_windows.ps1")
+        signed = subprocess.run(
+            ["pwsh", "-NoProfile", "-File", str(signing_smoke), "-LedgerDb", str(self.ledger),
+             "-ReceiptDb", str(self.receipts), "-ArchiveDb", str(cable_archive)],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(signed.returncode, 0, signed.stdout + signed.stderr)
+
+        cable_copy = self.root / "cable-restored"
+        restored = subprocess.check_output(
+            [sys.executable, "-m", "desktop.ledger_archive_restore", *canonical,
+             "--transfer-id", self.manifest["transfer_id"], "--destination", str(cable_copy)],
+            text=True, timeout=20,
+        )
+        self.assertEqual(json.loads(restored), {"restored": True, "evidence_count": 1})
+        self.assertEqual((cable_copy / "ledger-bundle.json").read_bytes(), original)
+        self.assertEqual(copied_payload.read_bytes(), original)
+        self.assertEqual(json.loads((cable_copy / "index.json").read_bytes())["ledger_receipt"], imported["receipt"])
+        for recovered in (cable_copy / "evidence").iterdir():
+            self.assertEqual(recovered.read_bytes(), (wireless_copy / "evidence" / recovered.name).read_bytes())
+
+    def read_status(self, receipt_archive):
+        command = [
+            sys.executable, "-m", "desktop.archive_status", "--receipt-archive-db", str(receipt_archive),
+            "--ledger-archive-db", str(self.archive),
+        ]
+        return json.loads(subprocess.check_output(command, text=True, timeout=20))
 
     def test_invalid_hash_and_changed_canonical_bundle_do_not_get_receipts(self):
         root = WIRE["root"]
