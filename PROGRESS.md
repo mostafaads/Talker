@@ -303,3 +303,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the ordered session contract and synthetic fixtures before implementing issue #88. The local assembler deduplicates exact segment replay, merges corroborated overlap, preserves distinct wide-view positions and carries forward each row's source references.
 - Tests covered three-shot overlap, independent identical scans, ambiguous or missing segments, unrelated photos, rounded payable totals, and separate EGP, USD and EUR totals. A USD 10 remainder retained both one 10 and two 5s as review suggestions without changing the draft.
 - Nine focused tests and 111 regular Windows cases passed. The separate archive HTTPS and both standard Windows smoke commands passed. Tests used synthetic transcripts. Phone capture sessions and review UI remain with the laptop.
+
+## 2026-12-03 · Authenticated receipt session analysis
+
+- Published the wire contract and synthetic request/response fixtures before wiring the session assembler into the authenticated desktop server for issue #91.
+- Four focused Windows loopback tests covered authorization, explicit approval and redaction, body bounds, text-only inputs, exact replay across restart, repeated rows, ambiguous currencies, signed remainder suggestions and unchanged stores.
+- All 115 ordinary Windows tests and all three smoke commands passed. Android capture and the approval screen remain with the laptop.

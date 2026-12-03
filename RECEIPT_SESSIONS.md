@@ -2,6 +2,8 @@
 
 A locally approved camera or screenshot session produces one review draft. Send a JSON object with exactly `schema_version` (1), `approved` (true), `session_id`, `source` (`camera_photo` or `screenshot`), `expected_segments` (1–12), and `segments`.
 
+Use the [authenticated analysis endpoint](RECEIPT_SESSION_ANALYSIS.md) when the phone submits a redacted session to the desktop.
+
 Each segment contains `segment_id`, `ordinal` (1-based within the session), `view` (`wide` or `close`), `start_row` (a one-based printed item position or null), and `text` (approved UTF-8 OCR). IDs are lowercase UUIDv4. Supply a row hint only when it is visible from the receipt or wide guide. Exact replay of a segment is ignored. A reused ID with changed content or two different IDs for the same ordinal is rejected. Delivery order does not determine assembly order.
 
 The result contains `schema_version`, `session_id`, `source`, `draft`, `totals_by_currency`, `issues` and `suggestions`. The draft preserves the [receipt line-item review fields](RECEIPT_LINE_ITEMS.md) and adds `rounding_minor`. Items add a one-based draft `row`, optional `barcode`, and `sources`. Each source gives `segment_id`, `ordinal`, `line` and `view`. The legacy `line` field is the preferred source's physical line. Explicit item barcodes use the suffix `[barcode: 4006381333931]` and must pass the GTIN check digit. No original OCR text or images are returned.

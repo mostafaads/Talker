@@ -14,4 +14,4 @@ HTTP 200 returns the [session analysis result](RECEIPT_SESSIONS.md) directly. It
 | `413 receipt_session_too_large` | The declared HTTP body exceeds 128 KiB. |
 | `415 expected_json` | The request did not use the JSON media type. |
 
-Errors do not return OCR text or partial results. The [synthetic exchanges](tests/fixtures/receipt_session_analysis.json) show repeated purchases within one receipt and an unresolved multi-currency example.
+Errors do not return OCR text or partial results. The [synthetic exchanges](tests/fixtures/receipt_session_analysis.json) show repeated purchases, an unresolved multi-currency receipt and a USD remainder with two review explanations.

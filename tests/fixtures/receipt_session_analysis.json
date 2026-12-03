@@ -208,5 +208,233 @@
       ],
       "suggestions": []
     }
+  },
+  "signed_remainder": {
+    "request": {
+      "redacted": true,
+      "session": {
+        "schema_version": 1,
+        "approved": true,
+        "session_id": "d3097d7d-f333-4af2-8c62-b9946dfc468f",
+        "source": "camera_photo",
+        "expected_segments": 2,
+        "segments": [
+          {
+            "segment_id": "078d95f5-e363-4ded-9b71-78d551757b13",
+            "ordinal": 1,
+            "view": "wide",
+            "start_row": null,
+            "text": "Tissues 5.00 USD\nTotal 15.00 USD"
+          },
+          {
+            "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+            "ordinal": 2,
+            "view": "close",
+            "start_row": null,
+            "text": "Chocolate 10.00 USD\nSoap 5.00 USD\nFruit 5.00 USD\nPaper 12.00 USD"
+          }
+        ]
+      }
+    },
+    "response": {
+      "schema_version": 1,
+      "session_id": "d3097d7d-f333-4af2-8c62-b9946dfc468f",
+      "source": "camera_photo",
+      "draft": {
+        "schema_version": 1,
+        "currency": "USD",
+        "total_minor": 1500,
+        "subtotal_minor": null,
+        "discount_minor": null,
+        "tax_minor": null,
+        "fees_minor": null,
+        "rounding_minor": null,
+        "items": [
+          {
+            "description": "Tissues",
+            "quantity": null,
+            "unit_price_minor": null,
+            "amount_minor": 500,
+            "amount_source": "printed",
+            "category": "shopping",
+            "subcategory": "household_supplies",
+            "line": 1,
+            "reason": "matched_keyword",
+            "row": 1,
+            "barcode": null,
+            "sources": [
+              {
+                "segment_id": "078d95f5-e363-4ded-9b71-78d551757b13",
+                "ordinal": 1,
+                "view": "wide",
+                "line": 1
+              }
+            ]
+          }
+        ],
+        "reconciliation": {
+          "state": "needs_review",
+          "item_sum_minor": 500,
+          "subtotal_remainder_minor": null,
+          "total_remainder_minor": 1000,
+          "subtotal_to_total_remainder_minor": null
+        }
+      },
+      "totals_by_currency": {
+        "USD": 1500
+      },
+      "issues": [
+        {
+          "code": "alignment_uncertain",
+          "sources": [
+            {
+              "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+              "ordinal": 2,
+              "view": "close",
+              "line": null
+            }
+          ],
+          "items": [
+            {
+              "description": "Chocolate",
+              "quantity": null,
+              "unit_price_minor": null,
+              "amount_minor": 1000,
+              "amount_source": "printed",
+              "category": "groceries",
+              "subcategory": "sweets",
+              "line": 1,
+              "reason": "matched_keyword",
+              "row": null,
+              "barcode": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 1
+                }
+              ]
+            },
+            {
+              "description": "Soap",
+              "quantity": null,
+              "unit_price_minor": null,
+              "amount_minor": 500,
+              "amount_source": "printed",
+              "category": null,
+              "subcategory": null,
+              "line": 2,
+              "reason": "category_unknown",
+              "row": null,
+              "barcode": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 2
+                }
+              ]
+            },
+            {
+              "description": "Fruit",
+              "quantity": null,
+              "unit_price_minor": null,
+              "amount_minor": 500,
+              "amount_source": "printed",
+              "category": null,
+              "subcategory": null,
+              "line": 3,
+              "reason": "category_unknown",
+              "row": null,
+              "barcode": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 3
+                }
+              ]
+            },
+            {
+              "description": "Paper",
+              "quantity": null,
+              "unit_price_minor": null,
+              "amount_minor": 1200,
+              "amount_source": "printed",
+              "category": null,
+              "subcategory": null,
+              "line": 4,
+              "reason": "category_unknown",
+              "row": null,
+              "barcode": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 4
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "suggestions": [
+        {
+          "delta_minor": 1000,
+          "currency": "USD",
+          "changes": [
+            {
+              "action": "add",
+              "amount_minor": 1000,
+              "row": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "delta_minor": 1000,
+          "currency": "USD",
+          "changes": [
+            {
+              "action": "add",
+              "amount_minor": 500,
+              "row": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 2
+                }
+              ]
+            },
+            {
+              "action": "add",
+              "amount_minor": 500,
+              "row": null,
+              "sources": [
+                {
+                  "segment_id": "4e530cc6-68fd-4f5a-945e-2f74dd501f11",
+                  "ordinal": 2,
+                  "view": "close",
+                  "line": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   }
 }

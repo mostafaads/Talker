@@ -28,11 +28,13 @@ from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
 from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
+from .receipt_sessions import assemble_receipt
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
 from .usb_archive import unique_keys
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 MAX_BODY = 8192
+MAX_RECEIPT_SESSION_BODY = 128 * 1024
 MAX_ARCHIVE_CANDIDATES = 128
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 200
@@ -501,6 +503,39 @@ def create_server(
                 return
             self.respond(200, {"records": records})
 
+        def analyze_receipt_session(self) -> None:
+            if not self.authorized():
+                return
+            if self.headers.get_content_type() != "application/json":
+                self.respond(415, {"error": "expected_json"})
+                return
+            lengths = self.headers.get_all("Content-Length", [])
+            if (self.headers.get_all("Transfer-Encoding") or len(lengths) != 1
+                    or not re.fullmatch(r"[1-9][0-9]{0,9}", lengths[0])):
+                self.respond(400, {"error": "invalid_body_length"})
+                return
+            size = int(lengths[0])
+            if size > MAX_RECEIPT_SESSION_BODY:
+                self.respond(413, {"error": "receipt_session_too_large"})
+                return
+            try:
+                raw = self.rfile.read(size)
+            except TimeoutError:
+                self.respond(400, {"error": "invalid_body_length"})
+                return
+            if len(raw) != size:
+                self.respond(400, {"error": "invalid_body_length"})
+                return
+            try:
+                body = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+                if not isinstance(body, dict) or body.keys() != {"redacted", "session"} or body["redacted"] is not True:
+                    raise ValueError("Expected a redacted session")
+                draft = assemble_receipt(body["session"])
+            except (ValueError, RecursionError):
+                self.respond(400, {"error": "receipt_session_invalid"})
+                return
+            self.respond(200, draft)
+
         def read_asset_routes(self, asset_id: str | None, query: str) -> None:
             if not self.authorized():
                 return
@@ -879,6 +914,9 @@ def create_server(
             self.respond(201 if created else 200, response)
 
         def do_POST(self) -> None:
+            if self.path == "/v1/receipt-sessions/analyze":
+                self.analyze_receipt_session()
+                return
             if self.path == "/v1/ledger-archive/candidates":
                 self.archive_candidates()
                 return
