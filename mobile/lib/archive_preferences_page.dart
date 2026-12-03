@@ -88,7 +88,11 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
       if (count == null) {
         throw const ArchiveException('Could not prepare the ledger archive.');
       }
-      if (mounted) setState(() => _ledgerCount = Future.value(count));
+      if (mounted) {
+        setState(() {
+          _ledgerCount = Future.value(count);
+        });
+      }
     } on Exception catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
