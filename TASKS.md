@@ -71,7 +71,7 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 
 ## Receipt capture and multi-photo review
 
-- **Current laptop work** · [Private camera folders, order and timer](https://github.com/mostafaads/Talker/pull/92) passed the synthetic S9 storage test. Next in [#89](https://github.com/mostafaads/Talker/issues/89), label wide/close views and let the owner exclude a stray shot or split off another receipt before approving analysis.
+- **Current laptop work** · [Wide/close labels, exclusions and receipt splitting](https://github.com/mostafaads/Talker/pull/95) passed on the S9. Next in [#89](https://github.com/mostafaads/Talker/issues/89), approve and submit redacted OCR text to the desktop for a review-only draft.
 - **Current desktop work** · [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94). [Authenticated draft analysis](https://github.com/mostafaads/Talker/pull/93) passed.
 
 
