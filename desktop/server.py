@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 import sqlite3
 import ssl
+from time import monotonic
 from urllib.parse import parse_qs
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfoNotFoundError
@@ -36,6 +37,7 @@ from .usb_archive import unique_keys
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 MAX_BODY = 8192
+REJECTED_PUT_DRAIN_SECONDS = 0.25
 MAX_RECEIPT_SESSION_BODY = 128 * 1024
 MAX_RECEIPT_SPLIT_BODY = 32 * 1024
 MAX_RECEIPT_ITEM_BODY = 8 * 1024
@@ -423,6 +425,7 @@ def create_server(
     class Handler(BaseHTTPRequestHandler):
         def setup(self) -> None:
             self.request.settimeout(10)
+            self.body_read_started = False
             super().setup()
 
         def log_message(self, *_args) -> None:
@@ -437,6 +440,32 @@ def create_server(
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(data)
+            if self.command == "PUT" and status >= 400 and not self.body_read_started:
+                self.discard_rejected_put_body()
+
+        def discard_rejected_put_body(self) -> None:
+            # Closing with unread request bytes can reset the response on Windows.
+            lengths = self.headers.get_all("Content-Length", [])
+            if (self.headers.get_all("Transfer-Encoding") or len(lengths) != 1
+                    or not re.fullmatch(r"[1-9][0-9]{0,4}", lengths[0])
+                    or int(lengths[0]) > MAX_BODY):
+                return
+            remaining = int(lengths[0])
+            deadline = monotonic() + REJECTED_PUT_DRAIN_SECONDS
+            try:
+                while remaining and (time_left := deadline - monotonic()) > 0:
+                    self.request.settimeout(time_left)
+                    chunk = self.rfile.read1(remaining)
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+            except OSError:
+                # The response is already sent. The client may have closed instead of sending the body.
+                pass
+
+        def read_request_body(self, size: int) -> bytes:
+            self.body_read_started = True
+            return self.rfile.read(size)
 
         def authorized(self) -> bool:
             auth = self.headers.get("Authorization", "").encode("latin-1")
@@ -457,7 +486,7 @@ def create_server(
             self.respond(200, {"records": [{"source_id": key, "label": label} for key, label in rows]})
 
         def read_json(self, *, reject_duplicate_keys: bool = False) -> object:
-            body = self.rfile.read(int(self.headers["Content-Length"]))
+            body = self.read_request_body(int(self.headers["Content-Length"]))
             if len(body) != int(self.headers["Content-Length"]):
                 raise ValueError("Incomplete request")
             return json.loads(body.decode("utf-8"), object_pairs_hook=unique_keys if reject_duplicate_keys else None)
@@ -521,7 +550,7 @@ def create_server(
                 self.respond(413, {"error": too_large})
                 return False, None
             try:
-                raw = self.rfile.read(size)
+                raw = self.read_request_body(size)
             except TimeoutError:
                 self.respond(400, {"error": "invalid_body_length"})
                 return False, None

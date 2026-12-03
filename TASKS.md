@@ -3,6 +3,8 @@
 ## Current desktop assignment
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102) with the [desktop wire contract](RECEIPT_ITEM_LEARNING.md) and Windows loopback tests.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. Verify the selected Windows backend and [publish the synthetic Android receipt smoke command](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539).
+- [x] **Second desktop** (@mostafaads) · `codex/windows-bank-enrollment-socket-fix`. Reproduce and fix the intermittent Windows abort when a rejected bank-enrollment PUT closes with unread request bytes.
 
 ## Recent desktop assignments
 

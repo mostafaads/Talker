@@ -332,3 +332,10 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the Remember and Undo contract and the synthetic chocolate exchange for issue #102. Added authenticated exact-match lookup and explicit decisions using schema 10.
 - Windows loopback verified opt-in, distinct product wording, GTIN validation, conflicting and concurrent decisions, replay after restart, Undo restoring the prior suggestion, and preservation of existing ledger rows.
 - The Windows Python suite passed 125 tests. The opt-in Windows TLS test passed separately with the archive-only wrapper. The HTTPS upgrade and rollback smoke and the signed USB archive smoke also passed. Android integration and physical-device checks belong to the laptop.
+
+## 2026-12-03 · Android receipt smoke and Windows PUT rejection
+
+- Selected [PR #104](https://github.com/mostafaads/Talker/pull/104) at `a9c221f` for the Android receipt smoke. All ten focused desktop tests passed. The CLI replayed the full synthetic EUR 10.00 draft twice across a server restart, with two distinct EUR 5.00 chocolate rows and empty receipt and ledger tables. Published the [loopback command and fixture expectations](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539) for the laptop's Galaxy S9 run.
+- Windows 10 build 19045.6456 and Python 3.11.9 reproduced `WinError 10053` in the third run of `python -m unittest discover -s tests -p test_bank_source_enrollment.py -v` on `d0f78dc`. The failing client expected a JSON 404 for a rejected PUT to the local-only activation route.
+- The handler now sends the same rejection and discards bounded unread content before closing. The regression test checks repeated disabled, unsupported, and unauthenticated enrollment writes and confirms the enrollment stays absent.
+- The focused bank-enrollment suite passed five consecutive runs with 75 repeated rejected requests per run. The full Windows suite passed 126 tests. The opt-in TLS case passed via the archive-only wrapper, and the HTTPS upgrade and rollback and signed USB archive smoke commands passed.

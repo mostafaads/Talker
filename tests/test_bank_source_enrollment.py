@@ -37,6 +37,21 @@ def owner(database, action, enrollment_id=ENROLLMENT_ID, *options):
 
 
 class BankSourceEnrollmentTest(unittest.TestCase):
+    def test_rejected_puts_return_json_before_the_connection_closes(self):
+        denied = {"status": 404, "body": {"error": "not_found"}}
+        unauthorized = {"status": 401, "body": {"error": "unauthorized"}}
+        with tempfile.TemporaryDirectory() as temp:
+            database = Path(temp) / "ledger.sqlite3"
+            with running(database) as port:
+                for _ in range(25):
+                    self.assertEqual(call(port, "PUT", ROUTE, FIXTURE["request"]), denied)
+            with running(database, enable_bank_enrollment=True) as port:
+                for _ in range(25):
+                    self.assertEqual(call(port, "PUT", ROUTE + "/activate", {}), denied)
+                    self.assertEqual(call(port, "PUT", ROUTE, FIXTURE["request"], authenticated=False),
+                                     unauthorized)
+                self.assertEqual(call(port, "GET", ROUTE)["status"], 404)
+
     def test_local_activation_revocation_and_existing_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "ledger.sqlite3"
