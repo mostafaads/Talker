@@ -1,11 +1,8 @@
 # Talker tasks
 
-## Current desktop assignment
-
-- [ ] **Second desktop**: [Verify the archive routes over TLS](https://github.com/mostafaads/Talker/issues/81). Follow the issue acceptance checks for TLS.
-
 ## Recent desktop assignments
 
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-tls-smoke`. [Verify the archive routes over TLS](https://github.com/mostafaads/Talker/issues/81) using a disposable loopback certificate.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-recovery-snapshot`. [Include the separate ledger archive in recovery snapshots](https://github.com/mostafaads/Talker/issues/78).
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-status`. [Show archive progress for interrupted transfers](https://github.com/mostafaads/Talker/issues/74) from separate read-only stores.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-candidates`. [Supply canonical rows for Android ledger archive staging](https://github.com/mostafaads/Talker/issues/71), including complete evidence links.

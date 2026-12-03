@@ -1,5 +1,7 @@
 # Generate and trust a disposable certificate only inside the smoke client.
 #requires -Version 7.2
+param([switch] $ArchiveOnly)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
@@ -39,8 +41,22 @@ try {
 
     Push-Location -LiteralPath $repo
     try {
-        python -m tools.smoke_bank_upgrade --baseline 8424c27c15330ea7828005000beb74645529c217 --cert $certPath --key $keyPath --ca-cert $certPath
-        if ($LASTEXITCODE -ne 0) { throw "Bank upgrade smoke exited with code $LASTEXITCODE" }
+        if ($ArchiveOnly) {
+            $previousCert = $env:TALKER_TEST_TLS_CERT
+            $previousKey = $env:TALKER_TEST_TLS_KEY
+            try {
+                $env:TALKER_TEST_TLS_CERT = $certPath
+                $env:TALKER_TEST_TLS_KEY = $keyPath
+                python -m unittest discover -s tests -p test_ledger_archive_wireless.py -k windows_archive_tls -v
+                if ($LASTEXITCODE -ne 0) { throw "Archive HTTPS smoke exited with code $LASTEXITCODE" }
+            } finally {
+                $env:TALKER_TEST_TLS_CERT = $previousCert
+                $env:TALKER_TEST_TLS_KEY = $previousKey
+            }
+        } else {
+            python -m tools.smoke_bank_upgrade --baseline 8424c27c15330ea7828005000beb74645529c217 --cert $certPath --key $keyPath --ca-cert $certPath
+            if ($LASTEXITCODE -ne 0) { throw "Bank upgrade smoke exited with code $LASTEXITCODE" }
+        }
     } finally {
         Pop-Location
     }

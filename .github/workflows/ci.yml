@@ -53,6 +53,9 @@ jobs:
       - name: Verify the bank upgrade over loopback HTTPS
         shell: pwsh
         run: ./tools/smoke_bank_upgrade_windows.ps1
+      - name: Verify ledger archive resume over loopback HTTPS
+        shell: pwsh
+        run: ./tools/smoke_bank_upgrade_windows.ps1 -ArchiveOnly
       - name: Verify USB identity export and offline receipt signing
         shell: pwsh
         run: ./tools/smoke_usb_archive_receipt_windows.ps1

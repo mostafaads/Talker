@@ -27,6 +27,24 @@ The command opens both archives read-only and lists the latest registrations fir
 
 An empty archive reports `available: true` with no transfers. A missing or unreadable archive reports `available: false` and the command does not create it. Output contains checkpoint metadata only. The command reports persisted state without reading or rehashing payloads.
 
+## Rehearse wireless and cable recovery on Windows
+
+With Python 3.11 or later, PowerShell 7.2 or later on PATH, and the dependencies from `requirements.txt`, run from the checkout root.
+
+```powershell
+python -m unittest discover -s tests -p test_ledger_archive_wireless.py -k windows_archive_rehearsal -v
+```
+
+The rehearsal selects canonical synthetic records, interrupts and resumes a loopback upload across service restarts, and checks the status command and durable receipt. It imports a separate copy of the bundle through the local cable workflow, verifies signed return claims with a disposable identity, and compares the recovered bundle and linked evidence across both paths. A partial upload and an altered copied bundle receive no ledger confirmation. The rehearsal uses temporary stores and a disposable signing certificate outside the checkout.
+
+For the same wireless rehearsal over HTTPS, run the existing Windows certificate wrapper in archive mode.
+
+```powershell
+./tools/smoke_bank_upgrade_windows.ps1 -ArchiveOnly
+```
+
+The server binds to IPv4 loopback and presents a disposable certificate for that address. The positive test client trusts that certificate through its own SSL context. The smoke checks successful authenticated candidate lookup and resume across restarts, then verifies that a wrong token gets HTTP 401 and the wrong hostname or an untrusted certificate fails the TLS handshake. It uses temporary files and does not install the certificate.
+
 ## Restore
 
 `restore` reads validated chunks from the archive, verifies the count and hash again, and atomically publishes a new file alongside its temporary staging file on a local filesystem with hard-link support. The caller chooses a new destination in its authorized restore directory. A corrupt archive or an existing destination leaves the destination alone. The source archive and evidence ID remain intact.
