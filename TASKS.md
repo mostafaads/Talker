@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop**: [Verify the archive routes over TLS](https://github.com/mostafaads/Talker/issues/81). Follow the issue acceptance checks for TLS.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-recovery-snapshot`. [Include the separate ledger archive in recovery snapshots](https://github.com/mostafaads/Talker/issues/78).
