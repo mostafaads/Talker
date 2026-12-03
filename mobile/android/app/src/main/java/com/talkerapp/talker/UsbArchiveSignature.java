@@ -13,6 +13,8 @@ import java.security.spec.X509EncodedKeySpec;
 
 final class UsbArchiveSignature {
     private static final byte[] PREFIX = "Talker USB receipt v1\n".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] LEDGER_PREFIX =
+            "Talker USB ledger acknowledgement v1\n".getBytes(StandardCharsets.US_ASCII);
 
     private UsbArchiveSignature() {}
 
@@ -25,7 +27,16 @@ final class UsbArchiveSignature {
     }
 
     static boolean verify(byte[] spki, String fingerprint, byte[] payload, byte[] signature) {
-        if (payload.length == 0 || payload.length > 4096
+        return verify(spki, fingerprint, payload, signature, PREFIX, 4096);
+    }
+
+    static boolean verifyLedger(byte[] spki, String fingerprint, byte[] payload, byte[] signature) {
+        return verify(spki, fingerprint, payload, signature, LEDGER_PREFIX, 8192);
+    }
+
+    private static boolean verify(byte[] spki, String fingerprint, byte[] payload, byte[] signature,
+            byte[] prefix, int maxPayload) {
+        if (payload.length == 0 || payload.length > maxPayload
                 || signature.length == 0 || signature.length > 80) {
             return false;
         }
@@ -36,7 +47,7 @@ final class UsbArchiveSignature {
             }
             Signature verifier = Signature.getInstance("SHA256withECDSA");
             verifier.initVerify(publicKey);
-            verifier.update(PREFIX);
+            verifier.update(prefix);
             verifier.update(payload);
             return verifier.verify(signature);
         } catch (GeneralSecurityException | IllegalArgumentException error) {

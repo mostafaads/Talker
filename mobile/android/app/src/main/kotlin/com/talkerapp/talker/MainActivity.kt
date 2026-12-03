@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -39,6 +40,7 @@ class MainActivity : FlutterActivity() {
     private var pendingUsbArchive: Triple<String, Boolean, MethodChannel.Result>? = null
     private var pendingUsbIdentity: MethodChannel.Result? = null
     private var pendingUsbReturn: Pair<String, MethodChannel.Result>? = null
+    private var pendingLedgerReturn: Pair<String, MethodChannel.Result>? = null
     private var takingPhoto = false
     private var galleryCaptureKind: String? = null
     private var importingPhoto = false
@@ -109,6 +111,29 @@ class MainActivity : FlutterActivity() {
             }
             return
         }
+        if (requestCode == USB_LEDGER_RETURN_REQUEST) {
+            val (origin, result) = pendingLedgerReturn ?: return
+            pendingLedgerReturn = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                result.success(null)
+                return
+            }
+            receiptWorker.execute {
+                try {
+                    val columns = arrayOf(OpenableColumns.DISPLAY_NAME)
+                    checkNotNull(contentResolver.query(uri, columns, null, null, null)).use { row ->
+                        check(row.moveToFirst() && row.getString(0) == LedgerArchiveReturn.FILENAME)
+                    }
+                    val text = usbArchive.readText(uri, LedgerArchiveReturn.MAX_ENVELOPE)
+                    val verified = ledgerArchive.verifyReturn(origin, text) { usbSigner(origin, it) }
+                    runOnUiThread { result.success(verified) }
+                } catch (_: Exception) {
+                    runOnUiThread { result.error("USB_LEDGER_RETURN", "Could not verify the ledger confirmation", null) }
+                }
+            }
+            return
+        }
         if (requestCode == USB_RETURN_REQUEST) {
             val (origin, result) = pendingUsbReturn ?: return
             pendingUsbReturn = null
@@ -138,6 +163,7 @@ class MainActivity : FlutterActivity() {
             receiptWorker.execute {
                 try {
                     val name = if (ledger) {
+                        activeUsbSigner(origin)?.let { ledgerArchive.bindSigner(origin, it) }
                         usbArchive.exportLedger(tree, checkNotNull(ledgerArchive.load(origin)))
                     } else {
                         usbArchive.export(tree, origin)
@@ -365,7 +391,9 @@ class MainActivity : FlutterActivity() {
                                 if (backupPreferences.contains("usb-batch|$origin") &&
                                     !backupPreferences.contains("usb-batch-key|$origin")
                                 ) edit.putString("usb-batch-key|$origin", id)
-                                edit.commit()
+                                edit.commit().also { saved ->
+                                    if (saved) ledgerArchive.bindSigner(origin, id)
+                                }
                             }
                             runOnUiThread { result.success(accepted) }
                         } catch (_: Exception) {
@@ -411,6 +439,22 @@ class MainActivity : FlutterActivity() {
                             result.error("USB_RETURN", "Could not open the folder picker", null)
                         }
                     }
+                    "chooseUsbLedgerReturn" -> {
+                        try {
+                            check(pendingLedgerReturn == null)
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                type = "*/*"
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivityForResult(picker, USB_LEDGER_RETURN_REQUEST)
+                            pendingLedgerReturn = origin to result
+                        } catch (_: Exception) {
+                            result.error("USB_LEDGER_RETURN", "Could not open the confirmation picker", null)
+                        }
+                    }
                     "prepareUsbArchive", "copyStagedLedgerArchive" -> {
                         try {
                             check(pendingUsbArchive == null)
@@ -434,15 +478,19 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("ARCHIVE_CANDIDATES", "Could not read eligible receipts", null) }
                         }
                     }
-                    "stagedLedgerArchive", "freezeLedgerArchive" -> receiptWorker.execute {
+                    "stagedLedgerArchive", "freezeLedgerArchive", "verifiedLedgerReturn" -> receiptWorker.execute {
                         try {
                             val origin = checkNotNull(call.argument<String>("origin"))
-                            val count = if (call.method == "stagedLedgerArchive") {
-                                ledgerArchive.load(origin)?.count
-                            } else {
-                                ledgerArchive.freeze(origin, checkNotNull(call.argument<String>("records")))
+                            val value = when (call.method) {
+                                "stagedLedgerArchive" -> ledgerArchive.load(origin)?.count
+                                "verifiedLedgerReturn" -> ledgerArchive.verifiedReturn(origin) { usbSigner(origin, it) }
+                                else -> ledgerArchive.freeze(
+                                    origin,
+                                    checkNotNull(call.argument<String>("records")),
+                                    activeUsbSigner(origin),
+                                )
                             }
-                            runOnUiThread { result.success(count) }
+                            runOnUiThread { result.success(value) }
                         } catch (_: Exception) {
                             runOnUiThread { result.error("LEDGER_ARCHIVE", "Could not prepare the ledger archive", null) }
                         }
@@ -703,6 +751,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun activeUsbSigner(origin: String): String? =
+        backupPreferences.getString("usb-active-key|$origin", null)
+
+    private fun usbSigner(origin: String, id: String): String? =
+        backupPreferences.getString("usb-key|$origin|$id", null)
+
     companion object {
         private const val REVIEW_CHANNEL = "com.talkerapp.talker/receipts"
         private const val CAMERA_ACTIVE = "talker.camera.active"
@@ -711,6 +765,7 @@ class MainActivity : FlutterActivity() {
         private const val USB_ARCHIVE_REQUEST = 421
         private const val USB_IDENTITY_REQUEST = 422
         private const val USB_RETURN_REQUEST = 423
+        private const val USB_LEDGER_RETURN_REQUEST = 424
         private const val GALLERY_KIND = "talker.gallery.kind"
         private const val CAMERA_GRANT =
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

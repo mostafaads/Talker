@@ -38,7 +38,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [x] Support the dedicated ledger archive upload route in the Android transfer client. [Desktop wire contract](https://github.com/mostafaads/Talker/blob/8556949/LEDGER_ARCHIVE_WIRELESS.md)
 - [x] Prepare older confirmed ledger rows with complete desktop evidence, preserve a protected bundle and make a copy in a user-selected USB folder. `feature/mobile-ledger-archive-staging`
 - [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
-- [ ] Verify the returned ledger-specific signature on the phone before offering cleanup. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
+- [x] Verify and retain the returned ledger-specific signature on the phone. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
+- [ ] Define which protected ledger copies may be cleared after confirmation. Keep ledger history and evidence references readable on the phone.
 
 ## Desktop cash-flow handoff
 

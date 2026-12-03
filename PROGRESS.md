@@ -267,3 +267,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Archive settings selects up to 128 older confirmed transactions, fetches the complete canonical evidence from the paired desktop connection and stages a private, immutable ledger bundle. A prepared bundle can be copied into a local folder for USB transfer. The phone retains its ledger rows and protected bundle.
 - Flutter analysis, all 41 tests and the normal and isolated Android debug builds passed. The Android client verified the actual Windows candidate route from PR #73 over loopback. The two fixture rows included combined receipt and bank references and an empty evidence list.
 - On the isolated Galaxy S9, copied a prepared synthetic bundle into the Android USB folder, pulled both files over the physical cable and verified the exact hashes. The Windows importer produced a durable ledger receipt, and the original private files remained. The regular app is back in front with USB stay-awake enabled.
+
+## 2026-12-03 · Verify the signed ledger return on Android
+
+- Archive settings accepts the signed Windows ledger confirmation for the frozen bundle and pinned desktop identity. It stores and reverifies the exact returned file through app restarts. It checks every transaction ID and the complete manifest while preserving the ledger records and protected bundle.
+- Flutter analysis, all 42 tests, and the normal and isolated debug builds passed. The confirmation regression test covers cancellation, refusal and reopening Archive settings after success.
+- On the isolated physical Galaxy S9, explicitly paired a synthetic signer. Rejected signed returns using the photo signature domain, missing a transaction, or claiming a changed manifest. Accepted the correct return and reverified it after a force-stop and relaunch. The private ledger bundle and manifest stayed byte-identical. The regular app is back in front with USB stay-awake enabled.

@@ -9,6 +9,73 @@ import 'package:talker/archive_retention.dart';
 
 void main() {
   testWidgets(
+    'a ledger return reports confirmation only after native verification',
+    (tester) async {
+      const channel = MethodChannel('test.talker/ledger-return');
+      const origin = 'https://fixture.example.test';
+      const verifiedAt = '2026-12-03T12:00:00Z';
+      var verified = false;
+      var attempts = 0;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'archivePreferences':
+            return {'startMinute': -1, 'endMinute': -1, 'mobileData': false};
+          case 'approvedArchiveCandidates':
+            return [];
+          case 'usbDesktopFingerprint':
+            return 'a' * 64;
+          case 'loadUsbSavedReturn':
+            return null;
+          case 'stagedLedgerArchive':
+            return 2;
+          case 'verifiedLedgerReturn':
+            return verified ? verifiedAt : null;
+          case 'chooseUsbLedgerReturn':
+            expectSync(call.arguments, {'origin': origin});
+            attempts++;
+            if (attempts == 1) return null;
+            if (attempts == 2) {
+              throw PlatformException(code: 'USB_LEDGER_RETURN');
+            }
+            verified = true;
+            return verifiedAt;
+          default:
+            throw StateError(call.method);
+        }
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      Future<void> open() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ArchivePreferencesPage(
+              channel: channel,
+              origin: origin,
+              desktopToken: '',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      const label = 'Ledger archive confirmed by desktop';
+      final action = find.text('Verify ledger confirmation');
+      await open();
+      for (var attempt = 1; attempt <= 3; attempt++) {
+        await tester.ensureVisible(action);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+        expect(attempts, attempt);
+        expect(find.text(label), attempt == 3 ? findsOneWidget : findsNothing);
+      }
+      await open();
+      expect(find.text(label), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'USB preparation uses only the selected desktop and dated receipts',
     (tester) async {
       const channel = MethodChannel('test.talker/usb-export');

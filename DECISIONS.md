@@ -83,3 +83,8 @@
 
 - Select rows from a complete, confirmed cash-flow index and apply the three-month cutoff using Cairo dates. Match the canonical desktop response to those selected local IDs and values. A partial or changed response leaves staging untouched.
 - Keep one frozen ledger bundle per desktop origin in Android private storage. Check the exact payload and manifest before copying them to a local USB folder. Copy the manifest last and leave the protected bundle and ledger records in place.
+
+## 2026-12-03 · Ledger USB confirmation
+
+- Pin the explicitly approved desktop identity to the frozen ledger bundle. Verify the ledger signature domain, every member ID, exact manifest and UTC verification time before saving the returned file in Android private storage.
+- Reverify the stored confirmation when Archive settings opens. Keep both protected bundle files and the ledger index through verification.

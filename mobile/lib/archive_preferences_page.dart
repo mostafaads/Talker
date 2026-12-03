@@ -34,7 +34,38 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
     'stagedLedgerArchive',
     {'origin': widget.origin},
   );
+  late Future<String?> _ledgerReturn = widget.channel.invokeMethod<String>(
+    'verifiedLedgerReturn',
+    {'origin': widget.origin},
+  );
   bool _saving = false;
+
+  Future<void> _verifyLedgerReturn() async {
+    final origin = widget.origin;
+    if (_saving || origin == null) return;
+    setState(() => _saving = true);
+    try {
+      final verified = await widget.channel.invokeMethod<String>(
+        'chooseUsbLedgerReturn',
+        {'origin': origin},
+      );
+      if (verified != null && mounted) {
+        setState(() {
+          _ledgerReturn = Future.value(verified);
+        });
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This desktop confirmation could not be verified.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   Future<void> _stageLedger() async {
     final origin = widget.origin;
@@ -88,7 +119,11 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
       if (count == null) {
         throw const ArchiveException('Could not prepare the ledger archive.');
       }
-      if (mounted) setState(() => _ledgerCount = Future.value(count));
+      if (mounted) {
+        setState(() {
+          _ledgerCount = Future.value(count);
+        });
+      }
     } on Exception catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -498,30 +533,66 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
               if (widget.origin != null && widget.desktopToken != null)
                 FutureBuilder(
                   future: _ledgerCount,
-                  builder: (context, snapshot) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Older ledger transactions'),
-                    subtitle: Text(
-                      snapshot.hasError
-                          ? 'Could not read the prepared ledger archive'
-                          : snapshot.data == null
-                          ? 'Prepare a protected copy of older synced transactions.'
-                          : '${snapshot.data} transactions prepared on this phone',
-                    ),
-                    trailing:
-                        snapshot.connectionState == ConnectionState.done &&
-                            !snapshot.hasError
-                        ? TextButton(
-                            onPressed: _saving
-                                ? null
-                                : snapshot.hasData
-                                ? () => _prepareUsbFolder(ledger: true)
-                                : _stageLedger,
-                            child: Text(
-                              snapshot.hasData ? 'Copy for USB' : 'Prepare',
-                            ),
-                          )
-                        : null,
+                  builder: (context, snapshot) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Older ledger transactions'),
+                        subtitle: Text(
+                          snapshot.hasError
+                              ? 'Could not read the prepared ledger archive'
+                              : snapshot.data == null
+                              ? 'Prepare a protected copy of older synced transactions.'
+                              : '${snapshot.data} transactions prepared on this phone',
+                        ),
+                        trailing:
+                            snapshot.connectionState == ConnectionState.done &&
+                                !snapshot.hasError
+                            ? TextButton(
+                                onPressed: _saving
+                                    ? null
+                                    : snapshot.hasData
+                                    ? () => _prepareUsbFolder(ledger: true)
+                                    : _stageLedger,
+                                child: Text(
+                                  snapshot.hasData ? 'Copy for USB' : 'Prepare',
+                                ),
+                              )
+                            : null,
+                      ),
+                      if (snapshot.hasData)
+                        FutureBuilder(
+                          future: _desktopFingerprint,
+                          builder: (context, pairing) => pairing.hasData
+                              ? FutureBuilder(
+                                  future: _ledgerReturn,
+                                  builder: (context, confirmation) =>
+                                      confirmation.hasData
+                                      ? const ListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          leading: Icon(
+                                            Icons.verified_outlined,
+                                          ),
+                                          title: Text(
+                                            'Ledger archive confirmed by desktop',
+                                          ),
+                                        )
+                                      : OutlinedButton.icon(
+                                          onPressed: _saving
+                                              ? null
+                                              : _verifyLedgerReturn,
+                                          icon: const Icon(
+                                            Icons.fact_check_outlined,
+                                          ),
+                                          label: const Text(
+                                            'Verify ledger confirmation',
+                                          ),
+                                        ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                    ],
                   ),
                 ),
               SwitchListTile(
