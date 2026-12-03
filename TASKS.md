@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop**: [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102). Follow the reversible receipt item learning checks.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-review-integration`. [Verify automatic receipt review and splits together](https://github.com/mostafaads/Talker/issues/100).
