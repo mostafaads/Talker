@@ -314,3 +314,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Published optional `auto` and `unknown` views and a synthetic fixture for issue #97. The authenticated analyzer returns supporting cues separately while the existing assembler continues to use submitted roles and verified position evidence.
 - Four focused tests verified wide and close cues, close-first and all-close sessions, misleading shape, ambiguity, exact replay, manual override and separate identical purchases. All 119 ordinary Windows tests passed on rerun after a connection reset in an existing archive test. All three Windows smokes passed.
+
+## 2026-12-03 · Approved receipt spending split contract
+
+- Published the proposed approval, replay and category-summary contract for issue #94. Checked the synthetic allocation sums, currency mismatch, changed-replay fixture and split plus unsplit category totals.
+- After the laptop confirmed the slice, added one immutable split per expense, authenticated PUT and lookup, and the shared category contribution view. Exact replay after restart returned the original decision. Invalid requests left both tables empty, and split and unsplit expenses contributed their original amounts once per currency.
+- All 117 ordinary Windows tests and all three smoke commands passed. The rollback smoke upgraded schema 5 to 9 and restored the schema-5 copy separately.

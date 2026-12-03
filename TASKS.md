@@ -7,6 +7,7 @@
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-auto-views`. [Suggest wide and close receipt views](https://github.com/mostafaads/Talker/issues/97) from approved text without using suggestions for assembly.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-approved-splits`. [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94), authenticated lookup and category contributions.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-session-analysis`. [Serve approved receipt session analysis](https://github.com/mostafaads/Talker/issues/91) over the existing authenticated desktop connection.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-segment-overlap`. [Assemble overlapping receipt segments](https://github.com/mostafaads/Talker/issues/88) for local review.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-line-items`. [Parse receipt line items and suggest split categories](https://github.com/mostafaads/Talker/issues/84) for local review.
