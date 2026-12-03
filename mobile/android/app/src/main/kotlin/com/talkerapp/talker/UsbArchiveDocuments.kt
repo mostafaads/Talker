@@ -53,6 +53,16 @@ internal class UsbArchiveDocuments(
         return documentName(batchDirectory)
     }
 
+    fun exportLedger(tree: Uri, prepared: LedgerArchiveStaging.Prepared): String {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        val folder = checkNotNull(
+            DocumentsContract.createDocument(resolver, parent, DIRECTORY, "Talker Ledger ${prepared.id}"),
+        )
+        writeBytes(folder, "ledger-bundle.json", prepared.payload)
+        writeBytes(folder, "manifest.json", prepared.manifest)
+        return documentName(folder)
+    }
+
     private data class PendingReturn(
         val batch: String,
         val batchId: String,
@@ -210,9 +220,11 @@ internal class UsbArchiveDocuments(
         }
     }
 
-    private fun writeJson(parent: Uri, name: String, value: JSONObject) {
+    private fun writeJson(parent: Uri, name: String, value: JSONObject) =
+        writeBytes(parent, name, value.toString().toByteArray(Charsets.UTF_8))
+
+    private fun writeBytes(parent: Uri, name: String, bytes: ByteArray) {
         val uri = create(parent, "application/json", name)
-        val bytes = value.toString().toByteArray(Charsets.UTF_8)
         checkNotNull(resolver.openOutputStream(uri, "w")).use { it.write(bytes) }
         checkNotNull(resolver.openInputStream(uri)).use {
             check(it.readNBytesCompat(bytes.size).contentEquals(bytes) && it.read() == -1)

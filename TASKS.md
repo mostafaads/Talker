@@ -36,7 +36,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
 - [x] Support the dedicated ledger archive upload route in the Android transfer client. [Desktop wire contract](https://github.com/mostafaads/Talker/blob/8556949/LEDGER_ARCHIVE_WIRELESS.md)
-- [ ] Freeze eligible ledger bundles on Android and run transfers during the configured Cairo window on an allowed network. [Desktop endpoint work](https://github.com/mostafaads/Talker/issues/68)
+- [x] Prepare older confirmed ledger rows with complete desktop evidence, preserve a protected bundle and make a copy in a user-selected USB folder. `feature/mobile-ledger-archive-staging`
+- [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
+- [ ] Verify the returned ledger-specific signature on the phone before offering cleanup. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
 
 ## Desktop cash-flow handoff
 

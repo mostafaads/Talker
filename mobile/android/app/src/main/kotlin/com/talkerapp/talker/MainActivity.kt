@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val ledgerDocuments by lazy { LedgerDocuments(this) }
+    private val ledgerArchive by lazy { LedgerArchiveStaging(File(noBackupFilesDir, "ledger-archives")) }
     private val database by lazy { OutboxDatabase(applicationContext) }
     private val cashFlow by lazy { CashFlowCache(applicationContext) }
     private val bankPreferences by lazy { getSharedPreferences("bank-review", MODE_PRIVATE) }
@@ -35,7 +36,7 @@ class MainActivity : FlutterActivity() {
     private val usbArchive by lazy {
         UsbArchiveDocuments(contentResolver, backupPreferences, receipts, File(noBackupFilesDir, "usb-confirmations"))
     }
-    private var pendingUsbArchive: Pair<String, MethodChannel.Result>? = null
+    private var pendingUsbArchive: Triple<String, Boolean, MethodChannel.Result>? = null
     private var pendingUsbIdentity: MethodChannel.Result? = null
     private var pendingUsbReturn: Pair<String, MethodChannel.Result>? = null
     private var takingPhoto = false
@@ -127,7 +128,7 @@ class MainActivity : FlutterActivity() {
             return
         }
         if (requestCode == USB_ARCHIVE_REQUEST) {
-            val (origin, result) = pendingUsbArchive ?: return
+            val (origin, ledger, result) = pendingUsbArchive ?: return
             pendingUsbArchive = null
             val tree = data?.data
             if (resultCode != Activity.RESULT_OK || tree == null) {
@@ -136,7 +137,11 @@ class MainActivity : FlutterActivity() {
             }
             receiptWorker.execute {
                 try {
-                    val name = usbArchive.export(tree, origin)
+                    val name = if (ledger) {
+                        usbArchive.exportLedger(tree, checkNotNull(ledgerArchive.load(origin)))
+                    } else {
+                        usbArchive.export(tree, origin)
+                    }
                     runOnUiThread { result.success(name) }
                 } catch (_: Exception) {
                     runOnUiThread { result.error("USB_ARCHIVE", "Could not prepare the USB folder", null) }
@@ -406,7 +411,7 @@ class MainActivity : FlutterActivity() {
                             result.error("USB_RETURN", "Could not open the folder picker", null)
                         }
                     }
-                    "prepareUsbArchive" -> {
+                    "prepareUsbArchive", "copyStagedLedgerArchive" -> {
                         try {
                             check(pendingUsbArchive == null)
                             val origin = checkNotNull(call.argument<String>("origin"))
@@ -415,7 +420,7 @@ class MainActivity : FlutterActivity() {
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                             }
                             startActivityForResult(picker, USB_ARCHIVE_REQUEST)
-                            pendingUsbArchive = origin to result
+                            pendingUsbArchive = Triple(origin, call.method == "copyStagedLedgerArchive", result)
                         } catch (_: Exception) {
                             result.error("USB_ARCHIVE", "Could not open the folder picker", null)
                         }
@@ -427,6 +432,19 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.success(candidates) }
                         } catch (_: Exception) {
                             runOnUiThread { result.error("ARCHIVE_CANDIDATES", "Could not read eligible receipts", null) }
+                        }
+                    }
+                    "stagedLedgerArchive", "freezeLedgerArchive" -> receiptWorker.execute {
+                        try {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val count = if (call.method == "stagedLedgerArchive") {
+                                ledgerArchive.load(origin)?.count
+                            } else {
+                                ledgerArchive.freeze(origin, checkNotNull(call.argument<String>("records")))
+                            }
+                            runOnUiThread { result.success(count) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("LEDGER_ARCHIVE", "Could not prepare the ledger archive", null) }
                         }
                     }
                     "archivePreferences" -> result.success(mapOf(

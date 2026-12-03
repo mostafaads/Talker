@@ -261,3 +261,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - The Android archive client supports the separate ledger upload route and its 4 MiB limit with the existing authenticated transfer logic. It resumes from the desktop checkpoint, checks the allowed network before each request and requires a receipt matching the complete manifest before reporting success.
 - Flutter analysis, all 40 tests and the Android debug build passed. The Android client also finished an interrupted synthetic transfer against the Windows implementation in PR #70 over loopback. It retried with the same manifest, got the same durable receipt after replay and left the source bytes intact. A second server restart preserved the receipt.
 - Phone-side ledger bundle creation, scheduled execution and physical Wi-Fi or mobile-data testing are follow-up work. The receipt photo workflow continues to use its established upload path.
+
+## 2026-12-03 · Prepare a protected ledger copy on Android
+
+- Archive settings selects up to 128 older confirmed transactions, fetches the complete canonical evidence from the paired desktop connection and stages a private, immutable ledger bundle. A prepared bundle can be copied into a local folder for USB transfer. The phone retains its ledger rows and protected bundle.
+- Flutter analysis, all 41 tests and the normal and isolated Android debug builds passed. The Android client verified the actual Windows candidate route from PR #73 over loopback. The two fixture rows included combined receipt and bank references and an empty evidence list.
+- On the isolated Galaxy S9, copied a prepared synthetic bundle into the Android USB folder, pulled both files over the physical cable and verified the exact hashes. The Windows importer produced a durable ledger receipt, and the original private files remained. The regular app is back in front with USB stay-awake enabled.

@@ -78,3 +78,8 @@
 
 - Freeze USB batch membership on the phone. The copied folder and returned receipts cannot add, remove or replace a member of that batch.
 - Verify each returned signature with the previously paired desktop public key and match the transfer ID, evidence ID, byte count and SHA-256 digest. Keep the phone's protected copies until all planned members pass. A missing or invalid receipt keeps the batch protected.
+
+## 2026-12-03 · Protected ledger bundle staging
+
+- Select rows from a complete, confirmed cash-flow index and apply the three-month cutoff using Cairo dates. Match the canonical desktop response to those selected local IDs and values. A partial or changed response leaves staging untouched.
+- Keep one frozen ledger bundle per desktop origin in Android private storage. Check the exact payload and manifest before copying them to a local USB folder. Copy the manifest last and leave the protected bundle and ledger records in place.

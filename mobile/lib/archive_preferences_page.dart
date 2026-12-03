@@ -3,15 +3,23 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'archive_client.dart';
 import 'archive_retention.dart';
+import 'sync.dart' show AndroidCashFlow;
 import 'usb_archive_receipt.dart';
 import 'usb_desktop_identity.dart';
 
 class ArchivePreferencesPage extends StatefulWidget {
-  const ArchivePreferencesPage({super.key, required this.channel, this.origin});
+  const ArchivePreferencesPage({
+    super.key,
+    required this.channel,
+    this.origin,
+    this.desktopToken,
+  });
 
   final MethodChannel channel;
   final String? origin;
+  final String? desktopToken;
 
   @override
   State<ArchivePreferencesPage> createState() => _ArchivePreferencesPageState();
@@ -22,7 +30,81 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
   late final Future<int?> _eligible = _countEligibleReceipts();
   late Future<String?> _desktopFingerprint = _loadDesktopFingerprint();
   late Future<int?> _savedReturn = _loadSavedReturn();
+  late Future<int?> _ledgerCount = widget.channel.invokeMethod<int>(
+    'stagedLedgerArchive',
+    {'origin': widget.origin},
+  );
   bool _saving = false;
+
+  Future<void> _stageLedger() async {
+    final origin = widget.origin;
+    if (_saving || origin == null) return;
+    setState(() => _saving = true);
+    try {
+      final statement = await const AndroidCashFlow().statement(origin);
+      if (!statement.complete) {
+        throw const ArchiveException(
+          'Sync the ledger before preparing an archive.',
+        );
+      }
+      final now = DateTime.now();
+      final eligible =
+          statement.entries
+              .where(
+                (row) => archiveEligible(
+                  recordedAt: row.occurredAt,
+                  now: now,
+                  fullySynced: true,
+                  reviewResolved: true,
+                ),
+              )
+              .toList()
+            ..sort((left, right) {
+              final time = left.occurredAt.compareTo(right.occurredAt);
+              return time != 0
+                  ? time
+                  : left.transactionId.compareTo(right.transactionId);
+            });
+      if (eligible.isEmpty) {
+        throw const ArchiveException(
+          'There are no older ledger transactions ready to archive.',
+        );
+      }
+      final client = ArchiveClient(
+        endpoint: Uri.parse(origin),
+        token: widget.desktopToken ?? '',
+        canTransfer: () async =>
+            await widget.channel.invokeMethod<bool>('backupNetworkAllowed') ??
+            false,
+      );
+      final records = await client.loadLedgerArchiveRecords(
+        eligible.take(ArchiveClient.ledgerCandidateLimit).toList(),
+      );
+      if (!mounted) return;
+      final count = await widget.channel.invokeMethod<int>(
+        'freezeLedgerArchive',
+        {'origin': origin, 'records': records},
+      );
+      if (count == null) {
+        throw const ArchiveException('Could not prepare the ledger archive.');
+      }
+      if (mounted) setState(() => _ledgerCount = Future.value(count));
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ArchiveException
+                  ? error.message
+                  : 'Could not prepare the ledger archive. Try again when the desktop is available.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   Future<int?> _countEligibleReceipts() async {
     final origin = widget.origin;
@@ -239,12 +321,12 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
     return valid ? batch : null;
   }
 
-  Future<void> _prepareUsbFolder() async {
+  Future<void> _prepareUsbFolder({bool ledger = false}) async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
       final folder = await widget.channel.invokeMethod<String>(
-        'prepareUsbArchive',
+        ledger ? 'copyStagedLedgerArchive' : 'prepareUsbArchive',
         {'origin': widget.origin},
       );
       if (folder != null && mounted) {
@@ -412,6 +494,35 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                           : '$count desktop receipts verified',
                     );
                   },
+                ),
+              if (widget.origin != null && widget.desktopToken != null)
+                FutureBuilder(
+                  future: _ledgerCount,
+                  builder: (context, snapshot) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Older ledger transactions'),
+                    subtitle: Text(
+                      snapshot.hasError
+                          ? 'Could not read the prepared ledger archive'
+                          : snapshot.data == null
+                          ? 'Prepare a protected copy of older synced transactions.'
+                          : '${snapshot.data} transactions prepared on this phone',
+                    ),
+                    trailing:
+                        snapshot.connectionState == ConnectionState.done &&
+                            !snapshot.hasError
+                        ? TextButton(
+                            onPressed: _saving
+                                ? null
+                                : snapshot.hasData
+                                ? () => _prepareUsbFolder(ledger: true)
+                                : _stageLedger,
+                            child: Text(
+                              snapshot.hasData ? 'Copy for USB' : 'Prepare',
+                            ),
+                          )
+                        : null,
+                  ),
                 ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

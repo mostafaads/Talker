@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker/archive_client.dart';
+import 'package:talker/cash_flow.dart';
 
 void main() {
   for (final payload in ArchivePayload.values) {
@@ -121,4 +122,78 @@ void main() {
     );
     expect(checkedNetwork, isFalse);
   });
+
+  test(
+    'ledger candidates must match the exact selected records and links',
+    () async {
+      const transaction = '6baf8223-2476-4533-8476-8351500451bf';
+      const event = '349ba190-8a84-4cb0-bd72-97d4970c2d5e';
+      const evidence = '4d9fc4a0-0eb1-4a9c-aa21-ca0980b53ddb';
+      const token = 'synthetic-archive-token-aaaaaaaaaaaaaa';
+      final local = CashFlowRecord.fromMap({
+        'transaction_id': transaction,
+        'event_id': event,
+        'kind': 'expense',
+        'label': 'Synthetic expense',
+        'category_id': 'other',
+        'occurred_at': '2026-07-23T21:15:00Z',
+        'time_zone': 'Africa/Cairo',
+        'status': 'confirmed',
+        'currency': 'EGP',
+        'amount_minor': 250,
+      });
+      final canonical = <String, Object>{
+        'transaction_id': transaction,
+        'event_id': event,
+        'kind': 'expense',
+        'amount_minor': 250,
+        'currency': 'EGP',
+        'cairo_date': '2026-07-24',
+        'evidence_ids': [evidence],
+      };
+      List<Map<String, Object>> records = [canonical];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/v1/ledger-archive/candidates');
+        expect(
+          request.headers.value(HttpHeaders.authorizationHeader),
+          'Bearer $token',
+        );
+        expect(jsonDecode(await utf8.decoder.bind(request).join()), {
+          'transaction_ids': [transaction],
+        });
+        request.response.write(jsonEncode({'records': records}));
+        await request.response.close();
+      });
+      final client = ArchiveClient(
+        endpoint: Uri.parse('http://127.0.0.1:${server.port}'),
+        token: token,
+        canTransfer: () async => true,
+        syntheticLoopback: true,
+      );
+      expect(jsonDecode(await client.loadLedgerArchiveRecords([local])), [
+        canonical,
+      ]);
+      for (final invalid in <List<Map<String, Object>>>[
+        [],
+        [
+          {...canonical, 'amount_minor': 999},
+        ],
+        [
+          {
+            ...canonical,
+            'evidence_ids': [evidence, evidence],
+          },
+        ],
+      ]) {
+        records = invalid;
+        await expectLater(
+          client.loadLedgerArchiveRecords([local]),
+          throwsA(isA<ArchiveException>()),
+        );
+      }
+    },
+  );
 }

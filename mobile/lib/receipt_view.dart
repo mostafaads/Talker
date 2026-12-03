@@ -173,6 +173,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                                   builder: (_) => ArchivePreferencesPage(
                                     channel: receiptChannel,
                                     origin: widget.backupEndpoint?.origin,
+                                    desktopToken: widget.backupToken,
                                   ),
                                 ),
                               ),

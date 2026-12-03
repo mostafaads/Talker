@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'cash_flow.dart';
+import 'ledger.dart';
 import 'sync.dart' show desktopEndpoint;
 
 class ArchiveManifest {
@@ -67,6 +69,80 @@ class ArchiveClient {
   final Future<bool> Function() canTransfer;
 
   static const _chunkSize = 1024 * 1024;
+  static const ledgerCandidateLimit = 128;
+
+  Future<String> loadLedgerArchiveRecords(List<CashFlowRecord> selected) async {
+    final records = {for (final row in selected) row.transactionId: row};
+    if (records.length != selected.length ||
+        records.isEmpty ||
+        records.length > ledgerCandidateLimit) {
+      throw const ArchiveException('Choose a valid group of ledger records.');
+    }
+    final ids = records.keys.toList()..sort();
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final status = await _send(
+        client,
+        'POST',
+        endpoint.resolve('/v1/ledger-archive/candidates'),
+        body: utf8.encode(jsonEncode({'transaction_ids': ids})),
+        type: ContentType.json,
+        responseLimit: ArchivePayload.ledgerBundle.maxBytes,
+      );
+      final canonical = status['records'];
+      if (status.length != 1 ||
+          canonical is! List ||
+          canonical.length != ids.length) {
+        throw const ArchiveException(
+          'The desktop returned an incomplete ledger selection.',
+        );
+      }
+      var evidenceCount = 0;
+      for (var index = 0; index < ids.length; index++) {
+        final id = ids[index];
+        final local = records[id]!;
+        final row = canonical[index];
+        final date = cairoDay(
+          local.occurredAt,
+        ).toIso8601String().substring(0, 10);
+        if (row is! Map ||
+            row.length != 7 ||
+            row['transaction_id'] != id ||
+            row['event_id'] != local.eventId ||
+            row['kind'] != local.kind.name ||
+            row['amount_minor'] is! int ||
+            row['amount_minor'] != local.amount ||
+            row['currency'] != local.currency ||
+            row['cairo_date'] != date ||
+            row['evidence_ids'] is! List) {
+          throw const ArchiveException(
+            'The ledger changed. Sync it before preparing an archive.',
+          );
+        }
+        final evidence = row['evidence_ids'] as List;
+        evidenceCount += evidence.length;
+        String? previous;
+        for (final id in evidence) {
+          if (id is! String ||
+              !ledgerUuid.hasMatch(id) ||
+              (previous != null && previous.compareTo(id) >= 0)) {
+            throw const ArchiveException(
+              'The desktop returned invalid ledger evidence.',
+            );
+          }
+          previous = id;
+        }
+        if (evidenceCount > 50000) {
+          throw const ArchiveException(
+            'This ledger bundle has too many evidence references.',
+          );
+        }
+      }
+      return jsonEncode(canonical);
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   Future<DateTime> upload(
     File file,
@@ -194,6 +270,7 @@ class ArchiveClient {
     List<int>? body,
     ContentType? type,
     bool allowOffsetConflict = false,
+    int responseLimit = 8192,
   }) async {
     if (!await canTransfer()) {
       throw const ArchiveException(
@@ -212,7 +289,7 @@ class ArchiveClient {
       final response = await request.close();
       final bytes = <int>[];
       await for (final chunk in response) {
-        if (bytes.length + chunk.length > 8192) {
+        if (bytes.length + chunk.length > responseLimit) {
           throw const ArchiveException(
             'The desktop backup response was too large.',
           );
