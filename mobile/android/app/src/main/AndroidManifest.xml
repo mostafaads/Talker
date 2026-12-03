@@ -36,6 +36,22 @@
                 <data android:mimeType="image/jpeg"/>
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ReceiptWidgetEntryActivity"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <receiver
+            android:name=".ReceiptHomeWidget"
+            android:exported="false"
+            android:label="@string/receipt_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/receipt_home_widget" />
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.receipt_camera"

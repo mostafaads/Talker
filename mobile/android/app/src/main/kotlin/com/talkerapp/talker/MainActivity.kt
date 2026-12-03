@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var captureSession: String? = null
     private var captureDeadline = 0L
     private var captureOffUntil = 0L
+    private var reviewFromWidget = false
     private val capturePreferences by lazy { getSharedPreferences("receipt-capture", MODE_PRIVATE) }
     private var galleryCaptureKind: String? = null
     private var importingPhoto = false
@@ -70,6 +71,23 @@ class MainActivity : FlutterActivity() {
         outState.putLong(CAPTURE_OFF_UNTIL, captureOffUntil)
         outState.putString(GALLERY_KIND, galleryCaptureKind)
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!ReceiptWidgetEntryActivity.consumeCameraRequest()) return
+        reviewFromWidget = true
+        reviewChannel?.invokeMethod("inboxChanged", null)
+        if (takingPhoto || importingPhoto) return
+        if (savedPhoto.isFile || cameraOutput.length() > 0L) {
+            notifyReview("Retry the saved photo before taking another")
+            return
+        }
+        try {
+            takePhoto()
+        } catch (_: Exception) {
+            notifyReview("Could not open the receipt camera")
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -345,7 +363,10 @@ class MainActivity : FlutterActivity() {
         ).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "openedFromShare" -> result.success(intent.action == Intent.ACTION_SEND)
+                    "openedFromShare" -> {
+                        result.success(intent.action == Intent.ACTION_SEND || reviewFromWidget)
+                        reviewFromWidget = false
+                    }
                     "captureSessionStatus" -> result.success(activeCaptureStatus())
                     "stopCaptureSession" -> {
                         stopCaptureSession(showOff = call.argument<Boolean>("showOff") == true)

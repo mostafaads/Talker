@@ -98,3 +98,8 @@
 
 - Store wide or close labels, exclusion and logical group IDs together in an atomic private file beside the originals. A split gives the selected and subsequent photos in that group a new receipt ID while preserving their evidence IDs and source order.
 - Leave excluded photos visible with an Include again action. Keep originals and the ledger intact through edits. Close an active capture session when the owner edits its saved views.
+
+## Two-button home-screen widget
+
+- Give Talker and Camera separate tap targets in one row. The camera target uses the existing private capture flow directly and the in-app camera remains available. Use a non-exported entry activity for the camera shortcut.
+- Make desktop wide and close suggestions advisory. Respect optional manual labels and show uncertain assignments in receipt review.
