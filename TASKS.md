@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop**: [Show archive progress for interrupted transfers](https://github.com/mostafaads/Talker/issues/74). Follow the issue acceptance checks for archive status.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-candidates`. [Supply canonical rows for Android ledger archive staging](https://github.com/mostafaads/Talker/issues/71), including complete evidence links.
