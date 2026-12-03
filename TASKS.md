@@ -105,3 +105,9 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 ## Desktop backend release review
 
 - [x] **Second desktop** (@mostafaads) · `docs/desktop-release-review`. Compare the stacked PRs with main, verify the synthetic upgrade and backup restore, and publish the [release review](DESKTOP_RELEASE_REVIEW.md) in issue #33.
+
+## Receipt analysis integration handoff
+
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-analysis`. Verify redaction and draft decoding against the combined Windows receipt review service with synthetic input.
+- [ ] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-analysis`. Run the full approved-text flow on the isolated Galaxy S9. After this branch is reviewed, take restart-safe retries on a separate mobile branch.
+- [ ] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. Keep reversible category learning and its regression tests on the backend branch. Investigate the intermittent Windows socket abort on the bank-enrollment suite before clearing the combined backend for release.
