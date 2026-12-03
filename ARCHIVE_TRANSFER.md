@@ -15,6 +15,18 @@ A manifest contains one stable `transfer_id`, one `evidence_id`, the positive `b
 
 The SQLite archive uses WAL and full synchronous commits. It keeps the manifest, bounded chunks, checkpoint and receipt in a single store. Archive data is separate from the expense ledger and from receipt analysis.
 
+## Inspect local archive progress on Windows
+
+Use the configured photo and wireless ledger archive database paths.
+
+```powershell
+python -m desktop.archive_status --receipt-archive-db data/archive.sqlite3 --ledger-archive-db data/ledger-archive.sqlite3 --limit 20
+```
+
+The command opens both archives read-only and lists the latest registrations first, up to the limit per store. The default is 20 and the maximum is 100. Each transfer reports its ID, persisted bytes received and total, `incomplete` or `verified` state, and the UTC verification time when present. A transfer with all bytes uploaded stays incomplete until it has a durable receipt.
+
+An empty archive reports `available: true` with no transfers. A missing or unreadable archive reports `available: false` and the command does not create it. Output contains checkpoint metadata only. The command reports persisted state without reading or rehashing payloads.
+
 ## Restore
 
 `restore` reads validated chunks from the archive, verifies the count and hash again, and atomically publishes a new file alongside its temporary staging file on a local filesystem with hard-link support. The caller chooses a new destination in its authorized restore directory. A corrupt archive or an existing destination leaves the destination alone. The source archive and evidence ID remain intact.

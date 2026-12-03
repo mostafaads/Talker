@@ -92,6 +92,17 @@ class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
                              (400, {"error": "archive_invalid_length"}))
         with self.running() as port:
             self.assertEqual(self.send(port, "GET", transfer), (200, WIRE["first_chunk_committed"]))
+            status_command = [
+                sys.executable, "-m", "desktop.archive_status",
+                "--receipt-archive-db", str(self.root / "photo.sqlite3"),
+                "--ledger-archive-db", str(self.archive),
+            ]
+            status = json.loads(subprocess.check_output(status_command, text=True, timeout=20))
+            self.assertEqual(status["ledger"], {"available": True, "transfers": [{
+                "transfer_id": self.manifest["transfer_id"], "bytes_received": checkpoint,
+                "bytes_total": len(self.payload), "state": "incomplete", "verified_at": None,
+            }]})
+            self.assertEqual(status["receipt"], {"available": True, "transfers": []})
             self.assertEqual(self.send(port, "POST", root, self.manifest), (200, WIRE["first_chunk_committed"]))
             self.assertEqual(self.send(port, "POST", transfer + "/finish"), (409, WIRE["offset_conflict"]))
             self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", first),
@@ -108,6 +119,9 @@ class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
             self.assertEqual(self.send(port, "POST", transfer + "/finish"), (200, completed))
             self.assertEqual(self.send(port, "GET", transfer), (200, completed))
             self.assertEqual(self.send(port, "GET", transfer + "/restore")[0], 404)
+            status = json.loads(subprocess.check_output(status_command, text=True, timeout=20))
+            self.assertEqual(status["ledger"]["transfers"][0]["state"], "verified")
+            self.assertEqual(status["ledger"]["transfers"][0]["verified_at"], completed["receipt"]["verified_at"])
         evidence = b"synthetic payload"
         photo_store = self.root / "photo.sqlite3"
         manifest = Manifest(str(uuid4()), self.first["evidence_ids"][0], len(evidence), sha256(evidence).hexdigest())

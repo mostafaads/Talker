@@ -275,3 +275,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the candidate wire contract and synthetic fixture before adding the authenticated read-only route in issue #71. Requests accept up to 128 distinct transaction IDs and use the existing bundle verifier's exact record projection.
 - The four Windows loopback tests cover combined bank and receipt links, empty evidence, unchanged canonical data, unavailable stores, missing and unconfirmed selections, duplicate IDs and size limits. All 88 Python tests passed on rerun after a Windows socket abort in the existing event-auth test. Both Windows smokes passed.
 - Android selection, eligibility, frozen staging and upload scheduling remain with the laptop.
+
+## 2026-12-03 · Local archive status
+
+- Added a read-only Windows command that reports recent receipt and ledger archive checkpoints separately. Output contains transfer IDs, received and total bytes, verification states and timestamps.
+- All 91 Python tests and both Windows smokes passed. Synthetic checks covered empty, missing, incomplete and verified stores, bounded ordering and unchanged database files. The interrupted wireless upload test verified CLI status before and after completion across actual server restarts.

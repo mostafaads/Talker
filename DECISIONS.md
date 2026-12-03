@@ -89,3 +89,4 @@
 - Recover a ledger bundle and its archived receipt files into a staged directory using read-only stores. Derive output names from verified evidence IDs. Preserve bank-only evidence as references and publish the complete folder together.
 - Store wireless ledger transfers separately from photo transfers. Confirm ledger bytes and canonical records while finalizing the archive transaction, then publish the durable receipt on the authenticated ledger route.
 - Use the same read-only canonical projection for candidate lookup and final bundle verification. A bounded authenticated selection returns all requested records and their complete evidence links, or an error.
+- Report archive status from persisted checkpoints in registration order. Keep the receipt and ledger stores independent and show an unavailable state without opening either store for writes.
