@@ -134,6 +134,14 @@ def distinct(values):
     return unique.pop() if len(unique) == 1 else None
 
 
+def valid_gtin(value: object) -> bool:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{8}|[0-9]{12,14}", value):
+        return False
+    total = sum(int(digit) * (3 if index % 2 else 1)
+                for index, digit in enumerate(reversed(value)))
+    return total % 10 == 0
+
+
 def safe_label(value: str) -> str | None:
     if (
         not value or len(value) > 120 or not any(c.isalpha() for c in value)

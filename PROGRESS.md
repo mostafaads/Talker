@@ -326,3 +326,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Combined the tested automatic-role implementation at `b4916d8` and approved-split implementation at `2d6f7ad` for issue #100. Resolved the shared documentation conflicts and confirmed that the combined implementation files match those commits.
 - One Windows loopback rehearsal verified automatic and manual roles, ambiguous payable currency, distinct repeated purchases, separate split approval, deterministic replay and rejection of a changed retry. The category view counted the original 4,246 EGP minor units once.
 - All 122 ordinary Windows tests and three Windows smoke commands passed. The test used synthetic text and temporary stores.
+
+## 2026-12-03 · Reversible receipt item learning
+
+- Published the Remember and Undo contract and the synthetic chocolate exchange for issue #102. Added authenticated exact-match lookup and explicit decisions using schema 10.
+- Windows loopback verified opt-in, distinct product wording, GTIN validation, conflicting and concurrent decisions, replay after restart, Undo restoring the prior suggestion, and preservation of existing ledger rows.
+- The Windows Python suite passed 125 tests. The opt-in Windows TLS test passed separately with the archive-only wrapper. The HTTPS upgrade and rollback smoke and the signed USB archive smoke also passed. Android integration and physical-device checks belong to the laptop.

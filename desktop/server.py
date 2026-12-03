@@ -28,6 +28,7 @@ from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
 from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
+from . import receipt_item_learning as item_learning
 from .receipt_sessions import assemble_receipt
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
 from .receipt_spending_splits import SplitError, read_split, store_split, validate_approval as validate_split
@@ -37,6 +38,7 @@ MIGRATIONS = Path(__file__).with_name("migrations")
 MAX_BODY = 8192
 MAX_RECEIPT_SESSION_BODY = 128 * 1024
 MAX_RECEIPT_SPLIT_BODY = 32 * 1024
+MAX_RECEIPT_ITEM_BODY = 8 * 1024
 MAX_ARCHIVE_CANDIDATES = 128
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 200
@@ -549,6 +551,40 @@ def create_server(
                 return
             self.respond(200, draft)
 
+        def receipt_item(self, identifier: str | None = None) -> None:
+            if not self.authorized():
+                return
+            accepted, body = self.read_bounded_json(
+                MAX_RECEIPT_ITEM_BODY, "receipt_item_too_large", "receipt_item_invalid",
+            )
+            if not accepted:
+                return
+            created = False
+            try:
+                if identifier is None:
+                    with closing(connect(database)) as db:
+                        db.execute("BEGIN")
+                        result = item_learning.lookup(db, body)
+                else:
+                    key = validate_id(identifier)
+                    decision = item_learning.validate_decision(body, CATEGORIES)
+                    with closing(connect(database)) as db, db:
+                        db.execute("BEGIN IMMEDIATE")
+                        result, created = item_learning.store(db, key, decision)
+            except item_learning.OptInRequired:
+                self.respond(400, {"error": "receipt_item_opt_in_required"})
+                return
+            except categories.CategoryConflict as exc:
+                self.respond(409, exc.body)
+                return
+            except ValueError:
+                self.respond(400, {"error": "receipt_item_invalid"})
+                return
+            except (sqlite3.Error, OSError):
+                self.respond(503, {"error": "receipt_item_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def receipt_split(self, identifier: str, *, write: bool = False) -> None:
             if not self.authorized():
                 return
@@ -768,6 +804,10 @@ def create_server(
             self.respond(201 if created else 200, result)
 
         def do_PUT(self) -> None:
+            item = re.fullmatch(r"/v1/receipt-item-decisions/([^/?]+)", self.path)
+            if item:
+                self.receipt_item(item[1])
+                return
             split = re.fullmatch(r"/v1/receipt-split-decisions/([^/?]+)", self.path)
             if split:
                 self.receipt_split(split[1], write=True)
@@ -970,6 +1010,9 @@ def create_server(
             self.respond(201 if created else 200, response)
 
         def do_POST(self) -> None:
+            if self.path == "/v1/receipt-item-suggestions":
+                self.receipt_item()
+                return
             if self.path == "/v1/receipt-sessions/analyze":
                 self.analyze_receipt_session()
                 return

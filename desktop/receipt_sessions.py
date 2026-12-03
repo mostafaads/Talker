@@ -10,7 +10,7 @@ from .receipt_line_items import (
     INCLUDED_TAX, MAX_LINES, MAX_TEXT_BYTES, METADATA, SUMMARY, SUMMARY_LABELS,
     join_wrapped_lines, match_item, normalize_line, reconcile, review_item, summarize_amounts,
 )
-from .receipts import NUMBER, check_id, distinct, minor, priced, safe_label
+from .receipts import NUMBER, check_id, distinct, minor, priced, safe_label, valid_gtin
 from .usb_archive import unique_keys
 
 
@@ -100,9 +100,7 @@ def capture(segment: dict) -> tuple[str | None, list, dict]:
         elif not METADATA.match(line):
             if match := BARCODE.search(line):
                 value = match[1]
-                checksum = sum(int(digit) * (3 if index % 2 else 1)
-                               for index, digit in enumerate(reversed(value)))
-                if len(value) in (8, 12, 13, 14) and checksum % 10 == 0:
+                if valid_gtin(value):
                     barcodes[number] = value
                 line = line[:match.start()]
             lines.append((number, line, text.startswith((" ", "\t"))))

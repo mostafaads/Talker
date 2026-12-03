@@ -2,7 +2,7 @@
 
 ## Current desktop assignment
 
-- [ ] **Second desktop**: [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102). Follow the reversible receipt item learning checks.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102) with the [desktop wire contract](RECEIPT_ITEM_LEARNING.md) and Windows loopback tests.
 
 ## Recent desktop assignments
 

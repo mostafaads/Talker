@@ -97,3 +97,4 @@
 - Keep authenticated receipt analysis stateless and require an explicitly approved, redacted text session. Apply a separate wire size limit and return the existing review draft without persisting request data.
 - Treat automatic receipt view suggestions as advisory. Assemble with the submitted roles and position evidence. Keep manual overrides authoritative and leave ambiguity visible instead of using shape or capture order to choose a role.
 - Store an explicitly approved receipt split as its own immutable decision. Use one category contribution source per confirmed expense so its allocations replace the expense only in category summaries.
+- Match reviewed receipt items by validated GTIN or exact normalized merchant and product. Store a hash of the identity with append-only category decisions. Remember and Undo advance the item revision and affect later review suggestions. Ledger categories and approved splits keep their existing values.
