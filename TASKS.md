@@ -1,11 +1,8 @@
 # Talker tasks
 
-## Current desktop assignment
-
-- [ ] **Second desktop**: [Include the separate ledger archive in recovery snapshots](https://github.com/mostafaads/Talker/issues/78). Follow the issue acceptance checks for recovery snapshots.
-
 ## Recent desktop assignments
 
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-recovery-snapshot`. [Include the separate ledger archive in recovery snapshots](https://github.com/mostafaads/Talker/issues/78).
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-status`. [Show archive progress for interrupted transfers](https://github.com/mostafaads/Talker/issues/74) from separate read-only stores.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-candidates`. [Supply canonical rows for Android ledger archive staging](https://github.com/mostafaads/Talker/issues/71), including complete evidence links.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-wireless`. [Resume wireless ledger archive uploads](https://github.com/mostafaads/Talker/issues/68) with canonical verification before receipt.

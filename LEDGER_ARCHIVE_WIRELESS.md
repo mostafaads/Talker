@@ -8,7 +8,7 @@ Enable the ledger routes with `--ledger-archive-db` and the current canonical `-
 python -m desktop.server --host 127.0.0.1 --db data/ledger.sqlite3 --receipt-db data/receipts.sqlite3 --archive-db data/archive.sqlite3 --ledger-archive-db data/ledger-archive.sqlite3
 ```
 
-Use the existing `TALKER_TOKEN` environment setting. The optional `--archive-db` enables photo archive routes. Keep the wireless ledger database in protected local storage. The three-database [recovery snapshot](RECOVERY_SNAPSHOT.md) covers only the three paths supplied to it, so include the separate wireless ledger database in the operator's backup plan. To recover a wireless bundle, use its database as `--archive-db` in the [ledger recovery command](LEDGER_ARCHIVE.md#recover-a-verified-ledger-bundle-on-windows) and pass the photo archive under `--evidence-archive-db`.
+Use the existing `TALKER_TOKEN` environment setting. The optional `--archive-db` enables photo archive routes. Keep the wireless ledger database in protected local storage. Back it up with the `--ledger-archive` option in the [offline recovery snapshot](RECOVERY_SNAPSHOT.md). To recover a single wireless bundle, use its database as `--archive-db` in the [ledger recovery command](LEDGER_ARCHIVE.md#recover-a-verified-ledger-bundle-on-windows) and pass the photo archive under `--evidence-archive-db`.
 
 | Method and route | Result |
 | --- | --- |

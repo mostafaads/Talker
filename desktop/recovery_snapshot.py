@@ -1,6 +1,7 @@
-"""Create, verify and restore the three-database offline recovery set."""
+"""Create, verify and restore an offline Talker recovery set."""
 import argparse
 from contextlib import closing
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import os
@@ -10,12 +11,16 @@ import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
 
+from .archive import EvidenceArchive, Manifest
 
 DATABASES = {
     "ledger": ("ledger.sqlite3", {"source_events", "transactions"}),
     "receipts": ("receipts.sqlite3", {"receipt_evidence", "receipt_alias", "receipt_submission", "receipt_link"}),
     "archive": ("archive.sqlite3", {"archive_transfer", "archive_chunk"}),
+    "ledger archive": ("ledger-archive.sqlite3", {"archive_transfer", "archive_chunk"}),
 }
+BASE_ROLES = ("ledger", "receipts", "archive")
+FORMATS = {1: BASE_ROLES, 2: (*BASE_ROLES, "ledger archive")}
 MANIFEST = "manifest.json"
 
 
@@ -26,6 +31,33 @@ class SnapshotError(Exception):
 def readonly(path: Path, *, immutable: bool = False) -> sqlite3.Connection:
     options = "?mode=ro&immutable=1" if immutable else "?mode=ro"
     return sqlite3.connect(path.resolve().as_uri() + options, uri=True, timeout=5)
+
+
+def check_ledger_archive(db: sqlite3.Connection) -> None:
+    with closing(db.execute(
+        "SELECT transfer_id, evidence_id, byte_count, sha256, next_offset, verified_at FROM archive_transfer"
+    )) as transfers:
+        for transfer, evidence, size, digest, checkpoint, verified_at in transfers:
+            manifest = Manifest(transfer, evidence, size, digest)
+            if type(checkpoint) is not int or not 0 <= checkpoint <= size:
+                raise ValueError("Invalid archive checkpoint")
+            if verified_at is not None:
+                if (checkpoint != size or not isinstance(verified_at, str)
+                        or datetime.fromisoformat(verified_at).tzinfo != timezone.utc):
+                    raise ValueError("Invalid verified ledger archive status")
+                EvidenceArchive.verify_chunks(db, manifest)
+                continue
+            length = 0
+            with closing(db.execute(
+                "SELECT start_offset, length(data) FROM archive_chunk WHERE transfer_id = ? ORDER BY start_offset",
+                (transfer,),
+            )) as chunks:
+                for offset, chunk_size in chunks:
+                    if offset != length or type(chunk_size) is not int or chunk_size <= 0:
+                        raise ValueError("Invalid interrupted ledger archive chunks")
+                    length += chunk_size
+            if length != checkpoint:
+                raise ValueError("Interrupted ledger archive chunks differ from the checkpoint")
 
 
 def check_database(path: Path, role: str) -> None:
@@ -39,7 +71,9 @@ def check_database(path: Path, role: str) -> None:
                 raise SnapshotError(f"SQLite integrity check failed for {role}")
             if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise SnapshotError(f"Foreign-key check failed for {role}")
-    except sqlite3.Error as error:
+            if role == "ledger archive":
+                check_ledger_archive(db)
+    except (sqlite3.Error, ValueError) as error:
         raise SnapshotError(f"Cannot verify {role} database") from error
 
 
@@ -71,11 +105,10 @@ def fingerprint(path: Path) -> dict:
 
 
 def manifest_files(directory: Path) -> dict:
-    expected = {filename for filename, _ in DATABASES.values()}
     if directory.is_symlink() or not directory.is_dir():
         raise SnapshotError("Recovery set must be a directory")
     items = {path.name: path for path in directory.iterdir()}
-    if items.keys() != expected | {MANIFEST} or any(path.is_symlink() or not path.is_file() for path in items.values()):
+    if MANIFEST not in items or any(path.is_symlink() or not path.is_file() for path in items.values()):
         raise SnapshotError("Recovery set is incomplete or contains unexpected files")
     if items[MANIFEST].stat().st_size > 8192:
         raise SnapshotError("Invalid recovery manifest")
@@ -85,9 +118,14 @@ def manifest_files(directory: Path) -> dict:
         raise SnapshotError("Invalid recovery manifest") from error
     if (
         not isinstance(manifest, dict) or manifest.keys() != {"format", "files"}
-        or type(manifest["format"]) is not int or manifest["format"] != 1
-        or not isinstance(manifest["files"], dict) or manifest["files"].keys() != expected
+        or type(manifest["format"]) is not int or manifest["format"] not in FORMATS
+        or not isinstance(manifest["files"], dict)
     ):
+        raise SnapshotError("Invalid recovery manifest")
+    expected = {DATABASES[role][0] for role in FORMATS[manifest["format"]]}
+    if items.keys() != expected | {MANIFEST}:
+        raise SnapshotError("Recovery set is incomplete or contains unexpected files")
+    if manifest["files"].keys() != expected:
         raise SnapshotError("Invalid recovery manifest")
     for entry in manifest["files"].values():
         if (
@@ -102,6 +140,8 @@ def manifest_files(directory: Path) -> dict:
 def verify_snapshot(snapshot: Path) -> None:
     entries = manifest_files(snapshot)
     for role, (filename, _) in DATABASES.items():
+        if filename not in entries:
+            continue
         path = snapshot / filename
         if fingerprint(path) != entries[filename]:
             raise SnapshotError(f"Size or SHA-256 mismatch for {role}")
@@ -123,21 +163,32 @@ def publish(staged: Path, destination: Path) -> None:
     staged.rename(destination)
 
 
-def create_snapshot(ledger: Path, receipts: Path, archive: Path, destination: Path) -> None:
+def create_snapshot(
+    ledger: Path, receipts: Path, archive: Path, destination: Path, *, ledger_archive: Path | None = None,
+) -> None:
     require_destination(destination)
     inputs = {"ledger": ledger, "receipts": receipts, "archive": archive}
-    if len({path.resolve() for path in inputs.values()}) != len(inputs):
-        raise SnapshotError("Supply separate ledger, receipts and archive databases")
+    version = 1
+    if ledger_archive is not None:
+        inputs["ledger archive"] = ledger_archive
+        version = 2
+    paths = [path.resolve() for path in inputs.values()]
+    if len(set(paths)) != len(paths) or any(
+        left.exists() and right.exists() and left.samefile(right)
+        for position, left in enumerate(paths) for right in paths[position + 1:]
+    ):
+        raise SnapshotError("Supply separate database files for each role")
     with TemporaryDirectory(prefix=".talker-recovery-", dir=destination.parent) as work:
         staged = Path(work)
         entries = {}
-        for role, (filename, _) in DATABASES.items():
+        for role, source in inputs.items():
+            filename = DATABASES[role][0]
             path = staged / filename
-            backup_database(inputs[role], path, role)
+            backup_database(source, path, role)
             check_database(path, role)
             entries[filename] = fingerprint(path)
         (staged / MANIFEST).write_text(
-            json.dumps({"format": 1, "files": entries}, indent=2) + "\n", encoding="utf-8",
+            json.dumps({"format": version, "files": entries}, indent=2) + "\n", encoding="utf-8",
         )
         manifest_files(staged)
         publish(staged, destination)
@@ -159,9 +210,10 @@ def restore_snapshot(snapshot: Path, destination: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
-    create = modes.add_parser("create", help="Back up the three databases with the desktop service stopped")
-    for role in DATABASES:
+    create = modes.add_parser("create", help="Back up the configured databases with the desktop service stopped")
+    for role in BASE_ROLES:
         create.add_argument(f"--{role}", type=Path, required=True)
+    create.add_argument("--ledger-archive", type=Path, help="Include the separate wireless ledger archive")
     create.add_argument("--destination", type=Path, required=True)
     verify = modes.add_parser("verify", help="Check the manifest, hashes and SQLite integrity")
     verify.add_argument("snapshot", type=Path)
@@ -171,7 +223,8 @@ def main() -> None:
     args = parser.parse_args()
     try:
         if args.mode == "create":
-            create_snapshot(args.ledger, args.receipts, args.archive, args.destination)
+            create_snapshot(args.ledger, args.receipts, args.archive, args.destination,
+                            ledger_archive=args.ledger_archive)
         elif args.mode == "verify":
             verify_snapshot(args.snapshot)
         else:

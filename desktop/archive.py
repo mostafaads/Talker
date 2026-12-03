@@ -195,19 +195,19 @@ class EvidenceArchive:
     def verify_chunks(db: sqlite3.Connection, manifest: Manifest, output=None) -> None:
         digest = hashlib.sha256()
         length = 0
-        chunks = db.execute(
+        with closing(db.execute(
             "SELECT start_offset, data FROM archive_chunk WHERE transfer_id = ? ORDER BY start_offset",
             (manifest.transfer_id,),
-        )
-        for offset, data in chunks:
-            if offset != length:
-                raise VerificationFailed("Stored chunks are not contiguous")
-            length += len(data)
-            if length > manifest.byte_count:
-                raise VerificationFailed("Stored bytes differ from the archive manifest")
-            digest.update(data)
-            if output is not None:
-                output.write(data)
+        )) as chunks:
+            for offset, data in chunks:
+                if offset != length:
+                    raise VerificationFailed("Stored chunks are not contiguous")
+                length += len(data)
+                if length > manifest.byte_count:
+                    raise VerificationFailed("Stored bytes differ from the archive manifest")
+                digest.update(data)
+                if output is not None:
+                    output.write(data)
         if length != manifest.byte_count or digest.hexdigest() != manifest.sha256:
             raise VerificationFailed("Stored bytes differ from the archive manifest")
 

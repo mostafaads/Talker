@@ -280,3 +280,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Added a read-only Windows command that reports recent receipt and ledger archive checkpoints separately. Output contains transfer IDs, received and total bytes, verification states and timestamps.
 - All 91 Python tests and both Windows smokes passed. Synthetic checks covered empty, missing, incomplete and verified stores, bounded ordering and unchanged database files. The interrupted wireless upload test verified CLI status before and after completion across actual server restarts.
+
+## 2026-12-03 · Recovery snapshots with the wireless ledger archive
+
+- Extended offline create, verify and restore with an optional fourth database for issue #78. Three-database snapshots remain readable and restorable.
+- All 94 Python tests and both Windows smoke tests passed on this branch. A restored interrupted transfer retained its exact checkpoint and finished successfully. A verified receipt retained its original manifest and timestamp. Missing or altered files and inconsistent archive rows prevented publication.
