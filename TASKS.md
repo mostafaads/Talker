@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop**: [Parse receipt line items and suggest split categories](https://github.com/mostafaads/Talker/issues/84). Follow the issue acceptance checks for receipt line items.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-archive-tls-smoke`. [Verify the archive routes over TLS](https://github.com/mostafaads/Talker/issues/81) using a disposable loopback certificate.
