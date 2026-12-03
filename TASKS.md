@@ -76,7 +76,7 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 
 
 - **Current laptop work** · Implement local redaction preview and the optional approved text request in `feature/mobile-receipt-analysis`. Use the [Windows analyzer](https://github.com/mostafaads/Talker/pull/99) and retain the [private photo edits](https://github.com/mostafaads/Talker/pull/95).
-- **Current desktop work** · [Verify automatic receipt review and splits together](https://github.com/mostafaads/Talker/issues/100). [Spending splits](https://github.com/mostafaads/Talker/pull/96) and [automatic photo suggestions](https://github.com/mostafaads/Talker/pull/99) passed separately.
+- **Current desktop work** · [Reversible receipt item suggestions](https://github.com/mostafaads/Talker/issues/102). [Combined review and splits](https://github.com/mostafaads/Talker/pull/101) passed.
 
 
 - **Primary laptop** · Create a private subfolder and stable session ID when receipt capture starts. Write images with stable IDs and capture order. Start the expiry after the first successfully saved photo and reset it after each subsequent saved photo. Tap or swipe off to end immediately. Let the owner remove a stray image or split a second receipt before any desktop request.
