@@ -26,6 +26,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
 - [x] Publish the shared receipt-candidate contract and synthetic OCR examples. @mostafaads · `feature/desktop-receipt-pipeline`
 - [x] Normalize synthetic OCR, persist exact-image replay and publish confirmed evidence link decisions. @mostafaads · `feature/desktop-receipt-pipeline`
+- [x] Show a local receipt screening result when the owner chooses Read text. `feature/mobile-receipt-local-triage`
+- [ ] Add opt-in screenshot and camera capture screening, local corrections and an explicit desktop analysis request. [Desktop item analysis](https://github.com/mostafaads/Talker/issues/84)
 
 ## Milestone 4 · Reconciliation and archival
 

@@ -25,7 +25,9 @@ void main() {
             call.arguments['id'] as String,
             call.arguments['language'] as String,
           ));
-          return 'Synthetic total EGP 18.25';
+          return call.arguments['language'] == 'arabic'
+              ? 'فاتورة\nمناديل ١٨٫٢٥\nالإجمالي ١٨٫٢٥ جنيه'
+              : 'Synthetic total EGP 18.25';
       }
       throw StateError('Unexpected receipt method ${call.method}');
     });
@@ -40,6 +42,7 @@ void main() {
     await tester.tap(find.text('Read text'));
     await tester.pumpAndSettle();
     expect(reads, [('synthetic-receipt', 'mixed')]);
+    expect(find.text('Needs receipt review'), findsOneWidget);
     final text = tester.widget<SelectableText>(find.byType(SelectableText));
     expect(text.data, 'Synthetic total EGP 18.25');
     await tester.tap(find.text('English + Arabic'));
@@ -47,6 +50,7 @@ void main() {
     await tester.tap(find.text('Arabic only').last);
     await tester.pumpAndSettle();
     expect(reads.last, ('synthetic-receipt', 'arabic'));
+    expect(find.text('Likely a receipt'), findsOneWidget);
   });
 
   testWidgets('review opens with instructions when no receipt was shared', (

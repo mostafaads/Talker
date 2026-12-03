@@ -273,3 +273,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Archive settings accepts the signed Windows ledger confirmation for the frozen bundle and pinned desktop identity. It stores and reverifies the exact returned file through app restarts. It checks every transaction ID and the complete manifest while preserving the ledger records and protected bundle.
 - Flutter analysis, all 42 tests, and the normal and isolated debug builds passed. The confirmation regression test covers cancellation, refusal and reopening Archive settings after success.
 - On the isolated physical Galaxy S9, explicitly paired a synthetic signer. Rejected signed returns using the photo signature domain, missing a transaction, or claiming a changed manifest. Accepted the correct return and reverified it after a force-stop and relaunch. The private ledger bundle and manifest stayed byte-identical. The regular app is back in front with USB stay-awake enabled.
+
+## 2026-12-03 · Screen staged receipt text on the phone
+
+- Read text now gives a local, advisory result. It checks a total together with cues such as a receipt heading, item prices, currency or payment labels. It handles Arabic and English labels and Arabic-Indic numbers. Ordinary or ambiguous text stays available for manual review.
+- Flutter analysis, all 44 tests and the Android debug APK passed. Synthetic tests covered a mixed-category receipt, an Arabic receipt, a checkout screenshot, a bank balance and ambiguous OCR. This action uses the current on-device OCR and leaves the original and the ledger alone.

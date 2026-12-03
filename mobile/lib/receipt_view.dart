@@ -8,6 +8,7 @@ import 'archive_preferences_page.dart';
 import 'ledger.dart';
 import 'receipt_approval_page.dart';
 import 'receipt_backup_page.dart';
+import 'receipt_screening.dart';
 
 const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
 
@@ -385,14 +386,17 @@ class _ReceiptTextState extends State<_ReceiptText> {
     'english': 'English only',
   };
   String _language = 'mixed';
-  late Future<String> _reading = _read(_language);
+  late Future<({String text, bool likelyReceipt})> _reading = _read(_language);
 
-  Future<String> _read(String language) async =>
-      await receiptChannel.invokeMethod<String>('readReceiptText', {
-        'id': widget.id,
-        'language': language,
-      }) ??
-      '';
+  Future<({String text, bool likelyReceipt})> _read(String language) async {
+    final text =
+        await receiptChannel.invokeMethod<String>('readReceiptText', {
+          'id': widget.id,
+          'language': language,
+        }) ??
+        '';
+    return (text: text, likelyReceipt: looksLikeReceipt(text));
+  }
 
   void _readAgain(String language) {
     final next = _read(language);
@@ -406,11 +410,11 @@ class _ReceiptTextState extends State<_ReceiptText> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Receipt text')),
-      body: FutureBuilder<String>(
+      body: FutureBuilder(
         future: _reading,
         builder: (context, snapshot) {
           final reading = snapshot.connectionState != ConnectionState.done;
-          final extracted = snapshot.data ?? '';
+          final extracted = snapshot.data?.text ?? '';
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
@@ -455,7 +459,11 @@ class _ReceiptTextState extends State<_ReceiptText> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Check the text against the receipt.'),
+                            Text(
+                              snapshot.data?.likelyReceipt == true
+                                  ? 'Likely a receipt'
+                                  : 'Needs receipt review',
+                            ),
                             const SizedBox(height: 12),
                             SelectableText(extracted),
                           ],
