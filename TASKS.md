@@ -1,5 +1,9 @@
 # Talker tasks
 
+## Current desktop assignment
+
+- [ ] **Second desktop** · [Assemble overlapping receipt segments](https://github.com/mostafaads/Talker/issues/88). Follow the acceptance checks for receipt overlap.
+
 ## Recent desktop assignments
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-line-items`. [Parse receipt line items and suggest split categories](https://github.com/mostafaads/Talker/issues/84) for local review.
