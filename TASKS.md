@@ -71,7 +71,7 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 
 ## Receipt capture and multi-photo review
 
-- **Current laptop work**: [Private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89) on `feature/mobile-receipt-capture-sessions`. Start with local folders, stable capture order and the timer.
+- **Current laptop work** · [Private camera folders, order and timer](https://github.com/mostafaads/Talker/pull/92) passed the synthetic S9 storage test. Next in [#89](https://github.com/mostafaads/Talker/issues/89), label wide/close views and let the owner exclude a stray shot or split off another receipt before approving analysis.
 - **Current desktop work** · [Serve approved receipt session analysis](https://github.com/mostafaads/Talker/issues/91) on `feature/desktop-receipt-session-analysis`. [Ordered overlap and reconciliation](https://github.com/mostafaads/Talker/pull/90) passed.
 
 
