@@ -50,3 +50,12 @@ Enable the receipt sidecar with `python -m desktop.server --receipt-db data/rece
 - A changed submission or decision under the same ID returns 409 `receipt_conflict`. A missing approved evidence item or confirmed expense returns 404 `receipt_target_missing`. Retain the pending decision and retry with the same ID after its dependency arrives. Invalid payloads return 400, and transient storage errors return 503.
 
 See the [receipt HTTP fixture](tests/fixtures/receipt_http.json) for complete requests, responses and a server restart.
+
+## Planned receipt screening and line-item review
+
+- **Android screening.** Treat a screenshot or photo as an image source. Look for several local cues, such as merchant text, currency or total labels and repeated price rows. Keep ordinary images in place. Let the owner review uncertain images, share one explicitly, or mark one as a receipt or ordinary image. Keep the original private during screening.
+- **Desktop analysis.** After the owner approves an analysis request, send only the necessary, redacted text through the authenticated Talker connection. Queue the request on the phone during an outage. Deeper OCR on an image needs a separate explicit action and transfer contract. The existing candidate endpoint continues to accept minimized approved metadata.
+- **Item review.** Suggest amounts, quantities and categories or subcategories per item. Tissues may belong to household supplies while chocolate belongs to snacks. Reconcile the proposed splits with the receipt total, label unresolved amounts, and apply only an explicit approval. Keep the original expense total.
+- **Learning.** Keep receipt-screening feedback local. Keep merchant and item category corrections as reviewable, reversible suggestions. A remembered correction can suggest a category for a later receipt.
+
+The [desktop line-item first phase](https://github.com/mostafaads/Talker/issues/84) uses synthetic OCR text. Android screening, text transfer and split review will use its published interface.

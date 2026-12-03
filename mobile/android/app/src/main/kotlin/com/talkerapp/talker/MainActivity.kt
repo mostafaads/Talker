@@ -478,12 +478,27 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("ARCHIVE_CANDIDATES", "Could not read eligible receipts", null) }
                         }
                     }
-                    "stagedLedgerArchive", "freezeLedgerArchive", "verifiedLedgerReturn" -> receiptWorker.execute {
+                    "stagedLedgerArchive", "freezeLedgerArchive", "verifiedLedgerReturn",
+                    "pendingLedgerUpload", "saveLedgerWirelessReceipt", "ledgerWirelessVerifiedAt" -> receiptWorker.execute {
                         try {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val value = when (call.method) {
                                 "stagedLedgerArchive" -> ledgerArchive.load(origin)?.count
                                 "verifiedLedgerReturn" -> ledgerArchive.verifiedReturn(origin) { usbSigner(origin, it) }
+                                "pendingLedgerUpload" -> {
+                                    if (ledgerArchive.verifiedReturn(origin) { usbSigner(origin, it) } == null) {
+                                        ledgerArchive.pendingUpload(origin)
+                                    } else null
+                                }
+                                "saveLedgerWirelessReceipt" -> {
+                                    ledgerArchive.saveWirelessReceipt(
+                                        origin,
+                                        checkNotNull(call.argument<String>("transferId")),
+                                        checkNotNull(call.argument<String>("verifiedAt")),
+                                    )
+                                    true
+                                }
+                                "ledgerWirelessVerifiedAt" -> ledgerArchive.wirelessVerifiedAt(origin)
                                 else -> ledgerArchive.freeze(
                                     origin,
                                     checkNotNull(call.argument<String>("records")),
@@ -499,7 +514,23 @@ class MainActivity : FlutterActivity() {
                         "mobileData" to backupPreferences.getBoolean("mobileData", false),
                         "startMinute" to backupPreferences.getInt("archiveStartMinute", -1),
                         "endMinute" to backupPreferences.getInt("archiveEndMinute", -1),
+                        "automaticLedger" to backupPreferences.getBoolean(
+                            "ledger-automatic|${call.argument<String>("origin")}", false,
+                        ),
                     ))
+                    "saveLedgerAutomatic" -> {
+                        val origin = call.argument<String>("origin")
+                        val enabled = call.argument<Boolean>("enabled")
+                        val start = backupPreferences.getInt("archiveStartMinute", -1)
+                        val end = backupPreferences.getInt("archiveEndMinute", -1)
+                        if (origin == null || Uri.parse(origin).scheme != "https" || enabled == null ||
+                            (enabled && (start !in 0..1439 || end !in 0..1439 || start == end))
+                        ) {
+                            result.error("ARCHIVE_WINDOW", "Choose a valid connection and transfer window", null)
+                        } else {
+                            result.success(backupPreferences.edit().putBoolean("ledger-automatic|$origin", enabled).commit())
+                        }
+                    }
                     "saveArchiveWindow" -> {
                         val start = call.argument<Int>("startMinute")
                         val end = call.argument<Int>("endMinute")

@@ -88,3 +88,8 @@
 
 - Pin the explicitly approved desktop identity to the frozen ledger bundle. Verify the ledger signature domain, every member ID, exact manifest and UTC verification time before saving the returned file in Android private storage.
 - Reverify the stored confirmation when Archive settings opens. Keep both protected bundle files and the ledger index through verification.
+
+## 2026-12-03 · Scheduled wireless archives while Talker is open
+
+- Require an explicit setting for each desktop. Use its existing HTTPS connection and the current in-memory token. Start only with a prepared bundle, and recheck the Cairo window and allowed network before each request.
+- On interruption, wait before retrying with the desktop checkpoint. Preserve the private archive. Save a matching wireless receipt separately from a signed USB return.

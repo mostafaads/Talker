@@ -9,6 +9,7 @@ import 'bank_alert_review_page.dart';
 import 'cash_flow_page.dart';
 import 'category_review_page.dart';
 import 'ledger.dart';
+import 'ledger_archive_schedule.dart';
 import 'ledger_export_page.dart';
 import 'receipt_approval_sync.dart';
 import 'receipt_view.dart';
@@ -55,6 +56,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     cashFlow: widget.outbox is AndroidOutbox ? _cashFlow : null,
     income: widget.outbox is AndroidOutbox ? _cashFlow : null,
   );
+  late final _archiveSchedule = LedgerArchiveSchedule(receiptChannel);
   late final Timer _timer;
   QueueStatus? _status;
   List<LedgerEntry>? _entries;
@@ -157,6 +159,22 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       if (!mounted) return;
       final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
       final token = _token.text.trim();
+      if (endpoint?.scheme == 'https' && widget.outbox is AndroidOutbox) {
+        final archiveEndpoint = endpoint!;
+        unawaited(
+          _archiveSchedule.run(
+            archiveEndpoint,
+            token,
+            connectionIsCurrent: () =>
+                mounted &&
+                WidgetsBinding.instance.lifecycleState ==
+                    AppLifecycleState.resumed &&
+                desktopEndpoint(_desktop.text, debug: false)?.origin ==
+                    archiveEndpoint.origin &&
+                _token.text.trim() == token,
+          ),
+        );
+      }
       final connection = endpoint == null
           ? 'Enter a valid HTTPS desktop URL'
           : token.isNotEmpty && !RegExp(r'^[!-~]{32,}$').hasMatch(token)

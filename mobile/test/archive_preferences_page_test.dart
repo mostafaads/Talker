@@ -31,6 +31,8 @@ void main() {
             return 2;
           case 'verifiedLedgerReturn':
             return verified ? verifiedAt : null;
+          case 'ledgerWirelessVerifiedAt':
+            return null;
           case 'chooseUsbLedgerReturn':
             expectSync(call.arguments, {'origin': origin});
             attempts++;

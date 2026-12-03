@@ -273,3 +273,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Archive settings accepts the signed Windows ledger confirmation for the frozen bundle and pinned desktop identity. It stores and reverifies the exact returned file through app restarts. It checks every transaction ID and the complete manifest while preserving the ledger records and protected bundle.
 - Flutter analysis, all 42 tests, and the normal and isolated debug builds passed. The confirmation regression test covers cancellation, refusal and reopening Archive settings after success.
 - On the isolated physical Galaxy S9, explicitly paired a synthetic signer. Rejected signed returns using the photo signature domain, missing a transaction, or claiming a changed manifest. Accepted the correct return and reverified it after a force-stop and relaunch. The private ledger bundle and manifest stayed byte-identical. The regular app is back in front with USB stay-awake enabled.
+
+## 2026-12-03 · Scheduled ledger backups while Talker is open
+
+- Archive settings offers an opt-in for a prepared ledger bundle. The app checks the selected Cairo time window, active network preference and current desktop connection before every request. A retry resumes at the desktop's checkpoint. A verified wireless receipt is saved privately and no source files are removed.
+- Flutter analysis, all 43 tests and both Android debug builds passed. A synthetic loopback test confirmed disabled, out-of-window and disallowed network states made no requests. It resumed at the same offset after a failed upload and stored the receipt only after verification.
+- Desktop receipt line-item parsing and reconciliation is assigned in issue #84. The receipt contract records the planned phone screening, explicit text handoff, item review and correction workflow. Automatic work with Talker closed and physical wireless transfers remain open.

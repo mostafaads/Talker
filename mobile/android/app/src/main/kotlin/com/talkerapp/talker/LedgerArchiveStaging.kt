@@ -103,6 +103,46 @@ internal class LedgerArchiveStaging(private val directory: File) {
         return verify(origin, envelope, lookupKey)
     }
 
+    fun pendingUpload(origin: String): Map<String, String>? {
+        if (wirelessVerifiedAt(origin) != null) return null
+        val prepared = load(origin) ?: return null
+        return mapOf(
+            "path" to File(destination(origin), "ledger-bundle.json").absolutePath,
+            "manifest" to prepared.manifest.toString(Charsets.UTF_8),
+        )
+    }
+
+    fun saveWirelessReceipt(origin: String, transferId: String, verifiedAt: String) {
+        val prepared = checkNotNull(load(origin))
+        val manifest = JSONObject(prepared.manifest.toString(Charsets.UTF_8))
+        check(manifest.getString("transfer_id") == transferId)
+        check(java.time.OffsetDateTime.parse(verifiedAt).offset.totalSeconds == 0)
+        writeAtomic(
+            File(destination(origin), "wireless-receipt.json"),
+            JSONObject().put("manifest", manifest).put("verified_at", verifiedAt).toString(),
+        )
+    }
+
+    fun wirelessVerifiedAt(origin: String): String? {
+        val proof = AtomicFile(File(destination(origin), "wireless-receipt.json"))
+        val receipt = try {
+            proof.openRead().use {
+                check(proof.baseFile.length() in 1..2048L)
+                JSONObject(it.bufferedReader(Charsets.UTF_8).readText())
+            }
+        } catch (_: FileNotFoundException) {
+            return null
+        }
+        val prepared = checkNotNull(load(origin))
+        val expected = JSONObject(prepared.manifest.toString(Charsets.UTF_8))
+        val actual = receipt.getJSONObject("manifest")
+        check(actual.length() == expected.length() &&
+            expected.keys().asSequence().all { expected.get(it) == actual.get(it) })
+        val verifiedAt = receipt.getString("verified_at")
+        check(java.time.OffsetDateTime.parse(verifiedAt).offset.totalSeconds == 0)
+        return verifiedAt
+    }
+
     private fun verify(origin: String, envelope: String, lookupKey: (String) -> String?): String {
         val prepared = checkNotNull(load(origin))
         val signer = File(destination(origin), SIGNER_FILE)

@@ -31,6 +31,17 @@ class ArchiveTransferPreferences {
   }) : assert(startMinute >= 0 && startMinute < 24 * 60),
        assert(endMinute >= 0 && endMinute < 24 * 60);
 
+  factory ArchiveTransferPreferences.fromPlatform(Map<String, Object?> values) {
+    final start = values['startMinute'] as int;
+    final end = values['endMinute'] as int;
+    return ArchiveTransferPreferences(
+      automatic: values['automaticLedger'] == true,
+      allowMobileData: values['mobileData'] == true,
+      startMinute: start < 0 ? 0 : start,
+      endMinute: end < 0 ? 0 : end,
+    );
+  }
+
   final bool automatic;
   final bool allowMobileData;
   final int startMinute;
@@ -42,6 +53,12 @@ class ArchiveTransferPreferences {
 
   bool allowsAutomaticTransfer(DateTime now, ArchiveNetwork network) {
     if (!automatic || !allowsWirelessTransfer(network)) return false;
+    return isInWindow(now);
+  }
+
+  bool get hasWindow => startMinute != endMinute;
+
+  bool isInWindow(DateTime now) {
     final minute = cairoMinuteOfDay(now);
     return startMinute <= endMinute
         ? minute >= startMinute && minute < endMinute

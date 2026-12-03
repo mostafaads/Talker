@@ -38,6 +38,10 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
     'verifiedLedgerReturn',
     {'origin': widget.origin},
   );
+  late final _wirelessReceipt = widget.channel.invokeMethod<String>(
+    'ledgerWirelessVerifiedAt',
+    {'origin': widget.origin},
+  );
   bool _saving = false;
 
   Future<void> _verifyLedgerReturn() async {
@@ -166,15 +170,11 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
   Future<ArchiveTransferPreferences?> _load() async {
     final values = await widget.channel.invokeMapMethod<String, Object?>(
       'archivePreferences',
+      {'origin': widget.origin},
     );
-    if (values == null) return null;
-    final start = values['startMinute'] as int;
-    final end = values['endMinute'] as int;
-    return ArchiveTransferPreferences(
-      allowMobileData: values['mobileData'] == true,
-      startMinute: start < 0 ? 0 : start,
-      endMinute: end < 0 ? 0 : end,
-    );
+    return values == null
+        ? null
+        : ArchiveTransferPreferences.fromPlatform(values);
   }
 
   Future<void> _save(String method, Map<String, Object> values) async {
@@ -595,6 +595,17 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                     ],
                   ),
                 ),
+              if (widget.origin != null && widget.desktopToken != null)
+                FutureBuilder(
+                  future: _wirelessReceipt,
+                  builder: (context, snapshot) => snapshot.hasData
+                      ? const ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(Icons.cloud_done_outlined),
+                          title: Text('Ledger backup confirmed over network'),
+                        )
+                      : const SizedBox.shrink(),
+                ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Allow mobile data for backups'),
@@ -615,6 +626,25 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                 trailing: const Icon(Icons.schedule_outlined),
                 onTap: _saving ? null : () => _editWindow(policy),
               ),
+              if (widget.origin case final origin?)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Automatic ledger backup while Talker is open',
+                  ),
+                  subtitle: Text(
+                    policy.hasWindow
+                        ? 'Sends a prepared ledger copy during your selected window.'
+                        : 'Choose a transfer window to enable this.',
+                  ),
+                  value: policy.automatic,
+                  onChanged: _saving || !policy.hasWindow
+                      ? null
+                      : (enabled) => _save('saveLedgerAutomatic', {
+                          'origin': origin,
+                          'enabled': enabled,
+                        }),
+                ),
             ],
           );
         },

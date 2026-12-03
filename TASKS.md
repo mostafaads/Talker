@@ -26,6 +26,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
 - [x] Publish the shared receipt-candidate contract and synthetic OCR examples. @mostafaads · `feature/desktop-receipt-pipeline`
 - [x] Normalize synthetic OCR, persist exact-image replay and publish confirmed evidence link decisions. @mostafaads · `feature/desktop-receipt-pipeline`
+- [ ] **Second desktop** · Extract and reconcile line items and suggest categories with synthetic OCR. [Desktop receipt task](https://github.com/mostafaads/Talker/issues/84)
+- [ ] **Primary laptop** · Add local receipt screening, offline review, an explicit analysis request and an item split review screen.
 
 ## Milestone 4 · Reconciliation and archival
 
@@ -37,7 +39,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
 - [x] Support the dedicated ledger archive upload route in the Android transfer client. [Desktop wire contract](https://github.com/mostafaads/Talker/blob/8556949/LEDGER_ARCHIVE_WIRELESS.md)
 - [x] Prepare older confirmed ledger rows with complete desktop evidence, preserve a protected bundle and make a copy in a user-selected USB folder. `feature/mobile-ledger-archive-staging`
-- [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
+- [x] Run resumable ledger transfers while Talker is open during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
+- [ ] Enable the archive schedule with Talker closed and verify Wi-Fi and mobile-data handling on the physical S9.
 - [x] Verify and retain the returned ledger-specific signature on the phone. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
 - [ ] Define which protected ledger copies may be cleared after confirmation. Keep ledger history and evidence references readable on the phone.
 
