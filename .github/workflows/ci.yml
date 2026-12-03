@@ -19,6 +19,8 @@ jobs:
           python-version: '3.13'
       - name: Check tracked files
         run: python tools/check_index.py
+      - name: Install desktop export dependencies
+        run: python -m pip install -r requirements.txt
       - name: Test the desktop service
         run: python -m unittest discover -s tests -v
       - name: Install the pinned Flutter version
@@ -33,3 +35,27 @@ jobs:
         run: |
           flutter --suppress-analytics analyze --no-pub
           flutter --suppress-analytics test --no-pub
+
+  bank-upgrade-windows:
+    name: Windows bank upgrade smoke
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install desktop export dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Verify the bank upgrade over loopback HTTPS
+        shell: pwsh
+        run: ./tools/smoke_bank_upgrade_windows.ps1
+      - name: Verify USB identity export and offline receipt signing
+        shell: pwsh
+        run: ./tools/smoke_usb_archive_receipt_windows.ps1
+      - name: Verify ledger archive signing, recovery and resumable uploads
+        shell: pwsh
+        run: python -m unittest discover -s tests -p 'test_ledger_archive*.py' -v
