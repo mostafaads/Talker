@@ -295,3 +295,4 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - The widget offers one tap target to open Talker and another to launch the existing receipt camera with its private capture session. The target size is one row and two columns. An interrupted local photo routes back to Review for retry before opening the camera again.
 - Flutter analysis, 46 tests and both Android debug APK builds passed. Desktop automatic wide and close suggestions were assigned in issue #97.
+- The isolated Galaxy S9 launcher reported two columns by one row. Talker opened the app and Camera opened the system camera in one tap. Canceling returned to active receipt review, and the in-app camera button still opened the camera. No photograph was taken.
