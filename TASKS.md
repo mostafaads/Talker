@@ -119,3 +119,11 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-usb-pairing-identity`. Publish the public-only identity format and verify Windows export for [issue #56](https://github.com/mostafaads/Talker/issues/56).
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-bundle`. Publish the ledger bundle format and verify already-synced records before archival for [issue #58](https://github.com/mostafaads/Talker/issues/58).
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-confirmation`. Publish and verify the [signed ledger acknowledgement](LEDGER_ARCHIVE.md#signed-ledger-acknowledgement-returned-by-usb) for [issue #60](https://github.com/mostafaads/Talker/issues/60).
+
+## Wide views, close-ups and currency
+
+- Apply this to camera and screenshot sessions. Treat a wide view as a guide to printed row positions and count where legible. Use overlapping close-ups to read product names, barcodes, quantities and amounts. Keep a separate row for every distinct printed purchase, including identical items scanned individually. Preserve source references and flag uncertain alignment.
+- Reconcile the draft against the printed payable total after accounting for tax, discounts, fees and clearly marked rounding. When the draft is short, look for flagged rows that could have been dropped. When it is high, look for rows counted twice. Return plausible single-row and multi-row explanations as suggestions with their evidence. An exact arithmetic match alone does not change the draft.
+- Search amounts in integer minor units within the receipt currency. Exclude a candidate larger than the magnitude of the difference only for a same-direction search with no offsetting adjustments. Keep multiple possible explanations and unresolved differences available for review.
+- Preserve the original ISO currency per receipt and posted amount. Keep EGP, USD and EUR separate in totals. Treat a bare dollar sign or conflicting OCR currency as unresolved. A secondary currency display on a receipt must not create a second expense.
+- Add synthetic cases for distinct identical scans, one row seen in two shots, wide/close pairing, a USD 10 remainder explained by one 10 or two 5s, a larger rejected candidate, and separate EGP/USD/EUR receipts.
