@@ -12,8 +12,8 @@ Take a task by adding your GitHub handle and branch beside it in the same change
 
 [Desktop pickup and completion thread](https://github.com/mostafaads/Talker/issues/60) is visible from the repository Issues tab.
 
-- **Second desktop** · `feature/desktop-archive-status`. [Show archive progress after interrupted transfers](https://github.com/mostafaads/Talker/issues/74). [Canonical ledger rows and evidence links](https://github.com/mostafaads/Talker/pull/73) passed.
-- **Primary laptop** · Freeze a protected ledger bundle on Android from the complete records under [issue #71](https://github.com/mostafaads/Talker/issues/71). The [Android upload client](https://github.com/mostafaads/Talker/pull/72) resumed against the Windows API over loopback. The [S9 verified receipt cleanup](https://github.com/mostafaads/Talker/pull/69) passed. Scheduled execution follows frozen bundle staging.
+- **Second desktop** · `feature/desktop-archive-integration-rehearsal`. [Rehearse Windows wireless and USB recovery with synthetic data](https://github.com/mostafaads/Talker/issues/77). [Read-only status checks](https://github.com/mostafaads/Talker/pull/75) passed.
+- **Primary laptop** · Verify and retain the signed ledger-specific USB return, then connect protected bundles to scheduled wireless execution. [Android protected copy and physical USB import](https://github.com/mostafaads/Talker/pull/76) and [wireless checkpoint interoperability](https://github.com/mostafaads/Talker/pull/72) passed.
 - The S9 passed synthetic HTTPS receipt approval, linking, archive resume and restore. A real Wi-Fi to cellular transition still needs working cellular service and a phone-facing test route.
 
 ## Milestone 1 · Manual cash and offline sync
