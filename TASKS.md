@@ -2,7 +2,7 @@
 
 ## Current desktop assignment
 
-- [ ] **Second desktop**: [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94). Follow the approved spending split acceptance checks.
+- [ ] **Second desktop** (@mostafaads) · `feature/desktop-receipt-approved-splits`. [Verify approved receipt spending splits](https://github.com/mostafaads/Talker/issues/94). The wire contract and fixtures are published. Confirm the proposed persistence and read model before implementation.
 
 ## Recent desktop assignments
 

@@ -309,3 +309,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Published the wire contract and synthetic request/response fixtures before wiring the session assembler into the authenticated desktop server for issue #91.
 - Four focused Windows loopback tests covered authorization, explicit approval and redaction, body bounds, text-only inputs, exact replay across restart, repeated rows, ambiguous currencies, signed remainder suggestions and unchanged stores.
 - All 115 ordinary Windows tests and all three smoke commands passed. Android capture and the approval screen remain with the laptop.
+
+## 2026-12-03 · Approved receipt spending split contract
+
+- Published the proposed approval, replay and category-summary contract for issue #94. Checked the synthetic allocation sums, currency mismatch, changed-replay fixture and split plus unsplit category totals.
+- Proposed one immutable split per confirmed expense, an authenticated split lookup and a shared category contribution projection. Persistence and route implementation await agreement on that slice.
