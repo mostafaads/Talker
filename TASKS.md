@@ -71,6 +71,10 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 
 ## Receipt capture and multi-photo review
 
+- **Current laptop work**: [Private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89) on `feature/mobile-receipt-capture-sessions`. Start with local folders, stable capture order and the timer.
+- **Current desktop work**: [Receipt overlap and currency reconciliation](https://github.com/mostafaads/Talker/issues/88) on `feature/desktop-receipt-segment-overlap`. Start with synthetic wide and close views and preserve distinct repeated purchases.
+
+
 - **Primary laptop** · Create a private subfolder and stable session ID when receipt capture starts. Write images with stable IDs and capture order. Start the expiry after the first successfully saved photo and reset it after each subsequent saved photo. Tap or swipe off to end immediately. Let the owner remove a stray image or split a second receipt before any desktop request.
 - **Primary laptop** · Entering a user-selected app shows the active indicator before any screenshot. Keep capture off for that visit after stop or swipe. Put recent high-value ambiguities near the top of manual review and keep unknown values visible.
 - **Second desktop** · [Assemble approved overlapping segments](https://github.com/mostafaads/Talker/issues/88). Reconcile the amount once per receipt, keep genuine repeated purchases, and ask for review when the overlap is ambiguous. [Single-receipt parser](https://github.com/mostafaads/Talker/pull/87) passed.
