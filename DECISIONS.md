@@ -95,3 +95,4 @@
 - Keep line-item suggestions in explicit local review. Preserve the printed receipt total and printed line amounts, flag disagreements with quantity and unit-price math, and expose any reconciliation difference without allocating it to a category.
 - Assemble approved receipt segments by stable ordinal and corroborated row position. Preserve distinct purchases and segment provenance. Use same-currency reconciliation explanations for review without editing the draft or ledger.
 - Keep authenticated receipt analysis stateless and require an explicitly approved, redacted text session. Apply a separate wire size limit and return the existing review draft without persisting request data.
+- Store an explicitly approved receipt split as its own immutable decision. Use one category contribution source per confirmed expense so its allocations replace the expense only in category summaries.

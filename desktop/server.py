@@ -30,11 +30,13 @@ from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
 from .receipt_sessions import assemble_receipt
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
+from .receipt_spending_splits import SplitError, read_split, store_split, validate_approval as validate_split
 from .usb_archive import unique_keys
 
 MIGRATIONS = Path(__file__).with_name("migrations")
 MAX_BODY = 8192
 MAX_RECEIPT_SESSION_BODY = 128 * 1024
+MAX_RECEIPT_SPLIT_BODY = 32 * 1024
 MAX_ARCHIVE_CANDIDATES = 128
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 200
@@ -503,31 +505,42 @@ def create_server(
                 return
             self.respond(200, {"records": records})
 
-        def analyze_receipt_session(self) -> None:
-            if not self.authorized():
-                return
+        def read_bounded_json(self, maximum: int, too_large: str, invalid: str) -> tuple[bool, object]:
             if self.headers.get_content_type() != "application/json":
                 self.respond(415, {"error": "expected_json"})
-                return
+                return False, None
             lengths = self.headers.get_all("Content-Length", [])
             if (self.headers.get_all("Transfer-Encoding") or len(lengths) != 1
                     or not re.fullmatch(r"[1-9][0-9]{0,9}", lengths[0])):
                 self.respond(400, {"error": "invalid_body_length"})
-                return
+                return False, None
             size = int(lengths[0])
-            if size > MAX_RECEIPT_SESSION_BODY:
-                self.respond(413, {"error": "receipt_session_too_large"})
-                return
+            if size > maximum:
+                self.respond(413, {"error": too_large})
+                return False, None
             try:
                 raw = self.rfile.read(size)
             except TimeoutError:
                 self.respond(400, {"error": "invalid_body_length"})
-                return
+                return False, None
             if len(raw) != size:
                 self.respond(400, {"error": "invalid_body_length"})
+                return False, None
+            try:
+                return True, json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
+            except (ValueError, RecursionError):
+                self.respond(400, {"error": invalid})
+                return False, None
+
+        def analyze_receipt_session(self) -> None:
+            if not self.authorized():
+                return
+            accepted, body = self.read_bounded_json(
+                MAX_RECEIPT_SESSION_BODY, "receipt_session_too_large", "receipt_session_invalid",
+            )
+            if not accepted:
                 return
             try:
-                body = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_keys)
                 if not isinstance(body, dict) or body.keys() != {"redacted", "session"} or body["redacted"] is not True:
                     raise ValueError("Expected a redacted session")
                 draft = assemble_receipt(body["session"])
@@ -535,6 +548,41 @@ def create_server(
                 self.respond(400, {"error": "receipt_session_invalid"})
                 return
             self.respond(200, draft)
+
+        def receipt_split(self, identifier: str, *, write: bool = False) -> None:
+            if not self.authorized():
+                return
+            try:
+                key = validate_id(identifier)
+                if write:
+                    accepted, submitted = self.read_bounded_json(
+                        MAX_RECEIPT_SPLIT_BODY, "receipt_split_too_large", "receipt_split_invalid",
+                    )
+                    if not accepted:
+                        return
+                    body = validate_split(submitted, CATEGORIES)
+                    if receipt_database is None:
+                        raise SplitError(503, "receipt_split_unavailable")
+                    with closing(connect(database)) as db, db:
+                        db.execute("BEGIN IMMEDIATE")
+                        result, created = store_split(db, receipt_database, key, body)
+                else:
+                    with closing(connect(database)) as db:
+                        db.execute("BEGIN")
+                        result = read_split(db, key)
+                    if result is None:
+                        raise SplitError(404, "receipt_split_not_found")
+                    created = False
+            except SplitError as exc:
+                self.respond(exc.status, {"error": exc.code})
+                return
+            except ValueError:
+                self.respond(400, {"error": "receipt_split_invalid"})
+                return
+            except (sqlite3.Error, OSError):
+                self.respond(503, {"error": "receipt_split_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
 
         def read_asset_routes(self, asset_id: str | None, query: str) -> None:
             if not self.authorized():
@@ -720,6 +768,10 @@ def create_server(
             self.respond(201 if created else 200, result)
 
         def do_PUT(self) -> None:
+            split = re.fullmatch(r"/v1/receipt-split-decisions/([^/?]+)", self.path)
+            if split:
+                self.receipt_split(split[1], write=True)
+                return
             request_id = re.fullmatch(r"/v1/bank-source-enrollments/([^/?]+)", self.path)
             if request_id:
                 self.bank_enrollment(request_id[1], write=True)
@@ -829,6 +881,10 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
+            split = re.fullmatch(r"/v1/receipt-spending-splits/([^/?]+)", self.path)
+            if split:
+                self.receipt_split(split[1])
+                return
             request_id = re.fullmatch(r"/v1/bank-source-enrollments/([^/?]+)", self.path)
             if request_id:
                 self.bank_enrollment(request_id[1])
