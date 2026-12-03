@@ -93,3 +93,8 @@
 
 - Store session photos in the private receipt inbox under a stable session UUID and ordered filenames. Receipt IDs and SHA-256 deduplication continue to identify individual committed evidence. Keep the legacy receipt index readable and recover saved session files if Android stops before indexing.
 - Start the two-minute camera inactivity timer after the first successful new save. Reset it on subsequent new saves. Preserve previously saved images when the user stops. A deliberate camera request that returns after expiry can still be retried as an individual photo.
+
+## Review edits for grouped receipt photos
+
+- Store wide or close labels, exclusion and logical group IDs together in an atomic private file beside the originals. A split gives the selected and subsequent photos in that group a new receipt ID while preserving their evidence IDs and source order.
+- Leave excluded photos visible with an Include again action. Keep originals and the ledger intact through edits. Close an active capture session when the owner edits its saved views.

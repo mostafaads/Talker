@@ -95,6 +95,26 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
     }
   }
 
+  Future<void> _editPhoto(String id, String action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await receiptChannel.invokeMethod<void>('editReceiptSessionPhoto', {
+        'id': id,
+        'action': action,
+      });
+      _reload();
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save the photo edit')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _cameraAction(bool retry) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -318,7 +338,13 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                         ),
                         bytes: item['bytes'] as int,
                         captureKind: item['captureKind'] as String?,
-                        segmentNumber: item['segmentNumber'] as int?,
+                        segmentNumber: row.position,
+                        receiptView: item['receiptView'] as String?,
+                        excluded: item['receiptExcluded'] == true,
+                        onEdit: row.position == null || _busy
+                            ? null
+                            : (action) =>
+                                  _editPhoto(item['id'] as String, action),
                       ),
                     ],
                   );
@@ -332,20 +358,24 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
   }
 }
 
-List<({Map<Object?, Object?> item, int? sessionCount})> _captureOrder(
-  List<Map<Object?, Object?>> items,
-) {
+typedef _CaptureRow = ({
+  Map<Object?, Object?> item,
+  int? sessionCount,
+  int? position,
+});
+
+List<_CaptureRow> _captureOrder(List<Map<Object?, Object?>> items) {
   final sessions = <String, List<Map<Object?, Object?>>>{};
   for (final item in items) {
     if (item['sessionId'] case final String id) {
       (sessions[id] ??= []).add(item);
     }
   }
-  final rows = <({Map<Object?, Object?> item, int? sessionCount})>[];
+  final rows = <_CaptureRow>[];
   for (final item in items) {
     final id = item['sessionId'] as String?;
     if (id == null) {
-      rows.add((item: item, sessionCount: null));
+      rows.add((item: item, sessionCount: null, position: null));
     } else if (sessions.remove(id) case final group?) {
       group.sort(
         (a, b) =>
@@ -355,6 +385,7 @@ List<({Map<Object?, Object?> item, int? sessionCount})> _captureOrder(
         rows.add((
           item: group[index],
           sessionCount: index == 0 ? group.length : null,
+          position: index + 1,
         ));
       }
     }
@@ -370,6 +401,9 @@ class _ReceiptTile extends StatelessWidget {
     required this.bytes,
     required this.captureKind,
     required this.segmentNumber,
+    required this.receiptView,
+    required this.excluded,
+    required this.onEdit,
     required this.backupEndpoint,
     required this.backupToken,
     required this.expenses,
@@ -381,6 +415,9 @@ class _ReceiptTile extends StatelessWidget {
   final int bytes;
   final String? captureKind;
   final int? segmentNumber;
+  final String? receiptView;
+  final bool excluded;
+  final ValueChanged<String>? onEdit;
   final Uri? backupEndpoint;
   final String backupToken;
   final List<LedgerEntry> expenses;
@@ -400,6 +437,13 @@ class _ReceiptTile extends StatelessWidget {
       'screenshot' => 'Screenshot',
       _ => 'Shared image',
     };
+    final notes = [
+      date,
+      image == null ? 'Image unavailable' : '$size KB',
+      if (receiptView == 'wide') 'Wide view',
+      if (receiptView == 'close') 'Close-up',
+      if (excluded) 'Excluded from receipt analysis',
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TalkerPanel(
@@ -421,10 +465,37 @@ class _ReceiptTile extends StatelessWidget {
                   ),
                 ),
           title: Text(label),
-          subtitle: Text(
-            image == null ? '$date · Image unavailable' : '$date · $size KB',
-          ),
-          trailing: image == null ? null : const Icon(Icons.chevron_right),
+          subtitle: Text(notes.join(' · ')),
+          trailing: segmentNumber == null
+              ? (image == null ? null : const Icon(Icons.chevron_right))
+              : PopupMenuButton<String>(
+                  enabled: onEdit != null,
+                  tooltip: 'Edit $label',
+                  onSelected: onEdit,
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'wide',
+                      child: Text('Label as wide view'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'close',
+                      child: Text('Label as close-up'),
+                    ),
+                    PopupMenuItem(
+                      value: excluded ? 'include' : 'exclude',
+                      child: Text(
+                        excluded
+                            ? 'Include again'
+                            : 'Exclude from this receipt',
+                      ),
+                    ),
+                    if (segmentNumber! > 1)
+                      const PopupMenuItem(
+                        value: 'split',
+                        child: Text('Start another receipt here'),
+                      ),
+                  ],
+                ),
           onTap: image == null
               ? null
               : () => Navigator.of(context).push<void>(

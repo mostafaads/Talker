@@ -419,6 +419,24 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("RECEIPTS", "Could not read the inbox", null) }
                         }
                     }
+                    "editReceiptSessionPhoto" -> {
+                        if (takingPhoto || importingPhoto) {
+                            result.error("RECEIPTS", "Wait for the current photo to finish saving", null)
+                        } else receiptWorker.execute {
+                            try {
+                                val session = receipts.editSessionPhoto(
+                                    checkNotNull(call.argument<String>("id")),
+                                    checkNotNull(call.argument<String>("action")),
+                                )
+                                runOnUiThread {
+                                    if (captureSession == session) stopCaptureSession(showOff = true)
+                                    result.success(null)
+                                }
+                            } catch (_: Exception) {
+                                runOnUiThread { result.error("RECEIPTS", "Could not save the session edit", null) }
+                            }
+                        }
+                    }
                     "chooseUsbDesktopIdentity" -> {
                         try {
                             check(pendingUsbIdentity == null)

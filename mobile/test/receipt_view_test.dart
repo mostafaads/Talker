@@ -183,4 +183,79 @@ void main() {
     expect(stops, [true, false]);
     expect(find.text('Talker off'), findsNothing);
   });
+
+  testWidgets('edits a view and excludes, restores and splits saved photos', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final actions = <String>[];
+    String? role;
+    var excluded = false;
+    var split = false;
+    Map<String, Object?> photo(int position) => {
+      'id': 'synthetic-$position',
+      'path': null,
+      'receivedAt': 1796028832000 + position,
+      'bytes': 100,
+      'captureKind': 'camera_photo',
+      'sessionId': position == 2 && split ? 'second-session' : 'first-session',
+      'segmentNumber': position,
+      'receiptView': position == 2 ? role : null,
+      'receiptExcluded': position == 2 && excluded,
+    };
+    messenger.setMockMethodCallHandler(receiptChannel, (call) async {
+      switch (call.method) {
+        case 'list':
+          return [photo(2), photo(1)];
+        case 'pendingPhoto':
+          return false;
+        case 'captureSessionStatus':
+          return null;
+        case 'editReceiptSessionPhoto':
+          expect(call.arguments['id'], 'synthetic-2');
+          final action = call.arguments['action'] as String;
+          actions.add(action);
+          switch (action) {
+            case 'close':
+              role = 'close';
+            case 'exclude':
+              excluded = true;
+            case 'include':
+              excluded = false;
+            case 'split':
+              split = true;
+          }
+          return null;
+        default:
+          throw StateError(call.method);
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(receiptChannel, null));
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: ReceiptInboxView())),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> edit(String entry) async {
+      final menu = find.byTooltip('Edit Receipt photo 2');
+      await tester.ensureVisible(menu);
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry));
+      await tester.pumpAndSettle();
+    }
+
+    await edit('Label as close-up');
+    expect(find.textContaining('· Close-up'), findsOneWidget);
+    await edit('Exclude from this receipt');
+    expect(
+      find.textContaining('Excluded from receipt analysis'),
+      findsOneWidget,
+    );
+    await edit('Include again');
+    expect(find.textContaining('Excluded from receipt analysis'), findsNothing);
+    await edit('Start another receipt here');
+    expect(find.text('Receipt session · 1 photo'), findsNWidgets(2));
+    expect(actions, ['close', 'exclude', 'include', 'split']);
+  });
 }

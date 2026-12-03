@@ -290,6 +290,48 @@ internal class ReceiptInbox(private val context: Context) :
         mapOf("path" to file.absolutePath, "bytes" to rows.getLong(1), "sha256" to rows.getString(2))
     }
 
+    fun editSessionPhoto(id: String, action: String): String {
+        val db = readableDatabase
+        val filename = db.rawQuery("SELECT filename FROM receipt WHERE id = ?", arrayOf(id)).use {
+            check(it.moveToFirst())
+            it.getString(0)
+        }
+        val origin = checkNotNull(SESSION_PATH.matchEntire(filename)).groupValues[1]
+        val sidecar = ReceiptSessionEdits(File(sessions, origin))
+        val edits = sidecar.read()
+        val original = ReceiptSessionEdits.Photo(origin)
+        val selected = edits[id] ?: original
+        when (action) {
+            "wide", "close" -> edits[id] = selected.copy(view = action)
+            "exclude", "include" -> edits[id] = selected.copy(excluded = action == "exclude")
+            "split" -> {
+                val group = db.rawQuery(
+                    "SELECT id, filename FROM receipt WHERE filename LIKE ?",
+                    arrayOf("sessions/$origin/%"),
+                ).use { rows ->
+                    buildList {
+                        while (rows.moveToNext()) {
+                            val evidence = rows.getString(0)
+                            if ((edits[evidence] ?: original).group != selected.group) continue
+                            val position = checkNotNull(SESSION_PATH.matchEntire(rows.getString(1)))
+                                .groupValues[2].toInt()
+                            add(position to evidence)
+                        }
+                    }.sortedBy { it.first }
+                }
+                val start = group.indexOfFirst { it.second == id }
+                check(start > 0)
+                val nextGroup = UUID.randomUUID().toString()
+                for ((_, evidence) in group.drop(start)) {
+                    edits[evidence] = (edits[evidence] ?: original).copy(group = nextGroup)
+                }
+            }
+            else -> error("Unsupported session edit")
+        }
+        sidecar.save(edits)
+        return origin
+    }
+
     fun list(): List<Map<String, Any?>> {
         // A complete file may exist if Android stopped before the SQLite insert.
         val db = writableDatabase
@@ -307,6 +349,7 @@ internal class ReceiptInbox(private val context: Context) :
                 if (file.isFile && indexed.add(hash)) addRecord(db, file, hash, "camera_photo")
             }
         }
+        val review = mutableMapOf<String, Map<String, ReceiptSessionEdits.Photo>>()
         return db.rawQuery(
             "SELECT id, filename, received_at, size_bytes, capture_kind FROM receipt ORDER BY received_at DESC, id",
             null,
@@ -316,14 +359,21 @@ internal class ReceiptInbox(private val context: Context) :
                     val relative = rows.getString(1)
                     val file = receiptPath(relative)
                     val segment = SESSION_PATH.matchEntire(relative)?.groupValues
+                    val origin = segment?.get(1)
+                    val id = rows.getString(0)
+                    val edit = origin?.let {
+                        review.getOrPut(it) { ReceiptSessionEdits(File(sessions, it)).read() }[id]
+                    }
                     add(mapOf(
-                        "id" to rows.getString(0),
+                        "id" to id,
                         "path" to file.takeIf(File::isFile)?.absolutePath,
                         "receivedAt" to rows.getLong(2),
                         "bytes" to rows.getLong(3),
                         "captureKind" to rows.getString(4),
-                        "sessionId" to segment?.get(1),
+                        "sessionId" to (edit?.group ?: origin),
                         "segmentNumber" to segment?.get(2)?.toIntOrNull(),
+                        "receiptView" to edit?.view,
+                        "receiptExcluded" to (edit?.excluded == true),
                     ))
                 }
             }
