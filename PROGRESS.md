@@ -278,3 +278,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Read text now gives a local, advisory result. It checks a total together with cues such as a receipt heading, item prices, currency or payment labels. It handles Arabic and English labels and Arabic-Indic numbers. Ordinary or ambiguous text stays available for manual review.
 - Flutter analysis, all 44 tests and the Android debug APK passed. Synthetic tests covered a mixed-category receipt, an Arabic receipt, a checkout screenshot, a bank balance and ambiguous OCR. This action uses the current on-device OCR and leaves the original and the ledger alone.
+
+## Private camera capture sessions
+
+- The existing receipt camera stages successive shots in a private ordered folder and Review displays them as one group. The active chip can stop the session by tap or swipe. When a new receipt photo saves, the session stays active for two minutes.
+- Flutter analysis, all 45 tests and the normal Android debug build passed. The widget test checks photo ordering, stop and swipe dismissal. The camera widget, screenshot activation, editing and approved desktop delivery remain follow-up work.

@@ -10,6 +10,8 @@ void main() {
       switch (call.method) {
         case 'pendingPhoto':
           return false;
+        case 'captureSessionStatus':
+          return null;
         case 'list':
           return [
             {
@@ -63,6 +65,7 @@ void main() {
     messenger.setMockMethodCallHandler(receiptChannel, (call) async {
       if (call.method == 'list') return [];
       if (call.method == 'pendingPhoto') return false;
+      if (call.method == 'captureSessionStatus') return null;
       if (call.method == 'pickReceiptImage') {
         chosenKinds.add(call.arguments['captureKind'] as String);
       } else {
@@ -98,16 +101,18 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(
         receiptChannel,
-        (call) async => call.method == 'pendingPhoto'
-            ? true
-            : [
-                {
-                  'id': 'synthetic-review',
-                  'path': null,
-                  'receivedAt': 1796028832000,
-                  'bytes': 16384,
-                },
-              ],
+        (call) async => switch (call.method) {
+          'pendingPhoto' => true,
+          'captureSessionStatus' => null,
+          _ => [
+            {
+              'id': 'synthetic-review',
+              'path': null,
+              'receivedAt': 1796028832000,
+              'bytes': 16384,
+            },
+          ],
+        },
       );
       addTearDown(
         () => messenger.setMockMethodCallHandler(receiptChannel, null),
@@ -121,4 +126,61 @@ void main() {
       expect(find.text('Retry saved photo'), findsOneWidget);
     },
   );
+
+  testWidgets('groups and orders camera photos and stops incoming capture', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var active = true;
+    var showOff = false;
+    final stops = <bool>[];
+    Map<String, Object?> photo(int number) => {
+      'id': 'synthetic-$number',
+      'path': null,
+      'receivedAt': 1796028832000 + number,
+      'bytes': 100,
+      'captureKind': 'camera_photo',
+      'sessionId': 'synthetic-session',
+      'segmentNumber': number,
+    };
+    messenger.setMockMethodCallHandler(receiptChannel, (call) async {
+      switch (call.method) {
+        case 'list':
+          return [photo(2), photo(1)];
+        case 'pendingPhoto':
+          return false;
+        case 'captureSessionStatus':
+          return active || showOff
+              ? {'active': active, 'remainingMs': null}
+              : null;
+        case 'stopCaptureSession':
+          showOff = call.arguments['showOff'] as bool;
+          stops.add(showOff);
+          active = false;
+          return null;
+        default:
+          throw StateError(call.method);
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(receiptChannel, null));
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: ReceiptInboxView())),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Receipt session · 2 photos'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Receipt photo 1')).dy,
+      lessThan(tester.getTopLeft(find.text('Receipt photo 2')).dy),
+    );
+    expect(find.text('Take next receipt photo'), findsOneWidget);
+    await tester.tap(find.text('Talker active'));
+    await tester.pumpAndSettle();
+    expect(stops, [true]);
+    expect(find.text('Talker off'), findsOneWidget);
+    expect(find.text('Take receipt photo'), findsOneWidget);
+    await tester.drag(find.text('Talker off'), const Offset(500, 0));
+    await tester.pumpAndSettle();
+    expect(stops, [true, false]);
+    expect(find.text('Talker off'), findsNothing);
+  });
 }

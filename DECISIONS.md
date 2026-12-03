@@ -88,3 +88,8 @@
 
 - Pin the explicitly approved desktop identity to the frozen ledger bundle. Verify the ledger signature domain, every member ID, exact manifest and UTC verification time before saving the returned file in Android private storage.
 - Reverify the stored confirmation when Archive settings opens. Keep both protected bundle files and the ledger index through verification.
+
+## Private receipt capture sessions
+
+- Store session photos in the private receipt inbox under a stable session UUID and ordered filenames. Receipt IDs and SHA-256 deduplication continue to identify individual committed evidence. Keep the legacy receipt index readable and recover saved session files if Android stops before indexing.
+- Start the two-minute camera inactivity timer after the first successful new save. Reset it on subsequent new saves. Preserve previously saved images when the user stops. A deliberate camera request that returns after expiry can still be retried as an individual photo.

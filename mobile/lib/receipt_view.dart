@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -31,18 +32,67 @@ class ReceiptInboxView extends StatefulWidget {
 }
 
 class _ReceiptInboxViewState extends State<ReceiptInboxView> {
-  late Future<({List<Map<Object?, Object?>> items, bool photoWaiting})>
-  _pending = _load();
+  late var _pending = _load();
+  Timer? _captureTimer;
   bool _busy = false;
 
-  Future<({List<Map<Object?, Object?>> items, bool photoWaiting})>
+  Future<
+    ({
+      List<Map<Object?, Object?>> items,
+      bool photoWaiting,
+      bool? captureActive,
+    })
+  >
   _load() async {
     final items = (await receiptChannel.invokeListMethod<Map<Object?, Object?>>(
       'list',
     ))!;
     final photoWaiting =
         await receiptChannel.invokeMethod<bool>('pendingPhoto') ?? false;
-    return (items: items, photoWaiting: photoWaiting);
+    final session = await receiptChannel.invokeMapMethod<String, Object?>(
+      'captureSessionStatus',
+    );
+    if (mounted) {
+      _captureTimer?.cancel();
+      final remaining = session?['remainingMs'] as int?;
+      if (remaining != null && remaining > 0) {
+        _captureTimer = Timer(Duration(milliseconds: remaining), _reload);
+      }
+    }
+    return (
+      items: items,
+      photoWaiting: photoWaiting,
+      captureActive: session?['active'] as bool?,
+    );
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    final next = _load();
+    setState(() {
+      _pending = next;
+    });
+  }
+
+  @override
+  void dispose() {
+    _captureTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _stopCapture({required bool showOff}) async {
+    try {
+      await receiptChannel.invokeMethod<void>('stopCaptureSession', {
+        'showOff': showOff,
+      });
+      _reload();
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not stop the receipt session')),
+        );
+      }
+    }
   }
 
   Future<void> _cameraAction(bool retry) async {
@@ -52,6 +102,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
       await receiptChannel.invokeMethod<void>(
         retry ? 'retryPhoto' : 'takePhoto',
       );
+      _reload();
     } on PlatformException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -111,12 +162,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
         if (snapshot.hasError) {
           return Center(
             child: OutlinedButton(
-              onPressed: () {
-                final next = _load();
-                setState(() {
-                  _pending = next;
-                });
-              },
+              onPressed: _reload,
               child: const Text('Retry loading receipt review'),
             ),
           );
@@ -125,7 +171,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
         if (inbox == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        final items = inbox.items;
+        final items = _captureOrder(inbox.items);
+        final captureActive = inbox.captureActive;
         final text = Theme.of(context).textTheme;
         return CustomScrollView(
           slivers: [
@@ -136,6 +183,32 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Receipt review', style: text.headlineMedium),
+                    if (captureActive != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Dismissible(
+                          key: ValueKey(captureActive),
+                          direction: DismissDirection.startToEnd,
+                          confirmDismiss: (_) async {
+                            await _stopCapture(showOff: false);
+                            return false;
+                          },
+                          child: ActionChip(
+                            avatar: Icon(
+                              captureActive ? Icons.check : Icons.stop_outlined,
+                              color: captureActive
+                                  ? Colors.green.shade700
+                                  : Colors.red.shade700,
+                            ),
+                            label: Text(
+                              captureActive ? 'Talker active' : 'Talker off',
+                            ),
+                            onPressed: captureActive
+                                ? () => _stopCapture(showOff: true)
+                                : null,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
@@ -151,6 +224,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                         label: Text(
                           inbox.photoWaiting
                               ? 'Retry saved photo'
+                              : captureActive == true
+                              ? 'Take next receipt photo'
                               : 'Take receipt photo',
                         ),
                       ),
@@ -213,21 +288,41 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverList.builder(
                 itemCount: items.length,
-                itemBuilder: (context, index) => _ReceiptTile(
-                  key: ValueKey(items[index]['id']),
-                  id: items[index]['id'] as String,
-                  path: items[index]['path'] as String?,
-                  backupEndpoint: widget.backupEndpoint,
-                  backupToken: widget.backupToken,
-                  expenses: widget.expenses,
-                  syncApprovals: widget.syncApprovals,
-                  received: DateTime.fromMillisecondsSinceEpoch(
-                    items[index]['receivedAt'] as int,
-                    isUtc: true,
-                  ),
-                  bytes: items[index]['bytes'] as int,
-                  captureKind: items[index]['captureKind'] as String?,
-                ),
+                itemBuilder: (context, index) {
+                  final row = items[index];
+                  final item = row.item;
+                  return Column(
+                    key: ValueKey(item['id']),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (row.sessionCount case final count?)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            count == 1
+                                ? 'Receipt session · 1 photo'
+                                : 'Receipt session · $count photos',
+                            style: text.titleSmall,
+                          ),
+                        ),
+                      _ReceiptTile(
+                        id: item['id'] as String,
+                        path: item['path'] as String?,
+                        backupEndpoint: widget.backupEndpoint,
+                        backupToken: widget.backupToken,
+                        expenses: widget.expenses,
+                        syncApprovals: widget.syncApprovals,
+                        received: DateTime.fromMillisecondsSinceEpoch(
+                          item['receivedAt'] as int,
+                          isUtc: true,
+                        ),
+                        bytes: item['bytes'] as int,
+                        captureKind: item['captureKind'] as String?,
+                        segmentNumber: item['segmentNumber'] as int?,
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -237,14 +332,44 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
   }
 }
 
+List<({Map<Object?, Object?> item, int? sessionCount})> _captureOrder(
+  List<Map<Object?, Object?>> items,
+) {
+  final sessions = <String, List<Map<Object?, Object?>>>{};
+  for (final item in items) {
+    if (item['sessionId'] case final String id) {
+      (sessions[id] ??= []).add(item);
+    }
+  }
+  final rows = <({Map<Object?, Object?> item, int? sessionCount})>[];
+  for (final item in items) {
+    final id = item['sessionId'] as String?;
+    if (id == null) {
+      rows.add((item: item, sessionCount: null));
+    } else if (sessions.remove(id) case final group?) {
+      group.sort(
+        (a, b) =>
+            (a['segmentNumber'] as int).compareTo(b['segmentNumber'] as int),
+      );
+      for (var index = 0; index < group.length; index++) {
+        rows.add((
+          item: group[index],
+          sessionCount: index == 0 ? group.length : null,
+        ));
+      }
+    }
+  }
+  return rows;
+}
+
 class _ReceiptTile extends StatelessWidget {
   const _ReceiptTile({
-    super.key,
     required this.id,
     required this.path,
     required this.received,
     required this.bytes,
     required this.captureKind,
+    required this.segmentNumber,
     required this.backupEndpoint,
     required this.backupToken,
     required this.expenses,
@@ -255,6 +380,7 @@ class _ReceiptTile extends StatelessWidget {
   final DateTime received;
   final int bytes;
   final String? captureKind;
+  final int? segmentNumber;
   final Uri? backupEndpoint;
   final String backupToken;
   final List<LedgerEntry> expenses;
@@ -268,6 +394,8 @@ class _ReceiptTile extends StatelessWidget {
     ).formatShortDate(cairoDay(received));
     final size = (bytes / 1024).ceil();
     final label = switch (captureKind) {
+      'camera_photo' when segmentNumber != null =>
+        'Receipt photo $segmentNumber',
       'camera_photo' => 'Camera photo',
       'screenshot' => 'Screenshot',
       _ => 'Shared image',

@@ -3,6 +3,8 @@
 ## Current laptop assignment
 
 - [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
+- [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
+- [ ] Add the continuous camera widget, session editing and approved handoff, and then connect opted-in screenshot sessions to the same model. [Desktop analysis](https://github.com/mostafaads/Talker/issues/91)
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
