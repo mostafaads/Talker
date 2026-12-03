@@ -289,3 +289,4 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Each session photo has an edit menu with wide view, close-up, exclude or include again, and starting a new receipt at any later photo. Review shows the edited groups in capture order. Local changes preserve all image originals and leave the ledger alone.
 - Flutter analysis, all 46 Flutter tests, and the normal and isolated Android debug builds passed. Flutter coverage exercises labeling, exclusion, restoration and splitting. Explicitly approved OCR analysis and category allocation are separate follow-up work.
+- On the isolated Galaxy S9, labeled a wide view and close-up, excluded and restored a synthetic photo, and split the last photo into another receipt. The edits survived a restart and the three original photos stayed byte-identical. The regular app returned to the foreground with USB stay-awake.
