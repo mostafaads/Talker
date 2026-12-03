@@ -1,0 +1,2 @@
+XlsxWriter==3.2.9
+tzdata==2026.2

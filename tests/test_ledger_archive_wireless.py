@@ -1,0 +1,168 @@
+from contextlib import contextmanager
+from hashlib import sha256
+import http.client
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+from queue import Queue
+import socket
+import subprocess
+import sys
+from threading import Thread
+import unittest
+from uuid import uuid4
+
+from desktop.archive import EvidenceArchive, Manifest
+from desktop.ledger_archive_restore import recover_bundle
+from test_ledger_archive import LedgerArchiveFixture
+
+
+WIRE = json.loads((Path(__file__).with_name("fixtures") / "ledger_archive_wireless.json").read_text(encoding="utf-8"))
+TOKEN = "synthetic-ledger-upload-token-12345678"
+PHOTO_ROOT = "/v1/archive/transfers"
+
+
+class LedgerArchiveWirelessTest(LedgerArchiveFixture, unittest.TestCase):
+    @contextmanager
+    def running(self, wireless=True):
+        command = [
+            sys.executable, "-m", "desktop.server", "--host", "127.0.0.1", "--port", "0",
+            "--db", str(self.ledger), "--receipt-db", str(self.receipts),
+            "--archive-db", str(self.root / "photo.sqlite3"),
+        ]
+        if wireless:
+            command += ["--ledger-archive-db", str(self.archive)]
+        env = {**os.environ, "TALKER_TOKEN": TOKEN}
+        with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as server:
+            try:
+                startup = Queue(maxsize=1)
+                Thread(target=lambda: startup.put(server.stdout.readline().strip()), daemon=True).start()
+                ready = startup.get(timeout=15)
+                self.assertTrue(ready.startswith("Talker listening on 127.0.0.1:"), ready)
+                yield int(ready.rsplit(":", 1)[1])
+            finally:
+                if server.poll() is None:
+                    server.terminate()
+                    server.wait(timeout=10)
+
+    def send(self, port, method, route, body=None, authenticated=True):
+        headers = {"Authorization": "Bearer " + TOKEN} if authenticated else {}
+        if isinstance(body, dict):
+            headers["Content-Type"] = "application/json"
+            body = json.dumps(body).encode()
+        elif body is not None:
+            headers["Content-Type"] = "application/octet-stream"
+        client = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            client.request(method, route, body, headers)
+            result = client.getresponse()
+            data = result.read()
+            if result.getheader("Content-Type") == "application/json":
+                data = json.loads(data)
+            return result.status, data
+        finally:
+            client.close()
+
+    def interrupted_write(self, port, route, total, partial):
+        client = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        try:
+            client.putrequest("PATCH", route)
+            client.putheader("Authorization", "Bearer " + TOKEN)
+            client.putheader("Content-Type", "application/octet-stream")
+            client.putheader("Content-Length", str(total))
+            client.endheaders(partial)
+            client.sock.shutdown(socket.SHUT_WR)
+            result = client.getresponse()
+            return result.status, json.loads(result.read())
+        finally:
+            client.close()
+
+    def test_partial_request_restart_retry_and_durable_receipt(self):
+        root = WIRE["root"]
+        transfer = f"{root}/{self.manifest['transfer_id']}"
+        checkpoint = WIRE["checkpoint"]
+        first, second = self.payload[:checkpoint], self.payload[checkpoint:]
+        with self.running() as port:
+            self.assertEqual(self.send(port, "POST", root, self.manifest, False)[0], 401)
+            self.assertEqual(self.send(port, "POST", root, self.manifest), (201, WIRE["registered"]))
+            self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", first),
+                             (200, WIRE["first_chunk_committed"]))
+            self.assertEqual(self.interrupted_write(port, transfer + f"?offset={checkpoint}", len(second), second[:20]),
+                             (400, {"error": "archive_invalid_length"}))
+        with self.running() as port:
+            self.assertEqual(self.send(port, "GET", transfer), (200, WIRE["first_chunk_committed"]))
+            status_command = [
+                sys.executable, "-m", "desktop.archive_status",
+                "--receipt-archive-db", str(self.root / "photo.sqlite3"),
+                "--ledger-archive-db", str(self.archive),
+            ]
+            status = json.loads(subprocess.check_output(status_command, text=True, timeout=20))
+            self.assertEqual(status["ledger"], {"available": True, "transfers": [{
+                "transfer_id": self.manifest["transfer_id"], "bytes_received": checkpoint,
+                "bytes_total": len(self.payload), "state": "incomplete", "verified_at": None,
+            }]})
+            self.assertEqual(status["receipt"], {"available": True, "transfers": []})
+            self.assertEqual(self.send(port, "POST", root, self.manifest), (200, WIRE["first_chunk_committed"]))
+            self.assertEqual(self.send(port, "POST", transfer + "/finish"), (409, WIRE["offset_conflict"]))
+            self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", first),
+                             (200, WIRE["first_chunk_committed"]))
+            self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", b"?" * len(first)),
+                             (409, WIRE["offset_conflict"]))
+            self.assertEqual(self.send(port, "PATCH", transfer + f"?offset={checkpoint}", second),
+                             (200, {"next_offset": len(self.payload), "receipt": None}))
+            code, completed = self.send(port, "POST", transfer + "/finish")
+            self.assertEqual(code, 200)
+            self.assertEqual(completed["receipt"]["manifest"], WIRE["verified"]["receipt"]["manifest"])
+            self.assertEqual(completed["next_offset"], WIRE["verified"]["next_offset"])
+        with self.running() as port:
+            self.assertEqual(self.send(port, "POST", transfer + "/finish"), (200, completed))
+            self.assertEqual(self.send(port, "GET", transfer), (200, completed))
+            self.assertEqual(self.send(port, "GET", transfer + "/restore")[0], 404)
+            status = json.loads(subprocess.check_output(status_command, text=True, timeout=20))
+            self.assertEqual(status["ledger"]["transfers"][0]["state"], "verified")
+            self.assertEqual(status["ledger"]["transfers"][0]["verified_at"], completed["receipt"]["verified_at"])
+        evidence = b"synthetic payload"
+        photo_store = self.root / "photo.sqlite3"
+        manifest = Manifest(str(uuid4()), self.first["evidence_ids"][0], len(evidence), sha256(evidence).hexdigest())
+        EvidenceArchive(photo_store).import_complete(manifest, BytesIO(evidence))
+        destination = self.root / "restored"
+        self.assertEqual(recover_bundle(self.manifest["transfer_id"], self.ledger, self.receipts,
+                                        self.archive, destination, evidence_archive_db=photo_store), 1)
+        self.assertEqual((destination / "ledger-bundle.json").read_bytes(), self.payload)
+        self.assertEqual((destination / "evidence" / (manifest.evidence_id + ".bin")).read_bytes(), evidence)
+
+    def test_invalid_hash_and_changed_canonical_bundle_do_not_get_receipts(self):
+        root = WIRE["root"]
+        with self.running() as port:
+            transfer = f"{root}/{self.manifest['transfer_id']}"
+            self.assertEqual(self.send(port, "POST", root, self.manifest)[0], 201)
+            wrong = self.payload[:-1] + b" "
+            self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", wrong)[0], 200)
+            self.assertEqual(self.send(port, "POST", transfer + "/finish"), (422, WIRE["verification_failure"]))
+            self.first["amount_minor"] += 1
+            self.manifest.update(transfer_id="e69d6329-87c0-4759-8057-c0f0e7a4665e",
+                                 evidence_id="bfeddb67-f093-48eb-ad51-dbfcd70a2456")
+            self.bundle["bundle_id"] = self.manifest["evidence_id"]
+            changed = self.stage(self.bundle)
+            transfer = f"{root}/{self.manifest['transfer_id']}"
+            self.assertEqual(self.send(port, "POST", root, self.manifest)[0], 201)
+            self.assertEqual(self.send(port, "PATCH", transfer + "?offset=0", changed)[0], 200)
+            self.assertEqual(self.send(port, "POST", transfer + "/finish"), (422, WIRE["verification_failure"]))
+            self.assertEqual(self.send(port, "GET", transfer), (200, {"next_offset": len(changed), "receipt": None}))
+
+    def test_photo_route_is_independent_and_wireless_is_opt_in(self):
+        root = WIRE["root"]
+        photo = f"{PHOTO_ROOT}/{self.manifest['transfer_id']}"
+        ledger = f"{root}/{self.manifest['transfer_id']}"
+        with self.running(wireless=False) as port:
+            self.assertEqual(self.send(port, "POST", root, self.manifest)[0], 404)
+        with self.running() as port:
+            self.assertEqual(self.send(port, "POST", root, dict(self.manifest, byte_count=4 * 1024 * 1024 + 1)),
+                             (413, {"error": "archive_bundle_too_large"}))
+            self.assertEqual(self.send(port, "POST", PHOTO_ROOT, self.manifest)[0], 201)
+            self.assertEqual(self.send(port, "PATCH", photo + "?offset=0", self.payload)[0], 200)
+            self.assertEqual(self.send(port, "POST", photo + "/finish")[0], 200)
+            self.assertEqual(self.send(port, "GET", photo + "/restore"), (200, self.payload))
+            self.assertEqual(self.send(port, "GET", ledger)[0], 404)
+            self.assertEqual(self.send(port, "POST", root, self.manifest), (201, WIRE["registered"]))
