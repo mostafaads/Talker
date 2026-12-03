@@ -71,7 +71,7 @@ Use [the pipeline acceptance cases](PIPELINE.md#acceptance-cases-for-both-machin
 
 ## Receipt capture and multi-photo review
 
-- **Laptop** · Build a home-screen widget with one row and two buttons. **Talker** opens the app and **Camera** launches receipt capture directly. Keep **Take receipt photo** in the app.
+- **Laptop** · The [two-button home-screen widget](https://github.com/mostafaads/Talker/pull/98) passed both one-tap launch paths on the S9. The continuous capture screen and session-analysis approval flow are next.
 - **Desktop** · After [the approved split server slice](https://github.com/mostafaads/Talker/issues/94), [suggest wide and close views automatically](https://github.com/mostafaads/Talker/issues/97) and flag ambiguity. Phone labels are optional overrides.
 
 
