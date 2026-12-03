@@ -1,0 +1,111 @@
+from contextlib import closing
+from copy import deepcopy
+import http.client
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from uuid import UUID, uuid4
+
+from desktop.server import connect, ingest, migrate
+from test_receipt_http import TOKEN, running, send
+
+
+FIXTURES = Path(__file__).with_name("fixtures")
+FIXTURE = json.loads((FIXTURES / "receipt_spending_splits.json").read_text(encoding="utf-8"))
+APPROVAL = next(step["request"]["body"] for step in json.loads(
+    (FIXTURES / "receipt_http.json").read_text(encoding="utf-8")
+)["steps"] if step.get("request", {}).get("path") == "/v1/receipt-candidates"
+    and step.get("response", {}).get("status") == 201)
+
+
+class ReceiptSpendingSplitsTest(unittest.TestCase):
+    def setUp(self):
+        work = TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        self.ledger, self.receipts = root / "ledger.sqlite3", root / "receipts.sqlite3"
+        self.expense = FIXTURE["expense"]
+        self.request = FIXTURE["request"]
+        self.decision = FIXTURE["decision_id"]
+        self.lookup = "/v1/receipt-spending-splits/" + self.expense["transaction_id"]
+        migrate(self.ledger)
+        with patch("desktop.server.uuid4", return_value=UUID(self.expense["transaction_id"])):
+            self.seed_expense(self.expense)
+        for row in FIXTURE["summary"]["unsplit_expenses"]:
+            self.seed_expense(row)
+
+    def seed_expense(self, row):
+        ingest(self.ledger, {
+            "event_id": str(uuid4()), "type": "manual_cash", "merchant": "Synthetic expense",
+            "occurred_at": "2026-12-03T10:00:00Z", "time_zone": "Africa/Cairo",
+            **{key: row[key] for key in ("category_id", "currency", "amount_minor")},
+        })
+
+    def link_receipt(self, port):
+        approval = deepcopy(APPROVAL)
+        approval["candidate"]["evidence_id"] = self.expense["evidence_id"]
+        self.assertEqual(send(port, {"method": "POST", "path": "/v1/receipt-candidates", "body": approval})["status"], 201)
+        linked = send(port, {"method": "POST", "path": "/v1/receipt-decisions", "body": {
+            "decision_id": str(uuid4()), "evidence_id": self.expense["evidence_id"],
+            "transaction_id": self.expense["transaction_id"], "action": "link_existing",
+            "decided_at": "2026-12-03T11:00:00Z",
+        }})
+        self.assertEqual(linked["status"], 201)
+
+    def submit(self, port, body, decision=None):
+        result = send(port, {"method": "PUT", "path": "/v1/receipt-split-decisions/" + (decision or self.decision),
+                             "body": body})
+        return result["status"], result["body"]
+
+    def read(self, port, authenticated=True):
+        with closing(http.client.HTTPConnection("127.0.0.1", port, timeout=10)) as client:
+            client.request("GET", self.lookup, headers={"Authorization": "Bearer " + TOKEN} if authenticated else {})
+            response = client.getresponse()
+            return response.status, json.loads(response.read())
+
+    def test_approval_replay_and_lookup_keep_the_total_once(self):
+        with closing(connect(self.ledger)) as db:
+            original = db.execute("SELECT * FROM transactions ORDER BY transaction_id").fetchall()
+        approved = FIXTURE["success_response"]
+        with running(self.ledger, self.receipts) as port:
+            self.assertEqual(self.read(port, False), (401, {"error": "unauthorized"}))
+            self.assertEqual(self.read(port), (404, {"error": "receipt_split_not_found"}))
+            self.link_receipt(port)
+            self.assertEqual(self.submit(port, self.request), (201, approved))
+            self.assertEqual(self.read(port), (200, approved))
+        with running(self.ledger, self.receipts) as port:
+            self.assertEqual(self.submit(port, self.request), (200, approved))
+            cases = FIXTURE["cases"]
+            change = cases["changed_replay"]
+            self.assertEqual(self.submit(port, self.request | change["replace"]),
+                             (change["status"], {"error": change["error"]}))
+            second = cases["second_decision"]
+            self.assertEqual(self.submit(port, self.request, second["decision_id"]),
+                             (second["status"], {"error": second["error"]}))
+        with closing(connect(self.ledger)) as db:
+            self.assertEqual(db.execute("SELECT * FROM transactions ORDER BY transaction_id").fetchall(), original)
+            summary = {}
+            for currency, category, amount in db.execute(
+                "SELECT currency, category_id, sum(amount_minor) FROM expense_category_contributions GROUP BY 1, 2"
+            ):
+                summary.setdefault(currency, {})[category] = amount
+            self.assertEqual(summary, FIXTURE["summary"]["expected_minor_by_currency_and_category"])
+            self.assertEqual({currency: sum(groups.values()) for currency, groups in summary.items()},
+                             FIXTURE["summary"]["expected_total_minor_by_currency"])
+
+    def test_invalid_approval_target_currency_and_sum_create_no_split(self):
+        with running(self.ledger, self.receipts) as port:
+            self.assertEqual(self.submit(port, self.request), (404, {"error": "receipt_split_target_missing"}))
+            self.link_receipt(port)
+            self.assertEqual(self.submit(port, self.request | {"approved": False}),
+                             (400, {"error": "receipt_split_invalid"}))
+            for name in ("invalid_currency", "invalid_sum"):
+                case = FIXTURE["cases"][name]
+                self.assertEqual(self.submit(port, self.request | case["replace"]),
+                                 (case["status"], {"error": case["error"]}))
+            self.assertEqual(self.read(port), (404, {"error": "receipt_split_not_found"}))
+        with closing(connect(self.ledger)) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM receipt_split_decisions").fetchone(), (0,))
+            self.assertEqual(db.execute("SELECT count(*) FROM receipt_split_allocations").fetchone(), (0,))

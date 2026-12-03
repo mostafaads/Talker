@@ -1,0 +1,67 @@
+{
+  "decision_id": "725e4298-ff85-4f78-9212-146afa014e22",
+  "expense": {
+    "transaction_id": "3def8d24-ecd9-44e9-a09d-3fce4ad94b9c",
+    "evidence_id": "2ed6d5eb-4e40-4959-9f0e-959a6b7596ba",
+    "kind": "expense",
+    "status": "confirmed",
+    "cairo_date": "2026-12-03",
+    "category_id": "uncategorized",
+    "currency": "EGP",
+    "amount_minor": 4246
+  },
+  "request": {
+    "approved": true,
+    "transaction_id": "3def8d24-ecd9-44e9-a09d-3fce4ad94b9c",
+    "evidence_id": "2ed6d5eb-4e40-4959-9f0e-959a6b7596ba",
+    "currency": "EGP",
+    "allocations": [
+      {"category_id": "shopping", "subcategory_id": "household_supplies", "amount_minor": 2600},
+      {"category_id": "groceries", "subcategory_id": "sweets", "amount_minor": 1646}
+    ]
+  },
+  "cases": {
+    "create": {"status": 201},
+    "exact_replay": {"status": 200},
+    "invalid_currency": {"replace": {"currency": "USD"}, "status": 422, "error": "receipt_split_currency_mismatch"},
+    "invalid_sum": {
+      "replace": {"allocations": [
+        {"category_id": "shopping", "subcategory_id": "household_supplies", "amount_minor": 2600},
+        {"category_id": "groceries", "subcategory_id": "sweets", "amount_minor": 1645}
+      ]},
+      "status": 422,
+      "error": "receipt_split_sum_mismatch"
+    },
+    "changed_replay": {
+      "replace": {"allocations": [
+        {"category_id": "shopping", "subcategory_id": "household_supplies", "amount_minor": 2599},
+        {"category_id": "groceries", "subcategory_id": "sweets", "amount_minor": 1647}
+      ]},
+      "status": 409,
+      "error": "receipt_split_conflict"
+    },
+    "second_decision": {"decision_id": "5999c576-8432-4f76-8c68-31612ba947f5", "status": 409, "error": "receipt_split_conflict"}
+  },
+  "success_response": {
+    "decision_id": "725e4298-ff85-4f78-9212-146afa014e22",
+    "transaction_id": "3def8d24-ecd9-44e9-a09d-3fce4ad94b9c",
+    "evidence_id": "2ed6d5eb-4e40-4959-9f0e-959a6b7596ba",
+    "currency": "EGP",
+    "expense_total_minor": 4246,
+    "allocations": [
+      {"category_id": "shopping", "subcategory_id": "household_supplies", "amount_minor": 2600},
+      {"category_id": "groceries", "subcategory_id": "sweets", "amount_minor": 1646}
+    ]
+  },
+  "summary": {
+    "unsplit_expenses": [
+      {"currency": "EGP", "category_id": "groceries", "amount_minor": 500},
+      {"currency": "USD", "category_id": "groceries", "amount_minor": 1000}
+    ],
+    "expected_minor_by_currency_and_category": {
+      "EGP": {"groceries": 2146, "shopping": 2600},
+      "USD": {"groceries": 1000}
+    },
+    "expected_total_minor_by_currency": {"EGP": 4746, "USD": 1000}
+  }
+}

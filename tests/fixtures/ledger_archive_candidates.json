@@ -1,0 +1,34 @@
+{
+  "request": {
+    "transaction_ids": [
+      "8fa32b24-a0dc-4562-b5e5-76b77cbefd1d",
+      "6baf8223-2476-4533-8476-8351500451bf"
+    ]
+  },
+  "bank_evidence_id": "9738befc-3b91-4381-971c-caee4d441d4d",
+  "response": {
+    "records": [
+      {
+        "transaction_id": "6baf8223-2476-4533-8476-8351500451bf",
+        "event_id": "349ba190-8a84-4cb0-bd72-97d4970c2d5e",
+        "kind": "expense",
+        "amount_minor": 2375,
+        "currency": "EGP",
+        "cairo_date": "2026-07-24",
+        "evidence_ids": [
+          "4d9fc4a0-0eb1-4a9c-aa21-ca0980b53ddb",
+          "9738befc-3b91-4381-971c-caee4d441d4d"
+        ]
+      },
+      {
+        "transaction_id": "8fa32b24-a0dc-4562-b5e5-76b77cbefd1d",
+        "event_id": "2caa2915-b1a1-4780-ba62-2a70095d0446",
+        "kind": "income",
+        "amount_minor": 8125,
+        "currency": "USD",
+        "cairo_date": "2026-07-24",
+        "evidence_ids": []
+      }
+    ]
+  }
+}
