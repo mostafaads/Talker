@@ -22,6 +22,19 @@
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-wireless`. [Resume wireless ledger archive uploads](https://github.com/mostafaads/Talker/issues/68) with canonical verification before receipt.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-archive-restore`. [Recover a verified ledger archive](https://github.com/mostafaads/Talker/issues/66) into a fresh local folder.
 
+## Current laptop assignment
+
+- [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
+- [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
+- [x] Label wide and close views, exclude and restore photos, and split a second receipt within the local session review.
+- [x] Add the Android home-screen widget with separate Talker and Camera buttons. Keep the in-app camera button.
+- [x] Preview and explicitly approve redacted local receipt text before running [desktop analysis](https://github.com/mostafaads/Talker/pull/99). Show the draft and uncertain view suggestions without posting a purchase.
+- [x] Verify that privately stored approved receipt text can be resent explicitly after an outage or restart. @mostafaads · `feature/mobile-receipt-analysis-retry`
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-camera-preview`. Verified ordered shots, explicit stop, inactivity timeout and completed-photo retry with synthetic images on the Galaxy S9. [Camera preview PR #107](https://github.com/mostafaads/Talker/pull/107)
+- [x] **Second desktop** (@mostafaads) · Reviewed the receipt stack and published its proposed merge order, individual CI results and combined documentation conflicts. [Receipt stack review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424099449)
+- [ ] **Second desktop** (@mostafaads) · `codex/combined-receipt-stack-review`. Verify continuous capture from PR #107 on the Android 16 emulator. Prepare a review branch for the combined receipt stack, carry forward both machines' handoff records and run CI on the combined head. [Desktop assignment and emulator build command](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424266410)
+- [ ] Add opted-in screenshot sessions after confirming the supported Android capture and consent flow.
+
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
 ## Ready for the desktop
@@ -52,6 +65,8 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [ ] Add CSV, JSON and XLSX exports with stable evidence links.
 - [x] Publish the shared receipt-candidate contract and synthetic OCR examples. @mostafaads · `feature/desktop-receipt-pipeline`
 - [x] Normalize synthetic OCR, persist exact-image replay and publish confirmed evidence link decisions. @mostafaads · `feature/desktop-receipt-pipeline`
+- [x] Show a local receipt screening result when the owner chooses Read text. `feature/mobile-receipt-local-triage`
+- [ ] Add opt-in screenshot and camera capture screening, local corrections and an explicit desktop analysis request. [Desktop item analysis](https://github.com/mostafaads/Talker/issues/84)
 
 ## Milestone 4 · Reconciliation and archival
 
@@ -61,6 +76,11 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
+- [x] Support the dedicated ledger archive upload route in the Android transfer client. [Desktop wire contract](https://github.com/mostafaads/Talker/blob/8556949/LEDGER_ARCHIVE_WIRELESS.md)
+- [x] Prepare older confirmed ledger rows with complete desktop evidence, preserve a protected bundle and make a copy in a user-selected USB folder. `feature/mobile-ledger-archive-staging`
+- [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
+- [x] Verify and retain the returned ledger-specific signature on the phone. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
+- [ ] Define which protected ledger copies may be cleared after confirmation. Keep ledger history and evidence references readable on the phone.
 
 ## Desktop cash-flow handoff
 
@@ -135,3 +155,16 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - Search amounts in integer minor units within the receipt currency. Exclude a candidate larger than the magnitude of the difference only for a same-direction search with no offsetting adjustments. Keep multiple possible explanations and unresolved differences available for review.
 - Preserve the original ISO currency per receipt and posted amount. Keep EGP, USD and EUR separate in totals. Treat a bare dollar sign or conflicting OCR currency as unresolved. A secondary currency display on a receipt must not create a second expense.
 - Add synthetic cases for distinct identical scans, one row seen in two shots, wide/close pairing, a USD 10 remainder explained by one 10 or two 5s, a larger rejected candidate, and separate EGP/USD/EUR receipts.
+
+## Receipt analysis integration handoff
+
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-analysis`. Verify redaction and draft decoding against the combined Windows receipt review service with synthetic input.
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-analysis-retry`. Verified the full approved-text flow on the isolated Galaxy S9 against desktop commit `a9c221f`.
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-analysis-retry`. Built and installed the isolated APK. Verified that approved text survives force-stop, waits for an explicit resend and clears after the draft arrives.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-review-integration` (`d0f78dc`, PR #101). Combine automatic receipt views and approved spending splits. See `RECEIPT_SPENDING_SPLITS.md` and the branch's `PROGRESS.md`.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning` (`a9c221f`, issue #102). Implement reversible learning. See `RECEIPT_ITEM_LEARNING.md`, `tests/fixtures/receipt_item_learning.json`, and the branch's `PROGRESS.md`.
+- [x] **Second desktop** (@mostafaads) · `codex/windows-bank-enrollment-socket-fix`. Reproduced the Windows bank-enrollment socket abort and published the fix and passing checks in [PR #105](https://github.com/mostafaads/Talker/pull/105). Review and merge are pending.
+- [x] **Second desktop** (@mostafaads) · Confirmed [PR #104](https://github.com/mostafaads/Talker/pull/104) at `a9c221f` for the S9 smoke and published the [synthetic loopback launch and expected fixture draft](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539).
+- [x] **Primary laptop** (@mostafaads) · Verified backend restart replay on `a9c221f`. The client discarded the first response body after HTTP 200, then resent the exact approved fixture after restarting the service. The expected draft returned and all receipt and ledger tables under test stayed empty.
+- [x] **Second desktop** (@mostafaads) · Published the existing `repeated_purchases` discarded-response result in the [backend smoke notes](https://github.com/mostafaads/Talker/blob/6027159/RECEIPT_SESSION_ANALYSIS.md#discarded-response-smoke). The S9 backend remains pinned to `a9c221f`.
+- [x] **Second desktop** (@mostafaads) · Built and retained a fallback debug APK from `0b9c0be`. The primary laptop also built the isolated APK and owns installation and physical testing. [Desktop build results](https://github.com/mostafaads/Talker/blob/6027159/PROGRESS.md#2026-12-04--desktop-results-for-the-android-receipt-retry-handoff)

@@ -1,24 +1,31 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_theme.dart';
+import 'archive_preferences_page.dart';
 import 'ledger.dart';
+import 'receipt_analysis_api.dart';
+import 'receipt_analysis_page.dart';
 import 'receipt_approval_page.dart';
 import 'receipt_backup_page.dart';
+import 'receipt_screening.dart';
 
 const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
 
 class ReceiptInboxView extends StatefulWidget {
   const ReceiptInboxView({
     super.key,
+    this.analysisEndpoint,
     this.backupEndpoint,
     this.backupToken = '',
     this.expenses = const [],
     this.syncApprovals,
   });
 
+  final Uri? analysisEndpoint;
   final Uri? backupEndpoint;
   final String backupToken;
   final List<LedgerEntry> expenses;
@@ -29,18 +36,127 @@ class ReceiptInboxView extends StatefulWidget {
 }
 
 class _ReceiptInboxViewState extends State<ReceiptInboxView> {
-  late Future<({List<Map<Object?, Object?>> items, bool photoWaiting})>
-  _pending = _load();
+  late var _pending = _load();
+  Timer? _captureTimer;
   bool _busy = false;
 
-  Future<({List<Map<Object?, Object?>> items, bool photoWaiting})>
+  Future<
+    ({
+      List<Map<Object?, Object?>> items,
+      bool photoWaiting,
+      bool? captureActive,
+    })
+  >
   _load() async {
     final items = (await receiptChannel.invokeListMethod<Map<Object?, Object?>>(
       'list',
     ))!;
     final photoWaiting =
         await receiptChannel.invokeMethod<bool>('pendingPhoto') ?? false;
-    return (items: items, photoWaiting: photoWaiting);
+    final session = await receiptChannel.invokeMapMethod<String, Object?>(
+      'captureSessionStatus',
+    );
+    if (mounted) {
+      _captureTimer?.cancel();
+      final remaining = session?['remainingMs'] as int?;
+      if (remaining != null && remaining > 0) {
+        _captureTimer = Timer(Duration(milliseconds: remaining), _reload);
+      }
+    }
+    return (
+      items: items,
+      photoWaiting: photoWaiting,
+      captureActive: session?['active'] as bool?,
+    );
+  }
+
+  void _reload() {
+    if (!mounted) return;
+    final next = _load();
+    setState(() {
+      _pending = next;
+    });
+  }
+
+  @override
+  void dispose() {
+    _captureTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _stopCapture({required bool showOff}) async {
+    try {
+      await receiptChannel.invokeMethod<void>('stopCaptureSession', {
+        'showOff': showOff,
+      });
+      _reload();
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not stop the receipt session')),
+        );
+      }
+    }
+  }
+
+  Future<void> _editPhoto(String id, String action) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await receiptChannel.invokeMethod<void>('editReceiptSessionPhoto', {
+        'id': id,
+        'action': action,
+      });
+      _reload();
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save the photo edit')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _reviewSessionText(String session, List<_CaptureRow> items) {
+    final selected = items
+        .where(
+          (row) =>
+              row.item['sessionId'] == session &&
+              row.item['receiptExcluded'] != true,
+        )
+        .toList();
+    if (selected.isEmpty ||
+        selected.length > ReceiptAnalysisApi.maxSegments ||
+        selected.any((row) => row.item['path'] == null)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Choose up to 12 included photos with local copies.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReceiptAnalysisPage(
+          channel: receiptChannel,
+          session: session,
+          source: selected.first.item['captureKind'] == 'screenshot'
+              ? 'screenshot'
+              : 'camera_photo',
+          photos: [
+            for (final row in selected)
+              (
+                id: row.item['id'] as String,
+                view: row.item['receiptView'] as String? ?? 'auto',
+              ),
+          ],
+          endpoint: widget.analysisEndpoint,
+          token: widget.backupToken,
+        ),
+      ),
+    );
   }
 
   Future<void> _cameraAction(bool retry) async {
@@ -50,10 +166,51 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
       await receiptChannel.invokeMethod<void>(
         retry ? 'retryPhoto' : 'takePhoto',
       );
+      _reload();
     } on PlatformException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not open the receipt camera')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _chooseImage() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final kind = await showModalBottomSheet<String>(
+        context: context,
+        builder: (context) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_outlined),
+                title: const Text('Receipt photo'),
+                onTap: () => Navigator.pop(context, 'camera_photo'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.screenshot_outlined),
+                title: const Text('Screenshot'),
+                onTap: () => Navigator.pop(context, 'screenshot'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (kind != null && mounted) {
+        await receiptChannel.invokeMethod<void>('pickReceiptImage', {
+          'captureKind': kind,
+        });
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the image picker')),
         );
       }
     } finally {
@@ -69,12 +226,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
         if (snapshot.hasError) {
           return Center(
             child: OutlinedButton(
-              onPressed: () {
-                final next = _load();
-                setState(() {
-                  _pending = next;
-                });
-              },
+              onPressed: _reload,
               child: const Text('Retry loading receipt review'),
             ),
           );
@@ -83,7 +235,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
         if (inbox == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        final items = inbox.items;
+        final items = _captureOrder(inbox.items);
+        final captureActive = inbox.captureActive;
         final text = Theme.of(context).textTheme;
         return CustomScrollView(
           slivers: [
@@ -94,6 +247,32 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Receipt review', style: text.headlineMedium),
+                    if (captureActive != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Dismissible(
+                          key: ValueKey(captureActive),
+                          direction: DismissDirection.startToEnd,
+                          confirmDismiss: (_) async {
+                            await _stopCapture(showOff: false);
+                            return false;
+                          },
+                          child: ActionChip(
+                            avatar: Icon(
+                              captureActive ? Icons.check : Icons.stop_outlined,
+                              color: captureActive
+                                  ? Colors.green.shade700
+                                  : Colors.red.shade700,
+                            ),
+                            label: Text(
+                              captureActive ? 'Talker active' : 'Talker off',
+                            ),
+                            onPressed: captureActive
+                                ? () => _stopCapture(showOff: true)
+                                : null,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     SizedBox(
                       width: double.infinity,
@@ -109,11 +288,39 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                         label: Text(
                           inbox.photoWaiting
                               ? 'Retry saved photo'
+                              : captureActive == true
+                              ? 'Take next receipt photo'
                               : 'Take receipt photo',
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _chooseImage,
+                        icon: const Icon(Icons.photo_library_outlined),
+                        label: const Text('Choose existing image'),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => ArchivePreferencesPage(
+                                    channel: receiptChannel,
+                                    origin: widget.backupEndpoint?.origin,
+                                    desktopToken: widget.backupToken,
+                                  ),
+                                ),
+                              ),
+                        child: const Text('Archive settings'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     if (items.isEmpty)
                       const TalkerPanel(
                         child: Row(
@@ -145,21 +352,62 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverList.builder(
                 itemCount: items.length,
-                itemBuilder: (context, index) => _ReceiptTile(
-                  key: ValueKey(items[index]['id']),
-                  id: items[index]['id'] as String,
-                  path: items[index]['path'] as String?,
-                  backupEndpoint: widget.backupEndpoint,
-                  backupToken: widget.backupToken,
-                  expenses: widget.expenses,
-                  syncApprovals: widget.syncApprovals,
-                  received: DateTime.fromMillisecondsSinceEpoch(
-                    items[index]['receivedAt'] as int,
-                    isUtc: true,
-                  ),
-                  bytes: items[index]['bytes'] as int,
-                  fromCamera: items[index]['captureKind'] == 'camera_photo',
-                ),
+                itemBuilder: (context, index) {
+                  final row = items[index];
+                  final item = row.item;
+                  return Column(
+                    key: ValueKey(item['id']),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (row.sessionCount case final count?)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                count == 1
+                                    ? 'Receipt session · 1 photo'
+                                    : 'Receipt session · $count photos',
+                                style: text.titleSmall,
+                              ),
+                            ),
+                            if (row.canReview)
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () => _reviewSessionText(
+                                        item['sessionId'] as String,
+                                        items,
+                                      ),
+                                child: const Text('Review text for desktop'),
+                              ),
+                          ],
+                        ),
+                      _ReceiptTile(
+                        id: item['id'] as String,
+                        path: item['path'] as String?,
+                        backupEndpoint: widget.backupEndpoint,
+                        backupToken: widget.backupToken,
+                        expenses: widget.expenses,
+                        syncApprovals: widget.syncApprovals,
+                        received: DateTime.fromMillisecondsSinceEpoch(
+                          item['receivedAt'] as int,
+                          isUtc: true,
+                        ),
+                        bytes: item['bytes'] as int,
+                        captureKind: item['captureKind'] as String?,
+                        segmentNumber: row.position,
+                        receiptView: item['receiptView'] as String?,
+                        excluded: item['receiptExcluded'] == true,
+                        onEdit: row.position == null || _busy
+                            ? null
+                            : (action) =>
+                                  _editPhoto(item['id'] as String, action),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -169,14 +417,64 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
   }
 }
 
+typedef _CaptureRow = ({
+  Map<Object?, Object?> item,
+  int? sessionCount,
+  int? position,
+  bool canReview,
+});
+
+List<_CaptureRow> _captureOrder(List<Map<Object?, Object?>> items) {
+  final sessions = <String, List<Map<Object?, Object?>>>{};
+  for (final item in items) {
+    if (item['sessionId'] case final String id) {
+      (sessions[id] ??= []).add(item);
+    }
+  }
+  final rows = <_CaptureRow>[];
+  for (final item in items) {
+    final id = item['sessionId'] as String?;
+    if (id == null) {
+      rows.add((
+        item: item,
+        sessionCount: null,
+        position: null,
+        canReview: false,
+      ));
+    } else if (sessions.remove(id) case final group?) {
+      group.sort(
+        (a, b) =>
+            (a['segmentNumber'] as int).compareTo(b['segmentNumber'] as int),
+      );
+      for (var index = 0; index < group.length; index++) {
+        rows.add((
+          item: group[index],
+          sessionCount: index == 0 ? group.length : null,
+          position: index + 1,
+          canReview:
+              index == 0 &&
+              group.any(
+                (item) =>
+                    item['path'] != null && item['receiptExcluded'] != true,
+              ),
+        ));
+      }
+    }
+  }
+  return rows;
+}
+
 class _ReceiptTile extends StatelessWidget {
   const _ReceiptTile({
-    super.key,
     required this.id,
     required this.path,
     required this.received,
     required this.bytes,
-    required this.fromCamera,
+    required this.captureKind,
+    required this.segmentNumber,
+    required this.receiptView,
+    required this.excluded,
+    required this.onEdit,
     required this.backupEndpoint,
     required this.backupToken,
     required this.expenses,
@@ -186,7 +484,11 @@ class _ReceiptTile extends StatelessWidget {
   final String? path;
   final DateTime received;
   final int bytes;
-  final bool fromCamera;
+  final String? captureKind;
+  final int? segmentNumber;
+  final String? receiptView;
+  final bool excluded;
+  final ValueChanged<String>? onEdit;
   final Uri? backupEndpoint;
   final String backupToken;
   final List<LedgerEntry> expenses;
@@ -199,7 +501,20 @@ class _ReceiptTile extends StatelessWidget {
       context,
     ).formatShortDate(cairoDay(received));
     final size = (bytes / 1024).ceil();
-    final label = fromCamera ? 'Camera photo' : 'Shared image';
+    final label = switch (captureKind) {
+      'camera_photo' when segmentNumber != null =>
+        'Receipt photo $segmentNumber',
+      'camera_photo' => 'Camera photo',
+      'screenshot' => 'Screenshot',
+      _ => 'Shared image',
+    };
+    final notes = [
+      date,
+      image == null ? 'Image unavailable' : '$size KB',
+      if (receiptView == 'wide') 'Wide view',
+      if (receiptView == 'close') 'Close-up',
+      if (excluded) 'Excluded from receipt analysis',
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: TalkerPanel(
@@ -221,10 +536,37 @@ class _ReceiptTile extends StatelessWidget {
                   ),
                 ),
           title: Text(label),
-          subtitle: Text(
-            image == null ? '$date · Image unavailable' : '$date · $size KB',
-          ),
-          trailing: image == null ? null : const Icon(Icons.chevron_right),
+          subtitle: Text(notes.join(' · ')),
+          trailing: segmentNumber == null
+              ? (image == null ? null : const Icon(Icons.chevron_right))
+              : PopupMenuButton<String>(
+                  enabled: onEdit != null,
+                  tooltip: 'Edit $label',
+                  onSelected: onEdit,
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'wide',
+                      child: Text('Label as wide view'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'close',
+                      child: Text('Label as close-up'),
+                    ),
+                    PopupMenuItem(
+                      value: excluded ? 'include' : 'exclude',
+                      child: Text(
+                        excluded
+                            ? 'Include again'
+                            : 'Exclude from this receipt',
+                      ),
+                    ),
+                    if (segmentNumber! > 1)
+                      const PopupMenuItem(
+                        value: 'split',
+                        child: Text('Start another receipt here'),
+                      ),
+                  ],
+                ),
           onTap: image == null
               ? null
               : () => Navigator.of(context).push<void>(
@@ -314,14 +656,17 @@ class _ReceiptTextState extends State<_ReceiptText> {
     'english': 'English only',
   };
   String _language = 'mixed';
-  late Future<String> _reading = _read(_language);
+  late Future<({String text, bool likelyReceipt})> _reading = _read(_language);
 
-  Future<String> _read(String language) async =>
-      await receiptChannel.invokeMethod<String>('readReceiptText', {
-        'id': widget.id,
-        'language': language,
-      }) ??
-      '';
+  Future<({String text, bool likelyReceipt})> _read(String language) async {
+    final text =
+        await receiptChannel.invokeMethod<String>('readReceiptText', {
+          'id': widget.id,
+          'language': language,
+        }) ??
+        '';
+    return (text: text, likelyReceipt: looksLikeReceipt(text));
+  }
 
   void _readAgain(String language) {
     final next = _read(language);
@@ -335,11 +680,11 @@ class _ReceiptTextState extends State<_ReceiptText> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Receipt text')),
-      body: FutureBuilder<String>(
+      body: FutureBuilder(
         future: _reading,
         builder: (context, snapshot) {
           final reading = snapshot.connectionState != ConnectionState.done;
-          final extracted = snapshot.data ?? '';
+          final extracted = snapshot.data?.text ?? '';
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
@@ -384,7 +729,11 @@ class _ReceiptTextState extends State<_ReceiptText> {
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Check the text against the receipt.'),
+                            Text(
+                              snapshot.data?.likelyReceipt == true
+                                  ? 'Likely a receipt'
+                                  : 'Needs receipt review',
+                            ),
                             const SizedBox(height: 12),
                             SelectableText(extracted),
                           ],

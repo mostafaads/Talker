@@ -35,13 +35,18 @@ String _formatAmount(String currency, int minor) {
 }
 
 String displayAmount(String currency, int minor) =>
-    currency == 'EGP' || currency == 'USD'
+    currency == 'EGP' || currency == 'USD' || currency == 'EUR'
     ? _formatAmount(currency, minor)
     : '$currency $minor minor units';
 
 DateTime cairoDay(DateTime instant) {
   final local = tz.TZDateTime.from(instant, _cairo);
   return DateTime.utc(local.year, local.month, local.day);
+}
+
+int cairoMinuteOfDay(DateTime instant) {
+  final local = tz.TZDateTime.from(instant, _cairo);
+  return local.hour * 60 + local.minute;
 }
 
 DateTime cairoNoon(DateTime day) =>

@@ -346,3 +346,126 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Confirmed [PR #104](https://github.com/mostafaads/Talker/pull/104) at `a9c221f` as the S9 backend. Both GitHub checks passed. The [published loopback command](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539) specifies a temporary ledger, a temporary receipt DB, and the expected EUR 10.00 draft with two distinct EUR 5.00 chocolate rows.
 - Added the laptop's discarded-response result to the [backend smoke notes](RECEIPT_SESSION_ANALYSIS.md#discarded-response-smoke). The laptop discarded the first HTTP 200 body, restarted the service with the same temporary stores, and replayed the same request bytes. The fixture draft matched and `transactions`, `source_events`, and `receipt_submission` stayed empty. The backend remains pinned to the verified commit, so this check did not need a rerun.
 - Ran `flutter build apk --debug` with verbose logging from `mobile/` on `0b9c0be0511fd75f444724a6db345f7a53853013` using Flutter 3.41.4 and JDK 17.0.14. The initial build stalled while connecting to the Kotlin daemon. A retry using Gradle's in-process Kotlin compiler passed without source changes. Android Build Tools 36.1.0 `apksigner verify` passed. Retained `talker-receipt-analysis-retry-0b9c0be-debug.apk` in the desktop's local TalkerHost BuildArtifacts directory. Size 169,341,042 bytes. SHA-256 `e0fac079714e501b63670bb28510060dcb3b2c1578457c238f0e05b14368d835`. Galaxy S9 installation, force-stop, explicit resend, and cleanup following a successful reply remain laptop checks.
+
+## 2026-12-02 · Pick an existing receipt photo or screenshot
+
+- Receipt review now opens Android's picker for an explicitly chosen photo or screenshot and stages it in the existing private review queue. The selected source type travels with the staged record. Gallery originals remain in place.
+- Flutter analysis, all 28 tests and the 0.14.5 APK build passed. Physical Galaxy S9 testing caught a request-code collision with export. Assigned the gallery picker a separate request ID and verified both synthetic image types staged correctly. Choosing the same screenshot twice left one record.
+
+## 2026-12-02 · Archive cutoff and phone preferences
+
+- Review now opens Archive settings with the three-calendar-month cutoff, the existing Wi-Fi/mobile-data setting and a saved Cairo time window. The cutoff day stays protected. Unknown dates, records awaiting sync and unresolved reviews fail the archive eligibility rule.
+- Flutter analysis, all 31 tests and the 0.14.6 debug build passed. On the physical Galaxy S9, verified both network preference states and saved and reopened a daily Cairo window. The window is stored for the scheduling integration.
+- The desktop implemented offline USB import and signed return receipts in PR #50. PR #51 preserves the separate gallery fallback. Android folder staging, authenticated receipt import and automatic transfers are open work. No phone cleanup is performed by these settings.
+
+## 2026-12-02 · Offline USB receipt verification on Android
+
+- Added the Android verifier for the desktop's signed USB receipt envelope. It checks the exact signed bytes and four expected manifest fields against the previously approved signer. Batch verification requires the exact expected membership and a valid matching receipt for every member.
+- Flutter analysis and 33 Flutter tests passed. A Java smoke using disposable synthetic P-256 keys verified a valid receipt signature and refused a changed payload, wrong key and wrong fingerprint. The native channel compiled into the Android debug build.
+- This is the verification component for the cable workflow. Android folder staging, owner-approved key pairing, receipt-file import and the physical cable-only cleanup check are still open.
+
+## 2026-12-02 · Stage an Android receipt batch for USB copy
+
+- Added Prepare USB folder in Archive settings. Android freezes the selected desktop's eligible receipt manifests, writes a copy into a local folder chosen through Android storage, checks each payload size and hash, and publishes the batch index last. The existing receipt files stay in private storage. A retry uses the same frozen batch and member IDs.
+- Flutter analysis and 35 tests passed. On an isolated Galaxy S9 build, two old synced receipts qualified while a recent receipt and a queued review stayed out. A truncated synthetic source stopped publication of a complete index. After restoring the synthetic bytes, copied the finished folder over USB and checked every file and all original private copies.
+- Imported that physical S9 batch with the Windows operator command, then verified two signed confirmations against its exact manifests. Android's pairing confirmation and import of the returned receipts are separate follow-up work.
+
+## 2026-12-02 · Confirm a desktop identity on Android
+
+- Archive settings can read the desktop's public-only identity file locally. Android checks P-256 and the fingerprint before showing all 16 groups. The app pins the origin-scoped identity only after explicit confirmation. Existing batch pins survive later changes to the selected key.
+- Flutter analysis, 37 tests and the isolated debug build passed. The physical S9 displayed the fingerprint matching the Windows signer, stored nothing on cancellation, and pinned the matching signer to the test batch after confirmation.
+- Signed receipt import, ledger bundle staging and scheduled wireless execution are separate follow-up work.
+
+## 2026-12-02 · Verify the signed USB return on the S9
+
+- Archive settings can open a local return folder. Android reads the expected filenames from the privately frozen batch, uses its pinned desktop identity, and accepts the return only when every signature and manifest agrees.
+- Flutter analysis, 37 Flutter tests, the debug build and the focused receipt tests passed. On the isolated physical Galaxy S9, a partial return failed and the two signed Windows confirmations passed. The originals were checked byte for byte after return verification. The complete test used a physical USB copy and local Windows import.
+- The current flow reports verification without removing files. Durable proof across restarts, explicit cleanup, ledger bundle staging and scheduled wireless execution remain follow-up work.
+
+## 2026-12-02 · Keep signed USB confirmation across restart
+
+- Android stores a complete verified return in private storage using an atomic write. The proof is bound to the current frozen batch and its pinned signer. Archive settings reverifies every saved signature and manifest before reporting that the desktop confirmed the batch.
+- Flutter analysis, 38 Flutter tests and the Android debug build passed. The isolated physical Galaxy S9 accepted two signed receipts, saved them privately, and continued to show two verified confirmations after force-stop and relaunch. Existing sources remain protected.
+
+## 2026-12-03 · Android client for resumable wireless ledger archives
+
+- The Android archive client supports the separate ledger upload route and its 4 MiB limit with the existing authenticated transfer logic. It resumes from the desktop checkpoint, checks the allowed network before each request and requires a receipt matching the complete manifest before reporting success.
+- Flutter analysis, all 40 tests and the Android debug build passed. The Android client also finished an interrupted synthetic transfer against the Windows implementation in PR #70 over loopback. It retried with the same manifest, got the same durable receipt after replay and left the source bytes intact. A second server restart preserved the receipt.
+- Phone-side ledger bundle creation, scheduled execution and physical Wi-Fi or mobile-data testing are follow-up work. The receipt photo workflow continues to use its established upload path.
+
+## 2026-12-03 · Prepare a protected ledger copy on Android
+
+- Archive settings selects up to 128 older confirmed transactions, fetches the complete canonical evidence from the paired desktop connection and stages a private, immutable ledger bundle. A prepared bundle can be copied into a local folder for USB transfer. The phone retains its ledger rows and protected bundle.
+- Flutter analysis, all 41 tests and the normal and isolated Android debug builds passed. The Android client verified the actual Windows candidate route from PR #73 over loopback. The two fixture rows included combined receipt and bank references and an empty evidence list.
+- On the isolated Galaxy S9, copied a prepared synthetic bundle into the Android USB folder, pulled both files over the physical cable and verified the exact hashes. The Windows importer produced a durable ledger receipt, and the original private files remained. The regular app is back in front with USB stay-awake enabled.
+
+## 2026-12-03 · Verify the signed ledger return on Android
+
+- Archive settings accepts the signed Windows ledger confirmation for the frozen bundle and pinned desktop identity. It stores and reverifies the exact returned file through app restarts. It checks every transaction ID and the complete manifest while preserving the ledger records and protected bundle.
+- Flutter analysis, all 42 tests, and the normal and isolated debug builds passed. The confirmation regression test covers cancellation, refusal and reopening Archive settings after success.
+- On the isolated physical Galaxy S9, explicitly paired a synthetic signer. Rejected signed returns using the photo signature domain, missing a transaction, or claiming a changed manifest. Accepted the correct return and reverified it after a force-stop and relaunch. The private ledger bundle and manifest stayed byte-identical. The regular app is back in front with USB stay-awake enabled.
+
+## 2026-12-03 · Screen staged receipt text on the phone
+
+- Read text now gives a local, advisory result. It checks a total together with cues such as a receipt heading, item prices, currency or payment labels. It handles Arabic and English labels and Arabic-Indic numbers. Ordinary or ambiguous text stays available for manual review.
+- Flutter analysis, all 44 tests and the Android debug APK passed. Synthetic tests covered a mixed-category receipt, an Arabic receipt, a checkout screenshot, a bank balance and ambiguous OCR. This action uses the current on-device OCR and leaves the original and the ledger alone.
+
+## Private camera capture sessions
+
+- The existing receipt camera stages successive shots in a private ordered folder and Review displays them as one group. The active chip can stop the session by tap or swipe. When a new receipt photo saves, the session stays active for two minutes.
+- Flutter analysis, all 45 tests and the normal Android debug build passed. The widget test checks photo ordering, stop and swipe dismissal. The camera widget, screenshot activation, editing and approved desktop delivery remain follow-up work.
+- The isolated Galaxy S9 build retried three synthetic pending photos into one session, kept them byte-identical and ordered after restart, and ignored an exact replay. The physical test exercised the retry and storage flow. The regular app returned to the foreground with USB stay-awake.
+
+## Review and split saved receipt views
+
+- Each session photo has an edit menu with wide view, close-up, exclude or include again, and starting a new receipt at any later photo. Review shows the edited groups in capture order. Local changes preserve all image originals and leave the ledger alone.
+- Flutter analysis, all 46 Flutter tests, and the normal and isolated Android debug builds passed. Flutter coverage exercises labeling, exclusion, restoration and splitting. Explicitly approved OCR analysis and category allocation are separate follow-up work.
+- On the isolated Galaxy S9, labeled a wide view and close-up, excluded and restored a synthetic photo, and split the last photo into another receipt. The edits survived a restart and the three original photos stayed byte-identical. The regular app returned to the foreground with USB stay-awake.
+
+## Two-button Android home-screen widget
+
+- The widget offers one tap target to open Talker and another to launch the existing receipt camera with its private capture session. The target size is one row and two columns. An interrupted local photo routes back to Review for retry before opening the camera again.
+- Flutter analysis, 46 tests and both Android debug APK builds passed. Desktop automatic wide and close suggestions were assigned in issue #97.
+- The isolated Galaxy S9 launcher reported two columns by one row. Talker opened the app and Camera opened the system camera in one tap. Canceling returned to active receipt review, and the in-app camera button still opened the camera. No photograph was taken.
+
+## Approve receipt text before asking the desktop
+
+- Receipt groups can preview the text for included photos. The phone trims recognized contact and payment fields and lets the owner edit the remaining text. The desktop receives an authenticated text-only request after explicit approval. The response displays the receipt draft, category suggestions, uncertain wide or close views, and possible reconciliation changes.
+- Flutter analysis and all 49 Flutter tests passed. Tests cover Arabic and English payment or contact redaction, another review after post-edit redaction, and a text-only HTTP request with response identity checks. Automatic retries after closing the app remain follow-up work.
+- The normal and isolated Android debug builds passed. The Android client read the real Windows analyzer's synthetic EUR draft and automatic view suggestions over loopback.
+- On the isolated Galaxy S9, opened a two-photo receipt with one excluded photo. The local text preview showed one editable field, the excluded photo was skipped, and sending was disabled without a desktop connection. The regular app returned to the foreground with USB stay-awake.
+- On the follow-up checkout, all 51 desktop tests passed and Dart analysis reported no issues. After moving Flutter's writable cache metadata to a temporary directory, all 49 Flutter tests passed again.
+- The Android analysis client redacted a synthetic receipt and received the expected EUR 5.00 draft and view suggestion over loopback from desktop receipt review commit `d0f78dc`. This ran in the Flutter test process. The complete on-device request and response still needs an isolated Galaxy S9 check.
+- On `d0f78dc`, all seven targeted receipt-analysis and spending-split tests passed. The full desktop run completed 123 tests with one skip and one Windows socket abort in bank enrollment. A targeted rerun saw the same socket error in a different bank-enrollment test. All three item-learning tests passed on desktop commit `a9c221f`.
+- Fixed the Android Review screen to use the Sync endpoint for text analysis, including IPv4 loopback in debug builds. Image backup still uses its HTTPS-only endpoint. Dart analysis and all 49 Flutter tests passed. The widget test confirms the approved text reaches the HTTP request on a debug loopback configuration.
+- All ten focused analysis, spending-split and learning tests passed together at `a9c221f`, including exact analysis replay across a desktop restart with no persisted receipt or ledger row.
+
+## Restart-safe receipt analysis
+
+- Added Android private retry storage for approved redacted text and restoration for the same session, photo selection and desktop origin. The Flutter widget test simulates a failed HTTP response, reopens the screen and checks that approved text is restored without OCR or an automatic send. All 49 Flutter tests passed.
+- Dart analysis reported no issues. The debug APK build stopped before compilation because Gradle could not open its wrapper cache lock in this session. Native storage and force-stop behavior still need verification on the isolated Galaxy S9.
+- On backend commit `a9c221f`, sent the synthetic `repeated_purchases` analysis fixture and closed the first HTTP 200 response without reading the draft. Restarted the service with the same temporary databases, replayed the identical bytes and matched the expected draft. `transactions`, `source_events` and `receipt_submission` all remained empty.
+- The new `ReceiptAnalysisRetries.kt` compiled on its own against Android API 36. A writable Gradle cache copy got past the wrapper lock, but both Flutter and direct offline Gradle still exited during `assembleDebug` without a usable error. ADB could not initialize its state directory. The complete APK and physical retry test are pending.
+
+## 2026-12-04 · Physical Galaxy S9 receipt retry verification
+
+- GitHub authentication succeeded using the existing Git Credential Manager account. Fetched `origin` and confirmed local `main` and `origin/main` both at `149bd8b`, already an ancestor of the retry branch. The newer desktop handoff on `6027159` reported the bank-enrollment fix and its passing Windows checks in [PR #105](https://github.com/mostafaads/Talker/pull/105). It also confirmed [PR #104](https://github.com/mostafaads/Talker/pull/104) at `a9c221f` and the [synthetic backend launch and expected fixture draft](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539). The prior standalone discarded-response smoke already covers that backend commit.
+- Laptop build on `0b9c0be`. `flutter build apk --debug` passed in an ignored copy with application ID `com.talkerapp.talker.receiptretry`. Android Build Tools 36.1.0 `apksigner verify` passed and `adb -d install -r` succeeded. The separate desktop fallback build also passed. [Desktop build details](https://github.com/mostafaads/Talker/blob/6027159/PROGRESS.md#2026-12-04--desktop-results-for-the-android-receipt-retry-handoff)
+- Physical Galaxy S9 (`SM-G960U1`). Seeded one synthetic image into the isolated receipt session and entered its redacted text manually. Used USB reverse to the pinned backend at `127.0.0.1:8765` with disposable ledger and receipt databases. Held the first HTTP 200 reply, verified the isolated app process stopped after `adb -d shell am force-stop`, confirmed one private retry file remained, then dropped the reply.
+- Relaunched, reentered the disposable sync token and reopened the same receipt. The exact approved text and saved-retry message appeared. The listener recorded no analysis request before the explicit tap, including a six-second observation after reopening the preview. Tapping **Approve and send text** sent the same analysis payload and displayed the EUR 5.00 Chocolate draft. The retry directory was empty after success and reopening the preview again showed no saved retry.
+- Verified that `transactions`, `source_events`, and `receipt_submission` were empty. Stopped the synthetic listener, removed the test USB tunnel and returned the regular Talker app to the foreground.
+- This verification ran on the physical S9. The earlier 49 Flutter tests and clean Dart analysis apply to the same retry implementation.
+
+## 2026-12-04 · Continuous receipt camera preview
+
+- Pulled `main` at `149bd8b` and started `feature/mobile-receipt-camera-preview` from the verified receipt stack in PR #106. Review and the Camera widget now open the same foreground preview. Successive shutter taps stage ordered photos privately, with explicit Stop and the two-minute limit after the last new save. Back returns to Review and preserves the active session for its remaining time.
+- In the isolated mobile checkout, `flutter analyze --no-pub` reported no issues and `flutter test --no-pub --reporter expanded` passed all 49 tests with the shared synthetic fixtures. `flutter build apk --debug --no-pub` compiled the native preview, and Android Build Tools 36.1.0 verified the APK signature.
+- ADB installed the isolated build on the physical Galaxy S9. Review opened before requesting camera access. Tapping **Take receipt photo** displayed Android's Camera permission prompt.
+- On the physical Galaxy S9, took one wide view and two close-ups without reopening the preview. **Stop session** returned to Review with the stopped indicator, one three-photo group and three distinct private JPEGs in order. Reopening the preview and taking another shot created a separate one-photo group. The preview returned to Review with the stopped indicator at the first poll after the two-minute timeout, approximately 124 seconds after the save was observed. Both groups remained intact. [Physical capture report](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424266410)
+- Seeded a byte-verified, completed synthetic JPEG and a simulated partial capture in the isolated app's private storage. After force-stop and relaunch, Review showed the original four photos and offered **Retry saved photo**. The explicit retry added the completed JPEG and cleared the pending file. The partial stayed out of Review. Removed the artificial partial files and returned the regular app to the foreground.
+- Desktop published the proposed merge order and green checks for the individual receipt PRs. It found documentation conflicts when combining the Windows fix with the Android stack. The desktop owns the combined review branch and Android 16 emulator smoke. [Desktop review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424099449)
+
+## Combined receipt stack review
+
+- Merged the desktop head `6027159` (PR #105) and the Android head `c0d6079` (PR #107) on `codex/combined-receipt-stack-review`. Resolved conflicts in `TASKS.md`, `PROGRESS.md`, and `DECISIONS.md`, retaining the handoff and verification records from both parents. The desktop and mobile source trees match their respective reviewed parents.
+- The Android 16 emulator build uses mobile implementation commit `a6422ac`. Only `TASKS.md` and `PROGRESS.md` changed between that commit and `c0d6079`. The verified S9 backend smoke remains on `a9c221f`.

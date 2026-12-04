@@ -99,3 +99,50 @@
 - Store an explicitly approved receipt split as its own immutable decision. Use one category contribution source per confirmed expense so its allocations replace the expense only in category summaries.
 - Match reviewed receipt items by validated GTIN or exact normalized merchant and product. Store a hash of the identity with append-only category decisions. Remember and Undo advance the item revision and affect later review suggestions. Ledger categories and approved splits keep their existing values.
 - Send the original HTTP error for an early rejected PUT, then discard any small, unambiguous unread body before closing. Bound the discarded size and time so the handler can close even if the client omits or stalls the body.
+
+## 2026-12-02 · Cable-only archive confirmation
+
+- Freeze USB batch membership on the phone. The copied folder and returned receipts cannot add, remove or replace a member of that batch.
+- Verify each returned signature with the previously paired desktop public key and match the transfer ID, evidence ID, byte count and SHA-256 digest. Keep the phone's protected copies until all planned members pass. A missing or invalid receipt keeps the batch protected.
+
+## 2026-12-03 · Protected ledger bundle staging
+
+- Select rows from a complete, confirmed cash-flow index and apply the three-month cutoff using Cairo dates. Match the canonical desktop response to those selected local IDs and values. A partial or changed response leaves staging untouched.
+- Keep one frozen ledger bundle per desktop origin in Android private storage. Check the exact payload and manifest before copying them to a local USB folder. Copy the manifest last and leave the protected bundle and ledger records in place.
+
+## 2026-12-03 · Ledger USB confirmation
+
+- Pin the explicitly approved desktop identity to the frozen ledger bundle. Verify the ledger signature domain, every member ID, exact manifest and UTC verification time before saving the returned file in Android private storage.
+- Reverify the stored confirmation when Archive settings opens. Keep both protected bundle files and the ledger index through verification.
+
+## Private receipt capture sessions
+
+- Store session photos in the private receipt inbox under a stable session UUID and ordered filenames. Receipt IDs and SHA-256 deduplication continue to identify individual committed evidence. Keep the legacy receipt index readable and recover saved session files if Android stops before indexing.
+- Start the two-minute camera inactivity timer after the first successful new save. Reset it on subsequent new saves. Preserve previously saved images when the user stops. A deliberate camera request that returns after expiry can still be retried as an individual photo.
+
+## Review edits for grouped receipt photos
+
+- Store wide or close labels, exclusion and logical group IDs together in an atomic private file beside the originals. A split gives the selected and subsequent photos in that group a new receipt ID while preserving their evidence IDs and source order.
+- Leave excluded photos visible with an Include again action. Keep originals and the ledger intact through edits. Close an active capture session when the owner edits its saved views.
+
+## Two-button home-screen widget
+
+- Give Talker and Camera separate tap targets in one row. The camera target uses the existing private capture flow directly and the in-app camera remains available. Use a non-exported entry activity for the camera shortcut.
+- Make desktop wide and close suggestions advisory. Respect optional manual labels and show uncertain assignments in receipt review.
+
+## Approved receipt session text
+
+- The home-screen widget has two targets. The Apps screen keeps the existing single Talker icon and standard launch behavior.
+- Recognize the included images locally and show editable redacted text before approval. If typing introduces sensitive text caught by the filter, show the changed version and require another approval. Keep image bytes on the phone.
+- Use the existing authenticated analysis route. Read the returned item suggestions, original currency, differences and uncertain roles as a draft. Preserve the current screen's edits on connection failure. A durable retry queue is a separate task.
+
+## Restart-safe receipt analysis
+
+- Save the explicitly approved, validated redacted text atomically before sending. Scope it to the desktop origin and receipt session. Restore it only when the source and ordered photo IDs and views still match. Keep the record in Android's private no-backup directory and omit images and the sync token.
+- Reopening the matching receipt restores the editable preview for explicit resend. A validated draft clears the matching saved payload. Network failures keep it available.
+
+## Continuous receipt camera preview
+
+- Open one foreground CameraX preview from both Review and the Camera widget. A shutter tap stages one JPEG using the private receipt inbox. Use the existing ordered session storage and duplicate checks so both entry points produce the same review flow.
+- Start or extend the two-minute window only when a new photo is saved. Stop ends the session, and Back returns to Review with any active session and its remaining time. A completed photo awaiting import stays private and uses the existing retry action. A partially written capture never enters Review.
+- Ask for Android camera access when the camera opens. A declined request returns to Review so the owner can still choose an existing image.
