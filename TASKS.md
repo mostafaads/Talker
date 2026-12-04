@@ -8,9 +8,9 @@
 - [x] Add the Android home-screen widget with separate Talker and Camera buttons. Keep the in-app camera button.
 - [x] Preview and explicitly approve redacted local receipt text before running [desktop analysis](https://github.com/mostafaads/Talker/pull/99). Show the draft and uncertain view suggestions without posting a purchase.
 - [x] Verify that privately stored approved receipt text can be resent explicitly after an outage or restart. @mostafaads · `feature/mobile-receipt-analysis-retry`
-- [ ] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-camera-preview`. Keep the receipt camera open for ordered shots with explicit stop and the existing inactivity limit. Verify with a synthetic long receipt on the Galaxy S9.
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-camera-preview`. Verified ordered shots, explicit stop, inactivity timeout and completed-photo retry with synthetic images on the Galaxy S9. [Camera preview PR #107](https://github.com/mostafaads/Talker/pull/107)
 - [x] **Second desktop** (@mostafaads) · Reviewed the receipt stack and published its proposed merge order, individual CI results and combined documentation conflicts. [Receipt stack review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424099449)
-- [ ] **Second desktop** (@mostafaads) · Verify continuous capture from PR #107 on the Android 16 emulator. Prepare a review branch for the combined receipt stack, carry forward both machines' handoff records and run CI on the combined head. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424021757)
+- [ ] **Second desktop** (@mostafaads) · Verify continuous capture from PR #107 on the Android 16 emulator. Prepare a review branch for the combined receipt stack, carry forward both machines' handoff records and run CI on the combined head. [Desktop assignment and emulator build command](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424266410)
 - [ ] Add opted-in screenshot sessions after confirming the supported Android capture and consent flow.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
