@@ -15,3 +15,9 @@ HTTP 200 returns the [session analysis result](RECEIPT_SESSIONS.md) directly. It
 | `415 expected_json` | The request did not use the JSON media type. |
 
 Errors do not return OCR text or partial results. The [synthetic exchanges](tests/fixtures/receipt_session_analysis.json) show repeated purchases, an unresolved multi-currency receipt and a USD remainder with two review explanations.
+
+## Discarded-response smoke
+
+Use the [S9 loopback setup](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539) with backend PR #104 at `a9c221f` and separate disposable ledger and receipt databases. Send the serialized `repeated_purchases.request` from the [synthetic exchanges](tests/fixtures/receipt_session_analysis.json). After receiving HTTP 200, close the client connection without reading its response body. Restart the server with the same stores. Resend the identical approved request bytes and compare the HTTP 200 body with `repeated_purchases.response`.
+
+The [laptop rehearsal](https://github.com/mostafaads/Talker/blob/0b9c0be/PROGRESS.md#restart-safe-receipt-analysis) matched the expected EUR 10.00 draft with two EUR 5.00 chocolate rows. The ledger's `transactions` and `source_events` tables and the receipt database's `receipt_submission` table stayed empty. This smoke checks service replay after response loss. Phone restart and explicit resend are covered by the separate physical-device check.
