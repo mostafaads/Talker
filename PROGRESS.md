@@ -469,3 +469,11 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Merged the desktop head `6027159` (PR #105) and the Android head `c0d6079` (PR #107) on `codex/combined-receipt-stack-review`. Resolved conflicts in `TASKS.md`, `PROGRESS.md`, and `DECISIONS.md`, retaining the handoff and verification records from both parents. The desktop and mobile source trees match their respective reviewed parents.
 - The Android 16 emulator build uses mobile implementation commit `a6422ac`. Only `TASKS.md` and `PROGRESS.md` changed between that commit and `c0d6079`. The verified S9 backend smoke remains on `a9c221f`.
+- Opened [draft PR #108](https://github.com/mostafaads/Talker/pull/108). On combined merge `e90af5d`, the [hosted test job](https://github.com/mostafaads/Talker/actions/runs/47427670731/job/145372340237) completed desktop Python tests and Flutter analysis and tests. The [Windows bank upgrade smoke](https://github.com/mostafaads/Talker/actions/runs/47427670731/job/145372340790) passed.
+
+### Android 16 continuous capture smoke
+
+- Built mobile commit `a6422ac7e76ee80354c4a61ac694d1c7f5ac3c12` with `flutter pub get` and `flutter build apk --debug --no-pub` from `mobile/` using Flutter 3.41.4 and in-process Kotlin compilation. Android Build Tools 36.1.0 verified the debug APK signature.
+- Installed the APK on `Talker_API_36` with a disposable emulator data image. The Android 16 Google APIs x86_64 image was API 36 revision 7, build `BE2A.250530.026.F3`. The emulator camera read a synthetic 18-line receipt image.
+- Opened the camera from Review and saved three distinct private JPEGs in one preview. The filenames recorded ordinals 1–3, and the JPEG hashes matched their filenames. **Stop session** returned to Review with **Talker off** and one three-photo group.
+- Started a fresh session and saved a second photo 23.0 seconds after the first. The preview was still open 122.2 seconds after the first save and returned to Review 120.4 seconds after the latest save. Reopened Review and confirmed that five photos remained in two groups, with local ordinals 1–3 and 1–2.
