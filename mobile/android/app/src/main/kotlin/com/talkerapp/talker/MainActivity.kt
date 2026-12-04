@@ -2,7 +2,6 @@ package com.talkerapp.talker
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -14,7 +13,6 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -48,12 +46,9 @@ class MainActivity : FlutterActivity() {
     private var captureDeadline = 0L
     private var captureOffUntil = 0L
     private var reviewFromWidget = false
-    private val capturePreferences by lazy { getSharedPreferences("receipt-capture", MODE_PRIVATE) }
+    private val cameraFiles by lazy { ReceiptCameraFiles(applicationContext) }
     private var galleryCaptureKind: String? = null
     private var importingPhoto = false
-    private val cameraFolder by lazy { File(filesDir, "receipt-camera") }
-    private val cameraOutput get() = File(cameraFolder, "capture.jpg")
-    private val savedPhoto get() = File(cameraFolder, "ready.jpg")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
@@ -80,7 +75,7 @@ class MainActivity : FlutterActivity() {
         reviewFromWidget = true
         reviewChannel?.invokeMethod("inboxChanged", null)
         if (takingPhoto || importingPhoto) return
-        if (savedPhoto.isFile || cameraOutput.length() > 0L) {
+        if (cameraFiles.hasPendingPhoto) {
             notifyReview("Retry the saved photo before taking another")
             return
         }
@@ -93,30 +88,18 @@ class MainActivity : FlutterActivity() {
 
     @Suppress("DEPRECATION")
     private fun takePhoto() {
-        check(!takingPhoto && !importingPhoto && !savedPhoto.exists())
-        check(cameraFolder.isDirectory || cameraFolder.mkdirs())
-        if (cameraOutput.exists()) {
-            check(cameraOutput.length() == 0L && cameraOutput.delete())
-        }
+        check(!takingPhoto && !importingPhoto && !cameraFiles.hasPendingPhoto)
         expireCaptureSession()
-        val session = captureSession ?: receipts.startCaptureSession().also { captureSession = it }
         captureOffUntil = 0L
-        check(capturePreferences.edit().putString(PENDING_SESSION, session).commit())
-        check(cameraOutput.createNewFile())
-        val uri = cameraUri(cameraOutput)
-        val capture = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-            putExtra(MediaStore.EXTRA_OUTPUT, uri)
-            clipData = ClipData.newRawUri("Talker receipt photo", uri)
-            addFlags(CAMERA_GRANT)
+        val capture = Intent(this, ReceiptCameraActivity::class.java).apply {
+            putExtra(ReceiptCameraActivity.SESSION, captureSession)
+            putExtra(ReceiptCameraActivity.DEADLINE, captureDeadline)
         }
         try {
             takingPhoto = true
             startActivityForResult(capture, CAMERA_REQUEST)
         } catch (error: Exception) {
             takingPhoto = false
-            revokeUriPermission(uri, CAMERA_GRANT)
-            if (cameraOutput.length() == 0L) cameraOutput.delete()
-            if (!cameraOutput.exists()) capturePreferences.edit().remove(PENDING_SESSION).apply()
             throw error
         }
     }
@@ -221,19 +204,14 @@ class MainActivity : FlutterActivity() {
         }
         if (requestCode != CAMERA_REQUEST) return
         takingPhoto = false
-        revokeUriPermission(cameraUri(cameraOutput), CAMERA_GRANT)
-        if (resultCode != Activity.RESULT_OK || cameraOutput.length() == 0L) {
-            cameraOutput.delete()
-            capturePreferences.edit().remove(PENDING_SESSION).apply()
-            reviewChannel?.invokeMethod("inboxChanged", null)
-            return
+        if (resultCode == Activity.RESULT_OK && data != null) {
+            captureSession = data.getStringExtra(ReceiptCameraActivity.SESSION)
+            captureDeadline = data.getLongExtra(ReceiptCameraActivity.DEADLINE, 0L)
+            if (data.getBooleanExtra(ReceiptCameraActivity.STOPPED, false)) stopCaptureSession(showOff = true)
         }
-        val previous = captureSession
         expireCaptureSession()
-        if (previous != null && captureSession == null) {
-            capturePreferences.edit().remove(PENDING_SESSION).commit()
-        }
-        retryCameraPhoto()
+        val message = data?.getStringExtra(ReceiptCameraActivity.MESSAGE)
+        if (message == null) reviewChannel?.invokeMethod("inboxChanged", null) else notifyReview(message)
     }
 
     @Suppress("DEPRECATION")
@@ -263,22 +241,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun cameraUri(file: File): Uri =
-        FileProvider.getUriForFile(this, "${packageName}.receipt_camera", file)
-
     private fun retryCameraPhoto() {
-        if (takingPhoto || importingPhoto) return
+        if (takingPhoto || importingPhoto || !cameraFiles.hasPendingPhoto) return
         importingPhoto = true
-        val session = capturePreferences.getString(PENDING_SESSION, null)
+        val session = cameraFiles.pendingSession
         receiptWorker.execute {
             var saved = false
             val message = try {
-                if (!savedPhoto.isFile && !cameraOutput.renameTo(savedPhoto)) {
-                    throw IllegalStateException("No completed camera photo")
-                }
-                saved = receipts.receive(cameraUri(savedPhoto), "camera_photo", session)
-                savedPhoto.delete()
-                capturePreferences.edit().remove(PENDING_SESSION).apply()
+                saved = cameraFiles.save(receipts)
                 if (saved) "Photo added to Talker review" else "This photo is already in review"
             } catch (_: Exception) {
                 "Could not add the photo. Its local copy is available for retry."
@@ -287,7 +257,7 @@ class MainActivity : FlutterActivity() {
                 importingPhoto = false
                 expireCaptureSession()
                 if (saved && session != null && session == captureSession) {
-                    captureDeadline = SystemClock.elapsedRealtime() + CAPTURE_IDLE_MS
+                    captureDeadline = SystemClock.elapsedRealtime() + ReceiptCameraActivity.IDLE_MS
                 }
                 notifyReview(message)
             }
@@ -296,7 +266,7 @@ class MainActivity : FlutterActivity() {
 
     private fun expireCaptureSession() {
         val now = SystemClock.elapsedRealtime()
-        if (captureDeadline != 0L && (captureDeadline <= now || captureDeadline > now + CAPTURE_IDLE_MS)) {
+        if (captureDeadline != 0L && (captureDeadline <= now || captureDeadline > now + ReceiptCameraActivity.IDLE_MS)) {
             stopCaptureSession(showOff = true)
         }
     }
@@ -374,7 +344,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "pendingPhoto" -> result.success(
-                        !takingPhoto && (savedPhoto.isFile || cameraOutput.length() > 0L),
+                        !takingPhoto && cameraFiles.hasPendingPhoto,
                     )
                     "takePhoto" -> {
                         try {
@@ -881,8 +851,6 @@ class MainActivity : FlutterActivity() {
         private const val CAPTURE_SESSION = "receipt-capture-session"
         private const val CAPTURE_DEADLINE = "receipt-capture-deadline"
         private const val CAPTURE_OFF_UNTIL = "receipt-capture-off-until"
-        private const val PENDING_SESSION = "pending-session"
-        private const val CAPTURE_IDLE_MS = 120_000L
         private const val CAPTURE_OFF_MS = 60_000L
         private const val GALLERY_REQUEST = 420
         private const val USB_ARCHIVE_REQUEST = 421
@@ -890,8 +858,6 @@ class MainActivity : FlutterActivity() {
         private const val USB_RETURN_REQUEST = 423
         private const val USB_LEDGER_RETURN_REQUEST = 424
         private const val GALLERY_KIND = "talker.gallery.kind"
-        private const val CAMERA_GRANT =
-            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         private val worker = Executors.newSingleThreadExecutor()
         private val receiptWorker = Executors.newSingleThreadExecutor()
         private val ocrWorker = Executors.newSingleThreadExecutor()

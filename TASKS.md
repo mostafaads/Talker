@@ -8,7 +8,9 @@
 - [x] Add the Android home-screen widget with separate Talker and Camera buttons. Keep the in-app camera button.
 - [x] Preview and explicitly approve redacted local receipt text before running [desktop analysis](https://github.com/mostafaads/Talker/pull/99). Show the draft and uncertain view suggestions without posting a purchase.
 - [x] Verify that privately stored approved receipt text can be resent explicitly after an outage or restart. @mostafaads · `feature/mobile-receipt-analysis-retry`
-- [ ] Add a continuous receipt-camera preview and opted-in screenshot sessions.
+- [ ] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-camera-preview`. Keep the receipt camera open for ordered shots with explicit stop and the existing inactivity limit. Verify with a synthetic long receipt on the Galaxy S9.
+- [ ] **Second desktop** (@mostafaads) · Review the receipt stack and report its merge order. Verify continuous capture on the Android 16 emulator when the laptop APK is ready. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424021757)
+- [ ] Add opted-in screenshot sessions after confirming the supported Android capture and consent flow.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 

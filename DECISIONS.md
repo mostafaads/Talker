@@ -114,3 +114,9 @@
 
 - Save the explicitly approved, validated redacted text atomically before sending. Scope it to the desktop origin and receipt session. Restore it only when the source and ordered photo IDs and views still match. Keep the record in Android's private no-backup directory and omit images and the sync token.
 - Reopening the matching receipt restores the editable preview for explicit resend. A validated draft clears the matching saved payload. Network failures keep it available.
+
+## Continuous receipt camera preview
+
+- Open one foreground CameraX preview from both Review and the Camera widget. A shutter tap stages one JPEG using the private receipt inbox. Use the existing ordered session storage and duplicate checks so both entry points produce the same review flow.
+- Start or extend the two-minute window only when a new photo is saved. Stop ends the session, and Back returns to Review with any active session and its remaining time. A completed photo awaiting import stays private and uses the existing retry action. A partially written capture never enters Review.
+- Ask for Android camera access when the camera opens. A declined request returns to Review so the owner can still choose an existing image.

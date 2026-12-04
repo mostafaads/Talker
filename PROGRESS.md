@@ -324,3 +324,15 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Relaunched, reentered the disposable sync token and reopened the same receipt. The exact approved text and saved-retry message appeared. The listener recorded no analysis request before the explicit tap, including a six-second observation after reopening the preview. Tapping **Approve and send text** sent the same analysis payload and displayed the EUR 5.00 Chocolate draft. The retry directory was empty after success and reopening the preview again showed no saved retry.
 - Verified that `transactions`, `source_events`, and `receipt_submission` were empty. Stopped the synthetic listener, removed the test USB tunnel and returned the regular Talker app to the foreground.
 - This verification ran on the physical S9. The earlier 49 Flutter tests and clean Dart analysis apply to the same retry implementation.
+
+## 2026-12-04 · Continuous receipt camera preview
+
+- Pulled `main` at `149bd8b` and branched from the verified Android receipt stack at `2a8e4f4`. Both Android camera entry points now use the foreground preview and the existing ordered receipt inbox. The second desktop owns the receipt PR merge-order review and the Android 16 emulator check. [Desktop handoff](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424021757)
+- `flutter analyze` reported no issues and `flutter test` passed all 49 tests from `mobile/`. The isolated `flutter build apk --debug --no-pub` compiled the native CameraX activity, and Android Build Tools 36.1.0 verified the debug APK signature.
+- The Galaxy S9 was connected and authorized for ADB. Live capture, the inactivity limit and the Android 16 emulator run are tracked separately from the automated checks.
+
+## 2026-12-04 · Continuous receipt camera preview
+
+- Pulled `main` at `149bd8b` and started `feature/mobile-receipt-camera-preview` from the verified receipt stack in PR #106. Review and the Camera widget now open the same foreground preview. Successive shutter taps stage ordered photos privately, with explicit Stop and the two-minute limit after the last new save. Back returns to Review and preserves the active session for its remaining time.
+- `flutter analyze --no-pub` reported no issues, all 49 Flutter tests passed with the shared synthetic fixtures, and `flutter build apk --debug --no-pub` built the isolated app. Flutter tests cover the existing receipt review flow. The new native preview requires on-device camera verification.
+- The second desktop owns the receipt-stack merge-order review and the Android 16 emulator smoke. The primary laptop owns the physical Galaxy S9 smoke. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424021757)
