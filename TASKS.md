@@ -9,7 +9,8 @@
 - [x] Preview and explicitly approve redacted local receipt text before running [desktop analysis](https://github.com/mostafaads/Talker/pull/99). Show the draft and uncertain view suggestions without posting a purchase.
 - [x] Verify that privately stored approved receipt text can be resent explicitly after an outage or restart. @mostafaads · `feature/mobile-receipt-analysis-retry`
 - [ ] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-camera-preview`. Keep the receipt camera open for ordered shots with explicit stop and the existing inactivity limit. Verify with a synthetic long receipt on the Galaxy S9.
-- [ ] **Second desktop** (@mostafaads) · Review the receipt stack and report its merge order. Verify continuous capture on the Android 16 emulator when the laptop APK is ready. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424021757)
+- [x] **Second desktop** (@mostafaads) · Reviewed the receipt stack and published its proposed merge order, individual CI results and combined documentation conflicts. [Receipt stack review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424099449)
+- [ ] **Second desktop** (@mostafaads) · Verify continuous capture from PR #107 on the Android 16 emulator. Prepare a review branch for the combined receipt stack, carry forward both machines' handoff records and run CI on the combined head. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424021757)
 - [ ] Add opted-in screenshot sessions after confirming the supported Android capture and consent flow.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
