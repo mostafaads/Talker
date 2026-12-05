@@ -15,7 +15,8 @@
 - [x] **Second desktop** (@mostafaads) · Verified the overlapping screenshot fixture on backend `d5f602d` and the Android 16 picker on mobile `fefd136`. [Backend fixture](https://github.com/mostafaads/Talker/issues/89#issuecomment-7427472860) · [Emulator result](https://github.com/mostafaads/Talker/issues/89#issuecomment-7430758381)
 - [ ] **Second desktop** (@mostafaads) · Bring PR #109 into draft combined PR #108, rerun combined CI and exercise Android 16 picker, approval and draft delivery end to end against the candidate backend. [Integration assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7431575295)
 - [x] **Primary laptop** (@mostafaads) · `docs/android-screenshot-consent`. Review Android's screenshot and window capture APIs against the app allowlist and consent requirements.
-- [ ] **Primary laptop** (@mostafaads) · Resolve the owner choice between keeping the picker flow and testing an explicit app-window capture button on a synthetic Android 16 emulator with Accessibility access.
+- [x] **Primary laptop** (@mostafaads) · Owner approved a synthetic-only Android 16 window capture prototype with Accessibility access. The Galaxy S9 uses the picker.
+- [x] **Primary laptop** (@mostafaads) · `prototype/mobile-allowlisted-window-capture`. Verified explicit captures of the signed synthetic app, denial for protected and unlisted windows, explicit Stop and ordered private staging on a disposable Android 16 emulator.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 

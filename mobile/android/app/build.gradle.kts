@@ -21,6 +21,11 @@ android {
 
     defaultConfig {
         applicationId = "com.talkerapp.talker"
+        val windowCaptureEnabled = providers.gradleProperty("talkerWindowCapturePrototype").orNull == "true"
+        manifestPlaceholders["windowCapturePrototypeEnabled"] =
+            windowCaptureEnabled && applicationId == "com.talkerapp.talker.windowprototype"
+        manifestPlaceholders["windowCaptureFixtureEnabled"] =
+            windowCaptureEnabled && applicationId == "com.talkerapp.receiptfixture"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
