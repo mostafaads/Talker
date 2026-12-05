@@ -157,3 +157,8 @@
 
 - Keep first-seen category advice on its own authenticated read-only route. Check remembered barcode and exact merchant/product corrections first. Use exact local catalog evidence and the existing receipt wording rules for fallback. Keep ambiguity and category gaps visible to the reviewer.
 - Preserve currency metadata independently of categorization. Use the existing ledger category IDs. A catalog may propose a label for review when a product lacks a category. The optional public adapter receives one identifier, and the CLI configures no external provider.
+
+## Proposed owner-defined category tree
+
+- Use stable UUIDs for owner-created category nodes and keep the inherited built-in fallback for legacy sync. Rename labels through an independently synced taxonomy. Keep historical assignments and rule references readable if a node is archived.
+- Separate category creation, expense assignment and Remember into explicit owner decisions. Treat signed v1 archives as records of their existing canonical fields. Keep full-fidelity taxonomy preservation with the validated ledger snapshot or a later versioned portable format.

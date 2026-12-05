@@ -2,6 +2,7 @@
 
 ## Current desktop assignment
 
+- [x] **Second desktop** (@mostafaads) · `codex/user-defined-receipt-category-contract`. Published the [owner-defined category compatibility design](RECEIPT_CATEGORY_TREE.md) and [synthetic cases](tests/fixtures/receipt_category_tree.json) for [issue #117](https://github.com/mostafaads/Talker/issues/117).
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-first-time-categories`. [Suggest categories for first-seen receipt items](https://github.com/mostafaads/Talker/issues/113) with the [advisory contract](RECEIPT_FIRST_SEEN_CATEGORIES.md) and synthetic Windows verification.
 
 ## Current desktop assignment
