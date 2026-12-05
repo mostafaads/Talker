@@ -1,0 +1,32 @@
+{
+  "manifest": {
+    "transfer_id": "c9053222-2e2d-4b38-9a97-b949a29c6b56",
+    "evidence_id": "a509d15a-cd9d-4f96-aebf-7023be5ad455",
+    "byte_count": 547,
+    "sha256": "e4de6d682ff5fa51adf9f4b8e244f58e80d723f13513aab29aefe0a9dd0700fb"
+  },
+  "bundle": {
+    "type": "talker.ledger.archive.v1",
+    "bundle_id": "a509d15a-cd9d-4f96-aebf-7023be5ad455",
+    "records": [
+      {
+        "transaction_id": "6baf8223-2476-4533-8476-8351500451bf",
+        "event_id": "349ba190-8a84-4cb0-bd72-97d4970c2d5e",
+        "kind": "expense",
+        "amount_minor": 2375,
+        "currency": "EGP",
+        "cairo_date": "2026-07-24",
+        "evidence_ids": ["4d9fc4a0-0eb1-4a9c-aa21-ca0980b53ddb"]
+      },
+      {
+        "transaction_id": "8fa32b24-a0dc-4562-b5e5-76b77cbefd1d",
+        "event_id": "2caa2915-b1a1-4780-ba62-2a70095d0446",
+        "kind": "income",
+        "amount_minor": 8125,
+        "currency": "USD",
+        "cairo_date": "2026-07-24",
+        "evidence_ids": []
+      }
+    ]
+  }
+}

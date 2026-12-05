@@ -1,0 +1,23 @@
+{
+  "catalog": [
+    {"barcode": "20012342", "product": "Oat biscuit", "category_id": "groceries"},
+    {"merchant": "Synthetic Hardware", "product": "Seal", "category_id": "shopping"},
+    {"merchant": "Synthetic Sports", "product": "Seal", "category_id": "entertainment"},
+    {"product": "Solar workshop voucher", "category_id": null, "proposed_label": "Workshops"},
+    {"product": "Standard pass", "category_id": "transport"},
+    {"product": "Standard pass", "category_id": "entertainment"}
+  ],
+  "cases": [
+    {"item": {"barcode": "20012342", "product": "Unfamiliar wording"}, "currency": "EGP", "status": "suggested", "category_id": "groceries", "source": "local_catalog", "match": "barcode"},
+    {"item": {"merchant": "  SYNTHETIC Hardware", "product": "seal"}, "currency": "USD", "status": "suggested", "category_id": "shopping", "source": "local_catalog", "match": "merchant_product"},
+    {"item": {"product": "Dark chocolate"}, "currency": "EUR", "status": "suggested", "category_id": "groceries", "source": "builtin_wording", "match": "product"},
+    {"item": {"product": "Chocolate tissues"}, "status": "product_ambiguous", "source": "builtin_wording", "match": "product"},
+    {"item": {"product": "Standard pass"}, "status": "product_ambiguous", "source": "local_catalog", "match": "product"},
+    {"item": {"product": "Solar workshop voucher"}, "status": "category_gap", "proposed_label": "Workshops", "source": "local_catalog", "match": "product"},
+    {"item": {"product": "Unfamiliar specimen"}, "status": "product_unidentified"}
+  ],
+  "public_cases": {
+    "matched": {"item": {"barcode": "20000004", "merchant": "Synthetic Market", "product": "Unknown biscuit"}, "currency": "USD", "lookup": {"barcode": "20000004", "product": null}, "response": [{"category_id": "groceries"}]},
+    "unavailable": {"item": {"merchant": "Synthetic Market", "product": "Unknown   voucher"}, "currency": "EUR", "lookup": {"barcode": null, "product": "unknown voucher"}}
+  }
+}
