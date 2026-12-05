@@ -12,7 +12,11 @@ typedef ReceiptAnalysisItem = ({
   String? category,
   String? subcategory,
 });
-typedef ReceiptCategoryIdentity = ({String? barcode, String? product});
+typedef ReceiptCategoryIdentity = ({
+  String? barcode,
+  String? product,
+  String? merchant,
+});
 typedef ReceiptCategoryHint = ({
   String status,
   String? category,
@@ -74,17 +78,46 @@ bool _validBarcode(String value) {
   return sum % 10 == 0;
 }
 
-ReceiptCategoryIdentity? receiptCategoryIdentity(ReceiptAnalysisItem item) {
-  final product = item.description.trim();
-  final wording =
-      product.isNotEmpty &&
-          product.runes.length <= 120 &&
-          !RegExp(r'[\x00-\x1f\[\]@\\]').hasMatch(product) &&
-          redactReceiptText(product) == product
-      ? product
+final _merchantHeading = RegExp(
+  r'^\s*(?:merchant|المتجر)\s*:\s*(.+)$',
+  caseSensitive: false,
+);
+
+String? _categoryLabelText(String input) {
+  final label = input.trim();
+  return label.isNotEmpty &&
+          label.runes.length <= 120 &&
+          !RegExp(r'[\x00-\x1f\[\]@\\]|://').hasMatch(label) &&
+          redactReceiptText(label) == label
+      ? label
       : null;
+}
+
+String? approvedReceiptMerchant(List<ReceiptAnalysisSegment> segments) {
+  final labels = <String>{};
+  for (final segment in segments) {
+    for (final line in segment.text.split('\n')) {
+      final heading = _merchantHeading.firstMatch(line);
+      if (heading == null) continue;
+      final label = _categoryLabelText(heading[1]!);
+      if (label == null) return null;
+      labels.add(label.replaceAll(RegExp(r'\s+'), ' ').toLowerCase());
+    }
+  }
+  return labels.length == 1 ? labels.single : null;
+}
+
+ReceiptCategoryIdentity? receiptCategoryIdentity(
+  ReceiptAnalysisItem item, {
+  String? merchant,
+}) {
+  final wording = _categoryLabelText(item.description);
   if (item.barcode == null && wording == null) return null;
-  return (barcode: item.barcode, product: wording);
+  return (
+    barcode: item.barcode,
+    product: wording,
+    merchant: wording == null ? null : merchant,
+  );
 }
 
 class ReceiptAnalysisException implements Exception {
@@ -186,6 +219,7 @@ class ReceiptAnalysisApi {
           'item': {
             if (identity.barcode case final barcode?) 'barcode': barcode,
             if (identity.product case final product?) 'product': product,
+            if (identity.merchant case final merchant?) 'merchant': merchant,
           },
           if (currency != null) 'currency': currency,
         }),

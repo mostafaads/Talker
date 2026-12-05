@@ -123,6 +123,7 @@ void main() {
       expect(receiptCategoryIdentity(draft.items.single), (
         barcode: '20012342',
         product: 'Chocolate',
+        merchant: null,
       ));
       expect(draft.views.single.view, isNull);
       expect(draft.corrections.single.single, (action: 'add', amount: 500));
@@ -130,6 +131,27 @@ void main() {
       await expectLater(send(text), throwsFormatException);
     },
   );
+
+  test('merchant context comes from one consistent approved heading', () {
+    List<ReceiptAnalysisSegment> segments(String text) => [
+      (id: _photo, view: 'auto', text: text),
+    ];
+    expect(approvedReceiptMerchant(segments('Synthetic Hardware')), isNull);
+    expect(
+      approvedReceiptMerchant(segments('Merchant: test@example.test')),
+      isNull,
+    );
+    expect(
+      approvedReceiptMerchant(segments('Merchant: Hardware\nالمتجر: Sports')),
+      isNull,
+    );
+    expect(
+      approvedReceiptMerchant(
+        segments('Merchant: Synthetic  Hardware\nالمتجر: synthetic hardware'),
+      ),
+      'synthetic hardware',
+    );
+  });
 
   test(
     'category lookup skips private text and sends only the identity',
@@ -152,7 +174,11 @@ void main() {
         token,
         debug: true,
       );
-      const identity = (barcode: '20012342', product: 'Unfamiliar wording');
+      const identity = (
+        barcode: '20012342',
+        product: 'Unfamiliar wording',
+        merchant: 'synthetic hardware',
+      );
       var statusCode = 200;
       var result = <String, Object?>{
         'currency': 'EGP',
@@ -168,7 +194,11 @@ void main() {
           'Bearer $token',
         );
         expect(jsonDecode(await utf8.decoder.bind(request).join()), {
-          'item': {'barcode': '20012342', 'product': 'Unfamiliar wording'},
+          'item': {
+            'barcode': '20012342',
+            'product': 'Unfamiliar wording',
+            'merchant': 'synthetic hardware',
+          },
           'currency': 'EGP',
         });
         request.response.statusCode = statusCode;

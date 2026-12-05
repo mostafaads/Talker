@@ -38,6 +38,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   bool _sending = false;
   String? _message;
   ReceiptAnalysisDraft? _draft;
+  String? _approvedMerchant;
   final _categoryHints = <ReceiptCategoryIdentity, ReceiptCategoryHint>{};
 
   Map<String, Object?> get _retryKey => {
@@ -168,7 +169,12 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         segments: segments,
         beforeSend: () => _saveRetry(saved),
       );
-      if (mounted) setState(() => _draft = draft);
+      if (mounted) {
+        setState(() {
+          _draft = draft;
+          _approvedMerchant = approvedReceiptMerchant(segments);
+        });
+      }
       unawaited(_suggestCategories(api, draft));
       await _saveRetry(saved, clear: true);
     } on PlatformException {
@@ -201,6 +207,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         draft.items
             .where(
               (item) =>
+                  _approvedMerchant != null ||
                   item.barcode != null ||
                   item.category == null ||
                   item.category == uncategorized,
@@ -209,12 +216,17 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
           ..sort((a, b) => (b.amount ?? -1).compareTo(a.amount ?? -1));
     for (final item in items) {
       if (!mounted) return;
-      final identity = receiptCategoryIdentity(item);
+      final identity = receiptCategoryIdentity(
+        item,
+        merchant: _approvedMerchant,
+      );
       if (identity == null || _categoryHints.containsKey(identity)) continue;
       try {
         final hint = await api.suggestCategory(identity, draft.currency);
         if (!mounted || hint == null) return;
         setState(() => _categoryHints[identity] = hint);
+      } on FormatException {
+        continue;
       } on Exception {
         return;
       }
@@ -284,7 +296,11 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   };
 
   String _categoryDetail(ReceiptAnalysisItem item) {
-    final hint = _categoryHints[receiptCategoryIdentity(item)];
+    final hint =
+        _categoryHints[receiptCategoryIdentity(
+          item,
+          merchant: _approvedMerchant,
+        )];
     if (hint?.category case final suggested?) {
       return [
         'Suggested ${categoryLabel(suggested)}',
