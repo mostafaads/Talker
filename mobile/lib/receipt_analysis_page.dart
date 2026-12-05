@@ -38,6 +38,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   bool _sending = false;
   String? _message;
   ReceiptAnalysisDraft? _draft;
+  final _categoryHints = <ReceiptCategoryIdentity, ReceiptCategoryHint>{};
 
   Map<String, Object?> get _retryKey => {
     'session': widget.session,
@@ -168,6 +169,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         beforeSend: () => _saveRetry(saved),
       );
       if (mounted) setState(() => _draft = draft);
+      unawaited(_suggestCategories(api, draft));
       await _saveRetry(saved, clear: true);
     } on PlatformException {
       if (mounted) {
@@ -188,6 +190,34 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
       });
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _suggestCategories(
+    ReceiptAnalysisApi api,
+    ReceiptAnalysisDraft draft,
+  ) async {
+    final items =
+        draft.items
+            .where(
+              (item) =>
+                  item.barcode != null ||
+                  item.category == null ||
+                  item.category == uncategorized,
+            )
+            .toList()
+          ..sort((a, b) => (b.amount ?? -1).compareTo(a.amount ?? -1));
+    for (final item in items) {
+      if (!mounted) return;
+      final identity = receiptCategoryIdentity(item);
+      if (identity == null || _categoryHints.containsKey(identity)) continue;
+      try {
+        final hint = await api.suggestCategory(identity, draft.currency);
+        if (!mounted || hint == null) return;
+        setState(() => _categoryHints[identity] = hint);
+      } on Exception {
+        return;
+      }
     }
   }
 
@@ -253,6 +283,30 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
     _ => 'Automatic view',
   };
 
+  String _categoryDetail(ReceiptAnalysisItem item) {
+    final hint = _categoryHints[receiptCategoryIdentity(item)];
+    if (hint?.category case final suggested?) {
+      return [
+        'Suggested ${categoryLabel(suggested)}',
+        if (suggested == item.category && item.subcategory != null)
+          item.subcategory!.replaceAll('_', ' '),
+      ].join(' · ');
+    }
+    return switch (hint?.status) {
+      'product_ambiguous' => 'Multiple matches · category needs review',
+      'category_gap' when hint?.label != null =>
+        'Possible new category · ${hint!.label}',
+      'category_gap' => 'No matching category · needs review',
+      _ when item.category == null || item.category == uncategorized =>
+        'Category needs review',
+      _ => [
+        categoryLabel(item.category!),
+        if (item.subcategory case final subcategory?)
+          subcategory.replaceAll('_', ' '),
+      ].join(' · '),
+    };
+  }
+
   List<Widget> _draftItems(ReceiptAnalysisDraft draft) {
     final currency = draft.currency;
     final total = draft.total;
@@ -269,14 +323,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
           title: Text(
             item.description.isEmpty ? 'Unreadable item' : item.description,
           ),
-          subtitle: Text(
-            [
-              if (item.category case final category?) categoryLabel(category),
-              if (item.subcategory case final subcategory?)
-                subcategory.replaceAll('_', ' '),
-              if (item.category == null) 'Category needs review',
-            ].join(' · '),
-          ),
+          subtitle: Text(_categoryDetail(item)),
           trailing: Text(
             currency != null && item.amount != null
                 ? displayAmount(currency, item.amount!)

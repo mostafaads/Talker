@@ -7,10 +7,18 @@ import 'sync.dart' show desktopEndpoint;
 typedef ReceiptAnalysisSegment = ({String id, String view, String text});
 typedef ReceiptAnalysisItem = ({
   String description,
+  String? barcode,
   int? amount,
   String? category,
   String? subcategory,
 });
+typedef ReceiptCategoryIdentity = ({String? barcode, String? product});
+typedef ReceiptCategoryHint = ({
+  String status,
+  String? category,
+  String? label,
+});
+const _rejectedCategoryIdentity = Object();
 typedef ReceiptViewSuggestion = ({int photo, String? view});
 typedef ReceiptAnalysisDraft = ({
   String? currency,
@@ -64,6 +72,19 @@ bool _validBarcode(String value) {
     sum += digit * (offset.isOdd ? 3 : 1);
   }
   return sum % 10 == 0;
+}
+
+ReceiptCategoryIdentity? receiptCategoryIdentity(ReceiptAnalysisItem item) {
+  final product = item.description.trim();
+  final wording =
+      product.isNotEmpty &&
+          product.runes.length <= 120 &&
+          !RegExp(r'[\x00-\x1f\[\]@\\]').hasMatch(product) &&
+          redactReceiptText(product) == product
+      ? product
+      : null;
+  if (item.barcode == null && wording == null) return null;
+  return (barcode: item.barcode, product: wording);
 }
 
 class ReceiptAnalysisException implements Exception {
@@ -141,24 +162,96 @@ class ReceiptAnalysisApi {
       );
     }
     await beforeSend?.call();
+    final reply = await _post(
+      '/v1/receipt-sessions/analyze',
+      bytes,
+      onError: (status) => switch (status) {
+        401 => 'The desktop rejected the sync token.',
+        404 => 'Receipt analysis is unavailable on this desktop.',
+        400 || 413 => 'The desktop could not accept this receipt selection.',
+        _ => 'The desktop could not analyze this receipt. You can try again.',
+      },
+    );
+    return _readDraft(reply, session, source, segments);
+  }
+
+  Future<ReceiptCategoryHint?> suggestCategory(
+    ReceiptCategoryIdentity identity,
+    String? currency,
+  ) async {
+    final reply = await _post(
+      '/v1/receipt-item-category-suggestions',
+      utf8.encode(
+        jsonEncode({
+          'item': {
+            if (identity.barcode case final barcode?) 'barcode': barcode,
+            if (identity.product case final product?) 'product': product,
+          },
+          if (currency != null) 'currency': currency,
+        }),
+      ),
+      optional: true,
+      onError: (_) => 'Category suggestions are temporarily unavailable.',
+    );
+    if (reply == null) return null;
+    if (identical(reply, _rejectedCategoryIdentity)) {
+      return (status: 'product_unidentified', category: null, label: null);
+    }
+    const invalid = FormatException('Invalid desktop category suggestion');
+    if (reply is! Map || reply['currency'] != currency) throw invalid;
+    final status = reply['status'];
+    final suggestion = reply['suggestion'];
+    final label = reply['proposed_label'];
+    switch (status) {
+      case 'suggested':
+        if (suggestion is! Map ||
+            !categories.containsKey(suggestion['category_id']) ||
+            label != null) {
+          throw invalid;
+        }
+        return (
+          status: 'suggested',
+          category: suggestion['category_id'] as String,
+          label: null,
+        );
+      case 'product_ambiguous':
+      case 'product_unidentified':
+      case 'category_gap':
+        if (suggestion != null ||
+            (label != null && (status != 'category_gap' || label is! String))) {
+          throw invalid;
+        }
+        return (
+          status: status as String,
+          category: null,
+          label: label as String?,
+        );
+      default:
+        throw invalid;
+    }
+  }
+
+  Future<Object?> _post(
+    String path,
+    List<int> bytes, {
+    bool optional = false,
+    required String Function(int) onError,
+  }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    Future<ReceiptAnalysisDraft> exchange() async {
-      final request = await client.postUrl(
-        endpoint.resolve('/v1/receipt-sessions/analyze'),
-      );
+    Future<Object?> exchange() async {
+      final request = await client.postUrl(endpoint.resolve(path));
       request.followRedirects = false;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.contentType = ContentType.json;
       request.contentLength = bytes.length;
       request.add(bytes);
       final response = await request.close();
+      if (optional && response.statusCode == 404) return null;
+      if (optional && response.statusCode == 400) {
+        return _rejectedCategoryIdentity;
+      }
       if (response.statusCode != 200) {
-        throw ReceiptAnalysisException(switch (response.statusCode) {
-          401 => 'The desktop rejected the sync token.',
-          404 => 'Receipt analysis is unavailable on this desktop.',
-          400 || 413 => 'The desktop could not accept this receipt selection.',
-          _ => 'The desktop could not analyze this receipt. You can try again.',
-        });
+        throw ReceiptAnalysisException(onError(response.statusCode));
       }
       final data = <int>[];
       await for (final chunk in response) {
@@ -167,12 +260,7 @@ class ReceiptAnalysisApi {
         }
         data.addAll(chunk);
       }
-      return _readDraft(
-        jsonDecode(utf8.decode(data)),
-        session,
-        source,
-        segments,
-      );
+      return jsonDecode(utf8.decode(data));
     }
 
     try {
@@ -217,6 +305,7 @@ class ReceiptAnalysisApi {
       final amount = row['amount_minor'];
       final category = row['category'];
       final subcategory = row['subcategory'];
+      final barcode = row['barcode'];
       if ((label != null && label is! String) ||
           (amount != null && (amount is! int || amount < 0)) ||
           (category != null && category is! String) ||
@@ -225,6 +314,12 @@ class ReceiptAnalysisApi {
       }
       items.add((
         description: label as String? ?? '',
+        barcode:
+            barcode is String &&
+                RegExp(r'^(?:[0-9]{8}|[0-9]{12,14})$').hasMatch(barcode) &&
+                _validBarcode(barcode)
+            ? barcode
+            : null,
         amount: amount as int?,
         category: category as String?,
         subcategory: subcategory as String?,

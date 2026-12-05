@@ -75,6 +75,7 @@ void main() {
               'items': [
                 {
                   'description': 'Chocolate',
+                  'barcode': '20012342',
                   'amount_minor': 500,
                   'category': 'groceries',
                   'subcategory': 'sweets',
@@ -119,10 +120,84 @@ void main() {
       expect(draft.currency, 'EUR');
       expect(draft.remainder, 500);
       expect(draft.items.single.description, 'Chocolate');
+      expect(receiptCategoryIdentity(draft.items.single), (
+        barcode: '20012342',
+        product: 'Chocolate',
+      ));
       expect(draft.views.single.view, isNull);
       expect(draft.corrections.single.single, (action: 'add', amount: 500));
       valid = false;
       await expectLater(send(text), throwsFormatException);
+    },
+  );
+
+  test(
+    'category lookup skips private text and sends only the identity',
+    () async {
+      expect(
+        receiptCategoryIdentity((
+          description: 'office@example.test',
+          barcode: null,
+          category: null,
+          subcategory: null,
+          amount: 500,
+        )),
+        isNull,
+      );
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      const token = 'synthetic-receipt-analysis-aaaaaaaaaaaa';
+      final api = ReceiptAnalysisApi(
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        token,
+        debug: true,
+      );
+      const identity = (barcode: '20012342', product: 'Unfamiliar wording');
+      var statusCode = 200;
+      var result = <String, Object?>{
+        'currency': 'EGP',
+        'status': 'suggested',
+        'suggestion': {'category_id': 'groceries'},
+        'proposed_label': null,
+      };
+      server.listen((request) async {
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/v1/receipt-item-category-suggestions');
+        expect(
+          request.headers.value(HttpHeaders.authorizationHeader),
+          'Bearer $token',
+        );
+        expect(jsonDecode(await utf8.decoder.bind(request).join()), {
+          'item': {'barcode': '20012342', 'product': 'Unfamiliar wording'},
+          'currency': 'EGP',
+        });
+        request.response.statusCode = statusCode;
+        request.response.write(jsonEncode(result));
+        await request.response.close();
+      });
+      expect(await api.suggestCategory(identity, 'EGP'), (
+        status: 'suggested',
+        category: 'groceries',
+        label: null,
+      ));
+      result = {
+        'currency': 'EGP',
+        'status': 'category_gap',
+        'suggestion': null,
+        'proposed_label': 'Workshops',
+      };
+      expect(await api.suggestCategory(identity, 'EGP'), (
+        status: 'category_gap',
+        category: null,
+        label: 'Workshops',
+      ));
+      result['currency'] = 'USD';
+      await expectLater(
+        api.suggestCategory(identity, 'EGP'),
+        throwsFormatException,
+      );
+      statusCode = 404;
+      expect(await api.suggestCategory(identity, 'EGP'), isNull);
     },
   );
 }
