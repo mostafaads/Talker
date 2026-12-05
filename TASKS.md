@@ -12,8 +12,10 @@
 - [x] **Second desktop** (@mostafaads) · Reviewed the receipt stack and published its proposed merge order, individual CI results and combined documentation conflicts. [Receipt stack review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424099449)
 - [x] **Second desktop** (@mostafaads) · Verified continuous capture, Stop and timer reset on the Android 16 emulator, and ran combined CI at `d5f602d`. [Combined-stack PR #108](https://github.com/mostafaads/Talker/pull/108)
 - [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-screenshot-sessions`. Verified explicit screenshot sessions, ordered picker imports, Stop, inactivity expiry and restart persistence on the Galaxy S9.
-- [ ] **Second desktop** (@mostafaads) · Publish an overlapping synthetic screenshot fixture and expected analysis result on the verified combined backend. Then verify the screenshot picker flow on the Android 16 emulator. [Screenshot handoff](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424581426)
-- [ ] Confirm the owner-approved consent and app selection flow for automatic capture of allowlisted apps.
+- [x] **Second desktop** (@mostafaads) · Verified the overlapping screenshot fixture on backend `d5f602d` and the Android 16 picker on mobile `fefd136`. [Backend fixture](https://github.com/mostafaads/Talker/issues/89#issuecomment-7427472860) · [Emulator result](https://github.com/mostafaads/Talker/issues/89#issuecomment-7430758381)
+- [ ] **Second desktop** (@mostafaads) · Bring PR #109 into draft combined PR #108, rerun combined CI and exercise Android 16 picker, approval and draft delivery end to end against the candidate backend. [Integration assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7431575295)
+- [x] **Primary laptop** (@mostafaads) · `docs/android-screenshot-consent`. Review Android's screenshot and window capture APIs against the app allowlist and consent requirements.
+- [ ] **Primary laptop** (@mostafaads) · Resolve the owner choice between keeping the picker flow and testing an explicit app-window capture button on a synthetic Android 16 emulator with Accessibility access.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
