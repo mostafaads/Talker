@@ -1,3 +1,30 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/debug_network_security"/>
+    <queries>
+        <package android:name="com.talkerapp.receiptfixture" />
+    </queries>
+    <application android:networkSecurityConfig="@xml/debug_network_security">
+        <activity
+            android:name=".WindowCapturePrototypeActivity"
+            android:enabled="${windowCapturePrototypeEnabled}"
+            android:exported="true"
+            android:theme="@style/NormalTheme" />
+        <activity
+            android:name=".WindowCaptureFixtureActivity"
+            android:enabled="${windowCaptureFixtureEnabled}"
+            android:exported="true"
+            android:theme="@style/NormalTheme" />
+        <service
+            android:name=".WindowCapturePrototypeService"
+            android:enabled="${windowCapturePrototypeEnabled}"
+            android:exported="true"
+            android:label="@string/window_capture_prototype_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/window_capture_prototype_service" />
+        </service>
+    </application>
 </manifest>
