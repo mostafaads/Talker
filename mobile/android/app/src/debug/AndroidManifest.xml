@@ -26,15 +26,5 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/window_capture_prototype_service" />
         </service>
-        <provider
-            android:name=".WindowCaptureFileProvider"
-            android:authorities="${applicationId}.window_capture"
-            android:enabled="${windowCapturePrototypeEnabled}"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/window_capture_prototype_paths" />
-        </provider>
     </application>
 </manifest>

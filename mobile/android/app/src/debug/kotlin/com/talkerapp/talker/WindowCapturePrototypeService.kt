@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.Gravity
@@ -23,7 +24,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -50,6 +51,12 @@ class WindowCapturePrototypeService : AccessibilityService() {
             return
         }
         connected = this
+        encoder.execute {
+            inbox.clearAbandonedWindowImports()
+            File(cacheDir, "window-capture").listFiles()
+                ?.filter { it.name.startsWith("synthetic-") && it.name.endsWith(".png") }
+                ?.forEach { it.delete() }
+        }
         ContextCompat.registerReceiver(
             this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
@@ -102,7 +109,9 @@ class WindowCapturePrototypeService : AccessibilityService() {
         packageManager.checkSignatures(packageName, FIXTURE_PACKAGE) == PackageManager.SIGNATURE_MATCH
 
     private fun eligibleWindow(): Int? {
-        if (connected !== this || session == null || getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+        if (connected !== this || session == null ||
+            !getSystemService(PowerManager::class.java).isInteractive ||
+            getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
             return null
         }
         if (lastSaveDeadline != 0L && SystemClock.elapsedRealtime() >= lastSaveDeadline) return null
@@ -182,27 +191,12 @@ class WindowCapturePrototypeService : AccessibilityService() {
                     return
                 }
                 encoder.execute {
-                    val staged = encode(result)
+                    val image = encode(result)
                     main.post {
-                        try {
-                            if (staged != null && matches(group, ticket, expectedWindow)) {
-                                val uri = FileProvider.getUriForFile(
-                                    this@WindowCapturePrototypeService, "$packageName.window_capture", staged,
-                                )
-                                val saved = inbox.receive(uri, "screenshot", group)
-                                if (saved) {
-                                    lastSaveDeadline = SystemClock.elapsedRealtime() + ReceiptCameraActivity.IDLE_MS
-                                    main.removeCallbacks(expire)
-                                    main.postDelayed(expire, ReceiptCameraActivity.IDLE_MS)
-                                }
-                                completeCapture(if (saved) "Synthetic screenshot saved" else "Screenshot already in Review")
-                            } else {
-                                completeCapture(null)
-                            }
-                        } catch (_: Exception) {
-                            completeCapture("Could not save the synthetic screenshot")
-                        } finally {
-                            staged?.delete()
+                        when {
+                            !matches(group, ticket, expectedWindow) -> completeCapture(null)
+                            image == null -> completeCapture("Could not encode the synthetic screenshot")
+                            else -> prepareImport(image, group, ticket, expectedWindow)
                         }
                     }
                 }
@@ -219,11 +213,40 @@ class WindowCapturePrototypeService : AccessibilityService() {
         })
     }
 
+    private fun prepareImport(image: ByteArray, group: String, ticket: Long, expectedWindow: Int) {
+        encoder.execute {
+            val pending = try {
+                inbox.prepareWindowScreenshot(image)
+            } catch (_: Exception) {
+                null
+            }
+            main.post {
+                pending.use {
+                    val message = try {
+                        when {
+                            !matches(group, ticket, expectedWindow) -> null
+                            pending == null -> "Could not save the synthetic screenshot"
+                            inbox.publishWindowScreenshot(pending, group) -> {
+                                lastSaveDeadline = SystemClock.elapsedRealtime() + ReceiptCameraActivity.IDLE_MS
+                                main.removeCallbacks(expire)
+                                main.postDelayed(expire, ReceiptCameraActivity.IDLE_MS)
+                                "Synthetic screenshot saved"
+                            }
+                            else -> "Screenshot already in Review"
+                        }
+                    } catch (_: Exception) {
+                        "Could not save the synthetic screenshot"
+                    }
+                    completeCapture(message)
+                }
+            }
+        }
+    }
+
     private fun matches(group: String, ticket: Long, expectedWindow: Int) =
         session == group && generation == ticket && eligibleWindow() == expectedWindow
 
-    private fun encode(result: ScreenshotResult): File? {
-        var file: File? = null
+    private fun encode(result: ScreenshotResult): ByteArray? =
         try {
             result.hardwareBuffer.use { buffer ->
                 val hardware = checkNotNull(Bitmap.wrapHardwareBuffer(buffer, result.colorSpace))
@@ -233,21 +256,16 @@ class WindowCapturePrototypeService : AccessibilityService() {
                     hardware.recycle()
                 }
                 try {
-                    val directory = File(cacheDir, "window-capture")
-                    check(directory.isDirectory || directory.mkdirs())
-                    val staged = File.createTempFile("synthetic-", ".png", directory)
-                    file = staged
-                    check(staged.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) })
+                    val output = ByteArrayOutputStream()
+                    check(image.compress(Bitmap.CompressFormat.PNG, 100, output))
+                    output.toByteArray()
                 } finally {
                     image.recycle()
                 }
             }
-            return file
         } catch (_: Exception) {
-            file?.delete()
-            return null
+            null
         }
-    }
 
     private fun completeCapture(message: String?) {
         busy = false

@@ -18,7 +18,10 @@
 - [x] **Primary laptop** (@mostafaads) · Owner approved a synthetic-only Android 16 window capture prototype with Accessibility access. The Galaxy S9 uses the picker.
 - [x] **Primary laptop** (@mostafaads) · `prototype/mobile-allowlisted-window-capture`. Verified explicit captures of the signed synthetic app, denial for protected and unlisted windows, explicit Stop and ordered private staging on a disposable Android 16 emulator.
 - [x] **Primary laptop** (@mostafaads) · `test/mobile-window-capture-interruption`. Verified that Stop and screen lock discard a new held screenshot and that unlocking leaves capture off. The uninterrupted control saved its screenshot.
-- [ ] **Second desktop** (@mostafaads) · Review draft #108 for release readiness and independently inspect prototype #111's build, consent and app allowlist boundaries. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7433508844)
+- [x] **Primary laptop** (@mostafaads) · `fix/mobile-window-capture-memory`. Recheck session, screen and window eligibility after inbox preparation. Verified Stop, screen-off, process termination and reconnect on the disposable emulator. The normal save preserved the exact tested image.
+- [ ] **Second desktop** (@mostafaads) · [Suggest categories for first-seen receipt items](https://github.com/mostafaads/Talker/issues/113). Fall back to product identification when no remembered rule applies.
+- [ ] **Primary laptop** (@mostafaads) · Integrate first-time category suggestions into Android Review once issue #113 publishes its response contract. Verify how Android displays suggested categories and rows that still need input, using synthetic receipt drafts. Keep older backend responses readable.
+- [x] **Second desktop** (@mostafaads) · Reviewed draft #108 for release readiness and inspected prototype #111's build, consent and app allowlist boundaries. [Release review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7442905333) · [Prototype review](https://github.com/mostafaads/Talker/pull/111#issuecomment-7442905069)
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 

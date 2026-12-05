@@ -10,15 +10,12 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.FileProvider
 
 internal const val PROTOTYPE_PACKAGE = "com.talkerapp.talker.windowprototype"
 internal const val FIXTURE_PACKAGE = "com.talkerapp.receiptfixture"
 
 internal fun isWindowCaptureEmulator() =
     Build.VERSION.SDK_INT == 36 && Build.HARDWARE == "ranchu"
-
-class WindowCaptureFileProvider : FileProvider()
 
 class WindowCapturePrototypeActivity : Activity() {
     private lateinit var status: TextView

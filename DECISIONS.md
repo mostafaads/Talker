@@ -137,3 +137,9 @@
 
 - The owner approved testing with Accessibility access on a disposable Android 16 emulator. The prototype lives in the Android debug source set, with its components disabled by default. It requires `talkerWindowCapturePrototype=true`, API 36 on the Android emulator, and dedicated application IDs. The only eligible target is the synthetic fixture app signed with the same debug key.
 - Build two ignored copies of `mobile/` with `flutter build apk --debug`. Set `applicationId` to `com.talkerapp.talker.windowprototype` in the first copy and `com.talkerapp.receiptfixture` in the second. Append `talkerWindowCapturePrototype=true` to each copy's `android/gradle.properties`. Install both on the disposable emulator. Launch `com.talkerapp.talker.WindowCapturePrototypeActivity` in the first app, enable **Talker synthetic window capture** in Android Accessibility settings, and tap **Start synthetic window session**. The fixture provides a second receipt view and a protected test window.
+
+## Synthetic capture publication boundary
+
+- Keep the encoded PNG in memory until the selected window, screen and session pass the pre-import check. Prepare the private inbox copy on a worker. Recheck those conditions on the main thread after preparation and before publishing the image in Review.
+- Discard rejected temporary imports and sweep abandoned prototype imports when the service reconnects. A stopped process leaves no ordinary receipt record for an unpublished image. Existing camera and document picker capture paths continue to use the same inbox validation.
+- Keep a captured window's encoded PNG in memory until the service rechecks the session and window. Prepare the private inbox import off the main thread and recheck eligibility immediately before publishing the validated image. Clear abandoned prototype imports when the synthetic service reconnects. Camera and document-picker imports use the same inbox validation, hashing, deduplication and ordering.

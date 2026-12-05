@@ -10,6 +10,7 @@ import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -161,12 +162,33 @@ internal class ReceiptInbox(private val context: Context) :
 
     fun receive(uri: Uri, captureKind: String = "manual_share", captureSession: String? = null): Boolean {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
-        val pendingFile = File.createTempFile("incoming-", ".part", directory)
+        return prepare("incoming-") {
+            context.contentResolver.openInputStream(uri) ?: throw IOException("Shared image is unavailable")
+        }.use { publish(it, captureKind, captureSession) }
+    }
+
+    internal class PendingImage(val file: File, val hash: String, val extension: String) : AutoCloseable {
+        override fun close() {
+            file.delete()
+        }
+    }
+
+    fun prepareWindowScreenshot(image: ByteArray): PendingImage =
+        prepare(WINDOW_IMPORT) { image.inputStream() }
+
+    fun publishWindowScreenshot(image: PendingImage, captureSession: String): Boolean =
+        publish(image, "screenshot", captureSession)
+
+    fun clearAbandonedWindowImports() {
+        directory.listFiles()?.filter { it.name.startsWith(WINDOW_IMPORT) && it.name.endsWith(".part") }
+            ?.forEach { it.delete() }
+    }
+
+    private fun prepare(prefix: String, openInput: () -> InputStream): PendingImage {
+        val pendingFile = File.createTempFile(prefix, ".part", directory)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
-            val input = context.contentResolver.openInputStream(uri)
-                ?: throw IOException("Shared image is unavailable")
-            input.use { stream ->
+            openInput().use { stream ->
                 FileOutputStream(pendingFile).use { output ->
                     val buffer = ByteArray(32768)
                     var size = 0L
@@ -185,22 +207,27 @@ internal class ReceiptInbox(private val context: Context) :
             val hash = digest.digest().joinToString("") {
                 (it.toInt() and 255).toString(16).padStart(2, '0')
             }
-            val db = writableDatabase
-            val existing = db.rawQuery("SELECT filename FROM receipt WHERE sha256 = ?", arrayOf(hash)).use {
-                if (it.moveToFirst()) it.getString(0) else null
-            }
-            val file = when {
-                existing != null -> receiptPath(existing)
-                captureSession == null -> File(directory, "$hash.$extension")
-                else -> sessionDestination(captureSession, captureKind, hash, extension)
-            }
-            if (!file.exists() && !pendingFile.renameTo(file)) {
-                throw IOException("Could not finish staging shared image")
-            }
-            return existing == null && addRecord(db, file, hash, captureKind)
-        } finally {
+            return PendingImage(pendingFile, hash, extension)
+        } catch (error: Throwable) {
             pendingFile.delete()
+            throw error
         }
+    }
+
+    private fun publish(image: PendingImage, captureKind: String, captureSession: String?): Boolean {
+        val db = writableDatabase
+        val existing = db.rawQuery("SELECT filename FROM receipt WHERE sha256 = ?", arrayOf(image.hash)).use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+        val file = when {
+            existing != null -> receiptPath(existing)
+            captureSession == null -> File(directory, "${image.hash}.${image.extension}")
+            else -> sessionDestination(captureSession, captureKind, image.hash, image.extension)
+        }
+        if (!file.exists() && !image.file.renameTo(file)) {
+            throw IOException("Could not finish staging shared image")
+        }
+        return existing == null && addRecord(db, file, image.hash, captureKind)
     }
 
     private fun sessionKind(folder: File): String =
@@ -393,6 +420,7 @@ internal class ReceiptInbox(private val context: Context) :
     companion object {
         private const val SCREENSHOT_SESSION = ".screenshot"
         private const val MAX_BYTES = 15L * 1024 * 1024
+        private const val WINDOW_IMPORT = "window-import-"
         private val RECEIPT_FILE = Regex("([0-9a-f]{64})\\.(jpg|png)")
         private val SESSION_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
         private val SESSION_SEGMENT = Regex("([1-9][0-9]*)-([0-9a-f]{64})\\.(jpg|png)")
