@@ -1,0 +1,7 @@
+<resources>
+    <string name="receipt_widget_name">Talker shortcuts</string>
+    <string name="receipt_widget_open">Talker</string>
+    <string name="receipt_widget_camera">Camera</string>
+    <string name="receipt_widget_open_description">Open Talker</string>
+    <string name="receipt_widget_camera_description">Open Talker receipt camera</string>
+</resources>
