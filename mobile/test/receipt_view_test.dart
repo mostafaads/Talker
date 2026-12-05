@@ -3,6 +3,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:talker/receipt_view.dart';
 
 void main() {
+  testWidgets('screenshot sessions require explicit start and selection', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final actions = <String>[];
+    bool? active;
+    messenger.setMockMethodCallHandler(receiptChannel, (call) async {
+      switch (call.method) {
+        case 'list':
+          return [];
+        case 'pendingPhoto':
+          return false;
+        case 'captureSessionStatus':
+          return active == null ? null : {'active': active, 'screenshot': true};
+        case 'startScreenshotSession':
+        case 'addSessionScreenshot':
+        case 'stopCaptureSession':
+          actions.add(call.method);
+          active = call.method != 'stopCaptureSession';
+          return null;
+      }
+      throw StateError('Unexpected receipt method ${call.method}');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(receiptChannel, null));
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: ReceiptInboxView())),
+    );
+    await tester.pumpAndSettle();
+    expect(actions, isEmpty);
+
+    await tester.tap(find.text('Start screenshot session'));
+    await tester.pumpAndSettle();
+    expect(actions, ['startScreenshotSession']);
+    expect(find.text('Screenshot session active'), findsOneWidget);
+
+    await tester.tap(find.text('Add screenshot'));
+    await tester.pumpAndSettle();
+    expect(actions, ['startScreenshotSession', 'addSessionScreenshot']);
+
+    await tester.tap(find.text('Screenshot session active'));
+    await tester.pumpAndSettle();
+    expect(actions.last, 'stopCaptureSession');
+    expect(find.text('Screenshot session off'), findsOneWidget);
+    expect(find.text('Add screenshot'), findsNothing);
+  });
+
   testWidgets('receipt text is requested by local evidence ID', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     final reads = <(String, String)>[];

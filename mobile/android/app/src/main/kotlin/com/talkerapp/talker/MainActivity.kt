@@ -43,19 +43,23 @@ class MainActivity : FlutterActivity() {
     private var pendingLedgerReturn: Pair<String, MethodChannel.Result>? = null
     private var takingPhoto = false
     private var captureSession: String? = null
+    private var screenshotSession = false
     private var captureDeadline = 0L
     private var captureOffUntil = 0L
     private var reviewFromWidget = false
     private val cameraFiles by lazy { ReceiptCameraFiles(applicationContext) }
     private var galleryCaptureKind: String? = null
+    private var gallerySession: String? = null
     private var importingPhoto = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
         captureSession = savedInstanceState?.getString(CAPTURE_SESSION)
+        screenshotSession = savedInstanceState?.getBoolean(SCREENSHOT_SESSION) ?: false
         captureDeadline = savedInstanceState?.getLong(CAPTURE_DEADLINE) ?: 0L
         captureOffUntil = savedInstanceState?.getLong(CAPTURE_OFF_UNTIL) ?: 0L
         galleryCaptureKind = savedInstanceState?.getString(GALLERY_KIND)
+        gallerySession = savedInstanceState?.getString(GALLERY_SESSION)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveImage(intent)
     }
@@ -63,9 +67,11 @@ class MainActivity : FlutterActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean(CAMERA_ACTIVE, takingPhoto)
         outState.putString(CAPTURE_SESSION, captureSession)
+        outState.putBoolean(SCREENSHOT_SESSION, screenshotSession)
         outState.putLong(CAPTURE_DEADLINE, captureDeadline)
         outState.putLong(CAPTURE_OFF_UNTIL, captureOffUntil)
         outState.putString(GALLERY_KIND, galleryCaptureKind)
+        outState.putString(GALLERY_SESSION, gallerySession)
         super.onSaveInstanceState(outState)
     }
 
@@ -88,8 +94,10 @@ class MainActivity : FlutterActivity() {
 
     @Suppress("DEPRECATION")
     private fun takePhoto() {
-        check(!takingPhoto && !importingPhoto && !cameraFiles.hasPendingPhoto)
+        check(!takingPhoto && !importingPhoto && !cameraFiles.hasPendingPhoto && galleryCaptureKind == null)
         expireCaptureSession()
+        if (screenshotSession) stopCaptureSession(showOff = false)
+        screenshotSession = false
         captureOffUntil = 0L
         val capture = Intent(this, ReceiptCameraActivity::class.java).apply {
             putExtra(ReceiptCameraActivity.SESSION, captureSession)
@@ -195,10 +203,17 @@ class MainActivity : FlutterActivity() {
         }
         if (requestCode == GALLERY_REQUEST) {
             val kind = galleryCaptureKind
+            val session = gallerySession
             galleryCaptureKind = null
+            gallerySession = null
             val uri = data?.data
             if (resultCode == Activity.RESULT_OK && kind != null && uri != null) {
-                importReceipt(uri, kind)
+                expireCaptureSession()
+                if (session == null || session == captureSession) {
+                    importReceipt(uri, kind, session)
+                } else {
+                    notifyReview("The screenshot session ended. Start a session to add the screenshot.")
+                }
             }
             return
         }
@@ -215,12 +230,13 @@ class MainActivity : FlutterActivity() {
     }
 
     @Suppress("DEPRECATION")
-    private fun chooseReceiptImage(kind: String) {
+    private fun chooseReceiptImage(kind: String, session: String? = null) {
         require(kind == "camera_photo" || kind == "screenshot")
         check(galleryCaptureKind == null && !takingPhoto)
         galleryCaptureKind = kind
+        gallerySession = session
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (session == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 try {
                     startActivityForResult(Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"), GALLERY_REQUEST)
                     return
@@ -232,11 +248,13 @@ class MainActivity : FlutterActivity() {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = "image/*"
                 putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png"))
+                if (session != null) putExtra(Intent.EXTRA_LOCAL_ONLY, true)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivityForResult(picker, GALLERY_REQUEST)
         } catch (error: Exception) {
             galleryCaptureKind = null
+            gallerySession = null
             throw error
         }
     }
@@ -281,10 +299,14 @@ class MainActivity : FlutterActivity() {
         expireCaptureSession()
         val now = SystemClock.elapsedRealtime()
         if (captureSession != null) {
-            return mapOf("active" to true, "remainingMs" to captureDeadline.takeIf { it > now }?.minus(now))
+            return mapOf(
+                "active" to true,
+                "screenshot" to screenshotSession,
+                "remainingMs" to captureDeadline.takeIf { it > now }?.minus(now),
+            )
         }
         return if (captureOffUntil in (now + 1)..(now + CAPTURE_OFF_MS)) {
-            mapOf("active" to false, "remainingMs" to captureOffUntil - now)
+            mapOf("active" to false, "screenshot" to screenshotSession, "remainingMs" to captureOffUntil - now)
         } else null
     }
 
@@ -305,10 +327,12 @@ class MainActivity : FlutterActivity() {
         importReceipt(uri, "manual_share")
     }
 
-    private fun importReceipt(uri: Uri, captureKind: String) {
+    private fun importReceipt(uri: Uri, captureKind: String, session: String? = null) {
         receiptWorker.execute {
+            var saved = false
             val message = try {
-                if (receipts.receive(uri, captureKind)) "Image added to Talker review"
+                saved = receipts.receive(uri, captureKind, session)
+                if (saved) "Image added to Talker review"
                 else "This image is already in Talker review"
             } catch (_: ReceiptInbox.ImageTooLarge) {
                 "Share an image under 15 MB"
@@ -317,7 +341,13 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {
                 "Could not open the shared image"
             }
-            notifyReview(message)
+            runOnUiThread {
+                expireCaptureSession()
+                if (saved && session != null && session == captureSession) {
+                    captureDeadline = SystemClock.elapsedRealtime() + ReceiptCameraActivity.IDLE_MS
+                }
+                notifyReview(message)
+            }
         }
     }
 
@@ -339,6 +369,24 @@ class MainActivity : FlutterActivity() {
                         reviewFromWidget = false
                     }
                     "captureSessionStatus" -> result.success(activeCaptureStatus())
+                    "startScreenshotSession", "addSessionScreenshot" -> {
+                        try {
+                            expireCaptureSession()
+                            if (call.method == "startScreenshotSession") {
+                                check(!takingPhoto && galleryCaptureKind == null)
+                                captureSession = receipts.startCaptureSession("screenshot")
+                                screenshotSession = true
+                                captureDeadline = 0L
+                                captureOffUntil = 0L
+                            } else {
+                                check(screenshotSession)
+                                chooseReceiptImage("screenshot", checkNotNull(captureSession))
+                            }
+                            result.success(null)
+                        } catch (_: Exception) {
+                            result.error("SCREENSHOT_SESSION", "Could not open the screenshot session", null)
+                        }
+                    }
                     "stopCaptureSession" -> {
                         stopCaptureSession(showOff = call.argument<Boolean>("showOff") == true)
                         result.success(null)
@@ -849,6 +897,7 @@ class MainActivity : FlutterActivity() {
         private const val CAMERA_ACTIVE = "talker.camera.active"
         private const val CAMERA_REQUEST = 418
         private const val CAPTURE_SESSION = "receipt-capture-session"
+        private const val SCREENSHOT_SESSION = "receipt-screenshot-session"
         private const val CAPTURE_DEADLINE = "receipt-capture-deadline"
         private const val CAPTURE_OFF_UNTIL = "receipt-capture-off-until"
         private const val CAPTURE_OFF_MS = 60_000L
@@ -858,6 +907,7 @@ class MainActivity : FlutterActivity() {
         private const val USB_RETURN_REQUEST = 423
         private const val USB_LEDGER_RETURN_REQUEST = 424
         private const val GALLERY_KIND = "talker.gallery.kind"
+        private const val GALLERY_SESSION = "talker.gallery.session"
         private val worker = Executors.newSingleThreadExecutor()
         private val receiptWorker = Executors.newSingleThreadExecutor()
         private val ocrWorker = Executors.newSingleThreadExecutor()

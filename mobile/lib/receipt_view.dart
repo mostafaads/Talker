@@ -45,6 +45,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
       List<Map<Object?, Object?>> items,
       bool photoWaiting,
       bool? captureActive,
+      bool screenshotSession,
     })
   >
   _load() async {
@@ -67,6 +68,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
       items: items,
       photoWaiting: photoWaiting,
       captureActive: session?['active'] as bool?,
+      screenshotSession: session?['screenshot'] == true,
     );
   }
 
@@ -218,6 +220,29 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
     }
   }
 
+  Future<void> _screenshotAction(bool active) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await receiptChannel.invokeMethod<void>(
+        active ? 'addSessionScreenshot' : 'startScreenshotSession',
+      );
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open the screenshot session'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        _reload();
+        setState(() => _busy = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder(
@@ -237,6 +262,8 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
         }
         final items = _captureOrder(inbox.items);
         final captureActive = inbox.captureActive;
+        final screenshotActive =
+            inbox.screenshotSession && captureActive == true;
         final text = Theme.of(context).textTheme;
         return CustomScrollView(
           slivers: [
@@ -265,7 +292,13 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                                   : Colors.red.shade700,
                             ),
                             label: Text(
-                              captureActive ? 'Talker active' : 'Talker off',
+                              inbox.screenshotSession
+                                  ? captureActive
+                                        ? 'Screenshot session active'
+                                        : 'Screenshot session off'
+                                  : captureActive
+                                  ? 'Talker active'
+                                  : 'Talker off',
                             ),
                             onPressed: captureActive
                                 ? () => _stopCapture(showOff: true)
@@ -288,9 +321,23 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                         label: Text(
                           inbox.photoWaiting
                               ? 'Retry saved photo'
-                              : captureActive == true
+                              : captureActive == true && !screenshotActive
                               ? 'Take next receipt photo'
                               : 'Take receipt photo',
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _busy
+                            ? null
+                            : () => _screenshotAction(screenshotActive),
+                        icon: const Icon(Icons.screenshot_outlined),
+                        label: Text(
+                          screenshotActive
+                              ? 'Add screenshot'
+                              : 'Start screenshot session',
                         ),
                       ),
                     ),
@@ -355,6 +402,7 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                 itemBuilder: (context, index) {
                   final row = items[index];
                   final item = row.item;
+                  final isScreenshot = item['captureKind'] == 'screenshot';
                   return Column(
                     key: ValueKey(item['id']),
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,7 +414,9 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
                               child: Text(
-                                count == 1
+                                isScreenshot
+                                    ? 'Screenshot session · $count ${count == 1 ? 'image' : 'images'}'
+                                    : count == 1
                                     ? 'Receipt session · 1 photo'
                                     : 'Receipt session · $count photos',
                                 style: text.titleSmall,
@@ -505,6 +555,7 @@ class _ReceiptTile extends StatelessWidget {
       'camera_photo' when segmentNumber != null =>
         'Receipt photo $segmentNumber',
       'camera_photo' => 'Camera photo',
+      'screenshot' when segmentNumber != null => 'Screenshot $segmentNumber',
       'screenshot' => 'Screenshot',
       _ => 'Shared image',
     };

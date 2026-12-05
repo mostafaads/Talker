@@ -146,3 +146,9 @@
 - Open one foreground CameraX preview from both Review and the Camera widget. A shutter tap stages one JPEG using the private receipt inbox. Use the existing ordered session storage and duplicate checks so both entry points produce the same review flow.
 - Start or extend the two-minute window only when a new photo is saved. Stop ends the session, and Back returns to Review with any active session and its remaining time. A completed photo awaiting import stays private and uses the existing retry action. A partially written capture never enters Review.
 - Ask for Android camera access when the camera opens. A declined request returns to Review so the owner can still choose an existing image.
+
+## Opt-in screenshot sessions
+
+- Start the session and show its status in Review before selecting the first screenshot. Each Add screenshot action opens the Android document picker for one local image, so shot order follows the owner's selections across Android versions. The two-minute inactivity timer starts after the first new save and extends only after another new save.
+- Use the private receipt session and review models. Store a source marker in the session folder so interrupted indexing recovers screenshots with the correct source. Explicit Stop, expiry, and switching to the camera end the active screenshot session.
+- This slice uses files explicitly selected in Android. Automatic capture from allowlisted apps requires a separate consent flow. Android's screenshot callback applies to the visible activity and provides no image. MediaProjection requires system consent per session. [Screenshot detection](https://developer.android.com/about/versions/14/features/screenshot-detection) · [MediaProjection](https://developer.android.com/media/grow/media-projection)

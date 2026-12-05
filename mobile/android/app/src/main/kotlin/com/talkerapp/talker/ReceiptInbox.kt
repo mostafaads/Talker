@@ -29,9 +29,12 @@ internal class ReceiptInbox(private val context: Context) :
     }
     private val sessions get() = File(directory, "sessions")
 
-    fun startCaptureSession(): String {
+    fun startCaptureSession(kind: String = "camera_photo"): String {
+        require(kind == "camera_photo" || kind == "screenshot")
         val id = UUID.randomUUID().toString()
-        check(File(sessions, id).mkdirs())
+        val folder = File(sessions, id)
+        check(folder.mkdirs())
+        if (kind == "screenshot") check(File(folder, SCREENSHOT_SESSION).createNewFile())
         return id
     }
 
@@ -189,7 +192,7 @@ internal class ReceiptInbox(private val context: Context) :
             val file = when {
                 existing != null -> receiptPath(existing)
                 captureSession == null -> File(directory, "$hash.$extension")
-                else -> sessionDestination(captureSession, hash, extension)
+                else -> sessionDestination(captureSession, captureKind, hash, extension)
             }
             if (!file.exists() && !pendingFile.renameTo(file)) {
                 throw IOException("Could not finish staging shared image")
@@ -200,10 +203,13 @@ internal class ReceiptInbox(private val context: Context) :
         }
     }
 
-    private fun sessionDestination(id: String, hash: String, extension: String): File {
+    private fun sessionKind(folder: File): String =
+        if (File(folder, SCREENSHOT_SESSION).isFile) "screenshot" else "camera_photo"
+
+    private fun sessionDestination(id: String, kind: String, hash: String, extension: String): File {
         require(SESSION_ID.matches(id))
         val folder = File(sessions, id)
-        check(folder.isDirectory)
+        check(folder.isDirectory && sessionKind(folder) == kind)
         val parts = folder.listFiles().orEmpty().mapNotNull { file ->
             val group = SESSION_SEGMENT.matchEntire(file.name)?.groupValues ?: return@mapNotNull null
             val order = group[1].toIntOrNull() ?: return@mapNotNull null
@@ -344,9 +350,10 @@ internal class ReceiptInbox(private val context: Context) :
         }
         for (folder in sessions.listFiles().orEmpty()) {
             if (!folder.isDirectory || !SESSION_ID.matches(folder.name)) continue
+            val kind = sessionKind(folder)
             for (file in folder.listFiles().orEmpty()) {
                 val hash = SESSION_SEGMENT.matchEntire(file.name)?.groupValues?.get(2) ?: continue
-                if (file.isFile && indexed.add(hash)) addRecord(db, file, hash, "camera_photo")
+                if (file.isFile && indexed.add(hash)) addRecord(db, file, hash, kind)
             }
         }
         val review = mutableMapOf<String, Map<String, ReceiptSessionEdits.Photo>>()
@@ -384,6 +391,7 @@ internal class ReceiptInbox(private val context: Context) :
     class ImageTooLarge : IOException()
 
     companion object {
+        private const val SCREENSHOT_SESSION = ".screenshot"
         private const val MAX_BYTES = 15L * 1024 * 1024
         private val RECEIPT_FILE = Regex("([0-9a-f]{64})\\.(jpg|png)")
         private val SESSION_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
