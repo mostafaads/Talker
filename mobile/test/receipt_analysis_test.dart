@@ -1,0 +1,128 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:talker/receipt_analysis_api.dart';
+
+const _session = '58697106-6ff7-4f91-8414-bcf7ab6f1802';
+const _photo = 'e36679b0-7f56-4c61-96b3-b9c76aecd520';
+
+void main() {
+  test(
+    'removes payment and contact text and keeps a valid labeled barcode',
+    () {
+      const raw =
+          'Card number: 4111 1111 1111 1111\n'
+          'رقم الهاتف ٠١٢٣٤٥٦٧٨٩٠\n'
+          'Chocolate 5.00 EUR [barcode: 4006381333931]\n'
+          'Customer name: Synthetic Contact\n'
+          'Account: TEST001\n'
+          'Notes example@example.test ٤١١١ ١١١١ ١١١١ ١١١١\n'
+          'Total 5.00 EUR';
+      expect(
+        redactReceiptText(raw),
+        'Chocolate 5.00 EUR [barcode: 4006381333931]\n'
+        'Notes [REDACTED] [REDACTED]\nTotal 5.00 EUR',
+      );
+      expect(redactReceiptText(redactReceiptText(raw)), redactReceiptText(raw));
+    },
+  );
+
+  test(
+    'approved redacted text uses the existing analysis request and reads the draft',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      const token = 'synthetic-receipt-analysis-aaaaaaaaaaaa';
+      const text = 'Chocolate 5.00 EUR\nTotal 10.00 EUR';
+      var calls = 0;
+      var valid = true;
+      server.listen((request) async {
+        calls++;
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/v1/receipt-sessions/analyze');
+        expect(
+          request.headers.value(HttpHeaders.authorizationHeader),
+          'Bearer $token',
+        );
+        expect(jsonDecode(await utf8.decoder.bind(request).join()), {
+          'redacted': true,
+          'session': {
+            'schema_version': 1,
+            'approved': true,
+            'session_id': _session,
+            'source': 'camera_photo',
+            'expected_segments': 1,
+            'segments': [
+              {
+                'segment_id': _photo,
+                'ordinal': 1,
+                'view': 'auto',
+                'start_row': null,
+                'text': text,
+              },
+            ],
+          },
+        });
+        request.response.write(
+          jsonEncode({
+            'schema_version': 1,
+            'session_id': valid ? _session : _photo,
+            'source': 'camera_photo',
+            'draft': {
+              'currency': 'EUR',
+              'total_minor': 1000,
+              'items': [
+                {
+                  'description': 'Chocolate',
+                  'amount_minor': 500,
+                  'category': 'groceries',
+                  'subcategory': 'sweets',
+                },
+              ],
+              'reconciliation': {'total_remainder_minor': 500},
+            },
+            'issues': [
+              {'code': 'alignment_uncertain'},
+            ],
+            'view_suggestions': [
+              {'segment_id': _photo, 'ordinal': 1, 'suggested_view': null},
+            ],
+            'suggestions': [
+              {
+                'currency': 'EUR',
+                'changes': [
+                  {'action': 'add', 'amount_minor': 500},
+                ],
+              },
+            ],
+          }),
+        );
+        await request.response.close();
+      });
+      final api = ReceiptAnalysisApi(
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        token,
+        debug: true,
+      );
+      Future<ReceiptAnalysisDraft> send(String input) => api.analyze(
+        session: _session,
+        source: 'camera_photo',
+        segments: [(id: _photo, view: 'auto', text: input)],
+      );
+      await expectLater(
+        send('Card number: 4111 1111 1111 1111'),
+        throwsA(isA<ReceiptAnalysisException>()),
+      );
+      expect(calls, 0);
+      final draft = await send(text);
+      expect(draft.currency, 'EUR');
+      expect(draft.remainder, 500);
+      expect(draft.items.single.description, 'Chocolate');
+      expect(draft.views.single.view, isNull);
+      expect(draft.corrections.single.single, (action: 'add', amount: 500));
+      valid = false;
+      await expectLater(send(text), throwsFormatException);
+    },
+  );
+}

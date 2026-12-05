@@ -1,0 +1,318 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'ledger.dart';
+import 'receipt_analysis_api.dart';
+
+typedef ReceiptAnalysisPhoto = ({String id, String view});
+
+class ReceiptAnalysisPage extends StatefulWidget {
+  const ReceiptAnalysisPage({
+    super.key,
+    required this.channel,
+    required this.session,
+    required this.source,
+    required this.photos,
+    required this.endpoint,
+    required this.token,
+  });
+
+  final MethodChannel channel;
+  final String session;
+  final String source;
+  final List<ReceiptAnalysisPhoto> photos;
+  final Uri? endpoint;
+  final String token;
+
+  @override
+  State<ReceiptAnalysisPage> createState() => _ReceiptAnalysisPageState();
+}
+
+class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
+  late final _fields = [for (final _ in widget.photos) TextEditingController()];
+  bool _reading = true;
+  bool _sending = false;
+  String? _message;
+  ReceiptAnalysisDraft? _draft;
+
+  Map<String, Object?> get _retryKey => {
+    'session': widget.session,
+    'origin': widget.endpoint!.origin,
+  };
+
+  String get _selection => jsonEncode([
+    widget.source,
+    for (final photo in widget.photos) [photo.id, photo.view],
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_prepare());
+  }
+
+  Future<void> _prepare() async {
+    if (widget.endpoint != null && await _restoreRetry()) return;
+    if (!mounted) return;
+    var unreadable = false;
+    for (final (index, photo) in widget.photos.indexed) {
+      try {
+        final text = await widget.channel.invokeMethod<String>(
+          'readReceiptText',
+          {'id': photo.id, 'language': 'mixed'},
+        );
+        if (!mounted) return;
+        _fields[index].text = redactReceiptText(text ?? '');
+        unreadable |= _fields[index].text.isEmpty;
+      } on PlatformException {
+        unreadable = true;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _reading = false;
+      if (unreadable) {
+        _message =
+            'Some photos had no readable text. Enter the text or go back and exclude the photo.';
+      }
+    });
+  }
+
+  Future<bool> _restoreRetry() async {
+    try {
+      final saved = await widget.channel.invokeMethod<String>(
+        'readAnalysisRetry',
+        _retryKey,
+      );
+      if (!mounted || saved == null) return false;
+      final record = jsonDecode(saved);
+      if (record is! Map || record['selection'] != _selection) return false;
+      final texts = record['texts'];
+      if (texts is! List ||
+          texts.length != _fields.length ||
+          !texts.every(
+            (text) => text is String && redactReceiptText(text) == text,
+          )) {
+        return false;
+      }
+      for (final (index, field) in _fields.indexed) {
+        field.text = texts[index] as String;
+      }
+      setState(() {
+        _reading = false;
+        _message = 'Saved approved text is ready to review and resend.';
+      });
+      return true;
+    } on PlatformException {
+      return false;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  Future<void> _saveRetry(String payload, {bool clear = false}) =>
+      widget.channel.invokeMethod<void>('writeAnalysisRetry', {
+        ..._retryKey,
+        'payload': payload,
+        'clear': clear,
+      });
+
+  @override
+  void dispose() {
+    for (final field in _fields) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _approve() async {
+    final endpoint = widget.endpoint;
+    if (_reading || _sending || endpoint == null) return;
+    var changed = false;
+    for (final field in _fields) {
+      final clean = redactReceiptText(field.text);
+      if (clean != field.text) {
+        field.text = clean;
+        changed = true;
+      }
+    }
+    if (changed) {
+      setState(
+        () => _message =
+            'More sensitive text was removed. Check this version before sending.',
+      );
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _message = null;
+    });
+    try {
+      final api = ReceiptAnalysisApi(endpoint, widget.token, debug: kDebugMode);
+      final segments = [
+        for (final (index, photo) in widget.photos.indexed)
+          (id: photo.id, view: photo.view, text: _fields[index].text),
+      ];
+      final saved = jsonEncode({
+        'selection': _selection,
+        'texts': [for (final segment in segments) segment.text],
+      });
+      final draft = await api.analyze(
+        session: widget.session,
+        source: widget.source,
+        segments: segments,
+        beforeSend: () => _saveRetry(saved),
+      );
+      if (mounted) setState(() => _draft = draft);
+      await _saveRetry(saved, clear: true);
+    } on PlatformException {
+      if (mounted) {
+        setState(
+          () => _message = _draft == null
+              ? 'Could not save approved text on this phone. Try again.'
+              : 'The draft arrived, but the saved retry could not be cleared.',
+        );
+      }
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _message = error is ReceiptAnalysisException
+            ? error.message
+            : error is FormatException
+            ? 'The desktop returned an invalid receipt draft.'
+            : 'Could not reach the desktop. Your text is still here to retry.';
+      });
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(_draft == null ? 'Review receipt text' : 'Receipt draft'),
+    ),
+    body: _reading
+        ? const Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Reading photos on this phone',
+            ),
+          )
+        : ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              if (_draft case final draft?) ...[
+                ..._draftItems(draft),
+                if (_message case final message?) Text(message),
+              ] else ...[
+                const Text(
+                  'Check the text for personal details before sharing. Your photos stay on your phone.',
+                ),
+                const SizedBox(height: 16),
+                for (final (index, field) in _fields.indexed) ...[
+                  TextField(
+                    controller: field,
+                    readOnly: _sending,
+                    minLines: 3,
+                    maxLines: 8,
+                    decoration: InputDecoration(
+                      labelText:
+                          'Photo ${index + 1} · ${_viewLabel(widget.photos[index].view)}',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (_message case final message?) Text(message),
+                if (widget.endpoint == null)
+                  const Text(
+                    'Set up your desktop connection in Sync before sending.',
+                  ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _sending || widget.endpoint == null
+                      ? null
+                      : _approve,
+                  icon: const Icon(Icons.send_outlined),
+                  label: Text(
+                    _sending ? 'Analyzing…' : 'Approve and send text',
+                  ),
+                ),
+              ],
+            ],
+          ),
+  );
+
+  static String _viewLabel(String? view) => switch (view) {
+    'wide' => 'Wide view',
+    'close' => 'Close-up',
+    _ => 'Automatic view',
+  };
+
+  List<Widget> _draftItems(ReceiptAnalysisDraft draft) {
+    final currency = draft.currency;
+    final total = draft.total;
+    final remainder = draft.remainder;
+    return [
+      Text(
+        total != null && currency != null
+            ? 'Receipt total · ${displayAmount(currency, total)}'
+            : 'Receipt total or currency needs review',
+      ),
+      for (final item in draft.items)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            item.description.isEmpty ? 'Unreadable item' : item.description,
+          ),
+          subtitle: Text(
+            [
+              if (item.category case final category?) categoryLabel(category),
+              if (item.subcategory case final subcategory?)
+                subcategory.replaceAll('_', ' '),
+              if (item.category == null) 'Category needs review',
+            ].join(' · '),
+          ),
+          trailing: Text(
+            currency != null && item.amount != null
+                ? displayAmount(currency, item.amount!)
+                : 'Amount needs review',
+          ),
+        ),
+      for (final hint in draft.views)
+        Text(
+          hint.view == null
+              ? 'Photo ${hint.photo} · View needs review'
+              : 'Photo ${hint.photo} · Suggested ${_viewLabel(hint.view).toLowerCase()}',
+        ),
+      if (currency != null && remainder != null && remainder != 0)
+        Text('Difference to review · ${displayAmount(currency, remainder)}'),
+      if (currency != null && draft.corrections.isNotEmpty)
+        for (final changes in draft.corrections)
+          Text(
+            changes
+                .map((change) {
+                  final verb = change.action == 'add' ? 'Add' : 'Remove';
+                  return '$verb ${displayAmount(currency, change.amount)}';
+                })
+                .join(' · '),
+          ),
+      if (draft.issues.isNotEmpty) const SizedBox(height: 12),
+      for (final issue in draft.issues.toSet())
+        Text(switch (issue) {
+          'currency_unresolved' => 'The receipt currency is unclear.',
+          'missing_segments' => 'Some receipt views may be missing.',
+          'alignment_uncertain' ||
+          'possible_duplicate' => 'Some receipt rows may overlap or repeat.',
+          'gap_or_second_receipt' ||
+          'possible_second_receipt' => 'Check for a gap or a second receipt.',
+          'rounding_unresolved' => 'Check the receipt rounding.',
+          _ => 'Some receipt details need review.',
+        }),
+    ];
+  }
+}
