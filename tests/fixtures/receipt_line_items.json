@@ -1,0 +1,38 @@
+{
+  "mixed_english": {
+    "text": "Merchant: Synthetic Market\nTissues 2 x 12.25 = 24.50 EGP\nChocolate 14.50 EGP\nSubtotal 39.00 EGP\nTax 5.46 EGP\nDiscount -2.00 EGP\nTotal 42.46 EGP",
+    "expected": {
+      "schema_version": 1, "currency": "EGP", "total_minor": 4246, "subtotal_minor": 3900,
+      "discount_minor": 200, "tax_minor": 546, "fees_minor": null,
+      "items": [
+        {"line": 2, "description": "Tissues", "quantity": "2", "unit_price_minor": 1225, "amount_minor": 2450, "amount_source": "printed", "category": "shopping", "subcategory": "household_supplies", "reason": "matched_keyword"},
+        {"line": 3, "description": "Chocolate", "quantity": null, "unit_price_minor": null, "amount_minor": 1450, "amount_source": "printed", "category": "groceries", "subcategory": "sweets", "reason": "matched_keyword"}
+      ],
+      "reconciliation": {"state": "balanced", "item_sum_minor": 3900, "subtotal_remainder_minor": 0, "total_remainder_minor": 0, "subtotal_to_total_remainder_minor": 0}
+    }
+  },
+  "mixed_arabic_english": {
+    "text": "المتجر: مثال صناعي\nمناديل\n  ورقية ٢ x ١٢٫٢٥ = ٢٤٫٥٠ ج.م\nChocolate ١٫٥ x ١٠٫٠١ ج.م\nالمجموع الفرعي ٣٩٫٥٢ ج.م\nضريبة ١٫٠٠ ج.م\nالإجمالي ٤٠٫٥٢ ج.م",
+    "expected": {
+      "schema_version": 1, "currency": "EGP", "total_minor": 4052, "subtotal_minor": 3952,
+      "discount_minor": null, "tax_minor": 100, "fees_minor": null,
+      "items": [
+        {"line": 2, "description": "مناديل ورقية", "quantity": "2", "unit_price_minor": 1225, "amount_minor": 2450, "amount_source": "printed", "category": "shopping", "subcategory": "household_supplies", "reason": "matched_keyword"},
+        {"line": 4, "description": "Chocolate", "quantity": "1.5", "unit_price_minor": 1001, "amount_minor": 1502, "amount_source": "calculated", "category": "groceries", "subcategory": "sweets", "reason": "matched_keyword"}
+      ],
+      "reconciliation": {"state": "balanced", "item_sum_minor": 3952, "subtotal_remainder_minor": 0, "total_remainder_minor": 0, "subtotal_to_total_remainder_minor": 0}
+    }
+  },
+  "unresolved": {
+    "text": "? 4.00 EGP\nUnrecognized unpriced text\nSubtotal 10.00 EGP\nTotal 11.00 EGP",
+    "expected": {
+      "schema_version": 1, "currency": "EGP", "total_minor": 1100, "subtotal_minor": 1000,
+      "discount_minor": null, "tax_minor": null, "fees_minor": null,
+      "items": [
+        {"line": 1, "description": null, "quantity": null, "unit_price_minor": null, "amount_minor": 400, "amount_source": "printed", "category": null, "subcategory": null, "reason": "unreadable_description"},
+        {"line": 2, "description": null, "quantity": null, "unit_price_minor": null, "amount_minor": null, "amount_source": null, "category": null, "subcategory": null, "reason": "unpriced_or_unsupported"}
+      ],
+      "reconciliation": {"state": "needs_review", "item_sum_minor": 400, "subtotal_remainder_minor": 600, "total_remainder_minor": 700, "subtotal_to_total_remainder_minor": 100}
+    }
+  }
+}
