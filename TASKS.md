@@ -10,8 +10,10 @@
 - [x] Verify that privately stored approved receipt text can be resent explicitly after an outage or restart. @mostafaads · `feature/mobile-receipt-analysis-retry`
 - [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-camera-preview`. Verified ordered shots, explicit stop, inactivity timeout and completed-photo retry with synthetic images on the Galaxy S9. [Camera preview PR #107](https://github.com/mostafaads/Talker/pull/107)
 - [x] **Second desktop** (@mostafaads) · Reviewed the receipt stack and published its proposed merge order, individual CI results and combined documentation conflicts. [Receipt stack review](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424099449)
-- [ ] **Second desktop** (@mostafaads) · Verify continuous capture from PR #107 on the Android 16 emulator. Prepare a review branch for the combined receipt stack, carry forward both machines' handoff records and run CI on the combined head. [Desktop assignment and emulator build command](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424266410)
-- [ ] Add opted-in screenshot sessions after confirming the supported Android capture and consent flow.
+- [x] **Second desktop** (@mostafaads) · Verified continuous capture, Stop and timer reset on the Android 16 emulator, and ran combined CI at `d5f602d`. [Combined-stack PR #108](https://github.com/mostafaads/Talker/pull/108)
+- [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-screenshot-sessions`. Verified explicit screenshot sessions, ordered picker imports, Stop, inactivity expiry and restart persistence on the Galaxy S9.
+- [ ] **Second desktop** (@mostafaads) · Publish an overlapping synthetic screenshot fixture and expected analysis result on the verified combined backend. Then verify the screenshot picker flow on the Android 16 emulator. [Screenshot handoff](https://github.com/mostafaads/Talker/issues/89#issuecomment-7424581426)
+- [ ] Confirm the owner-approved consent and app selection flow for automatic capture of allowlisted apps.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
