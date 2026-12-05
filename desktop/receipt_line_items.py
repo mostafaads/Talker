@@ -63,6 +63,11 @@ def match_item(text: str):
     return None
 
 
+def category_matches(description: str) -> list[tuple[str, str]]:
+    return [(category, subcategory) for pattern, category, subcategory in CATEGORIES
+            if pattern.search(description)]
+
+
 def review_item(line: int, text: str, currency: str | None) -> dict:
     item = dict.fromkeys(("description", "quantity", "unit_price_minor", "amount_minor", "amount_source",
                           "category", "subcategory"))
@@ -96,8 +101,7 @@ def review_item(line: int, text: str, currency: str | None) -> dict:
     elif printed is not None and calculated is not None and printed != calculated:
         item["reason"] = "line_total_mismatch"
     else:
-        suggestions = [(category, subcategory) for pattern, category, subcategory in CATEGORIES
-                       if pattern.search(description)]
+        suggestions = category_matches(description)
         if len(suggestions) == 1:
             item["category"], item["subcategory"] = suggestions[0]
             item["reason"] = "matched_keyword"

@@ -2,7 +2,7 @@
 
 ## Current desktop assignment
 
-- [ ] **Second desktop**: [Suggest categories for first-seen receipt items](https://github.com/mostafaads/Talker/issues/113). Follow the first-time category suggestion checks.
+- [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-first-time-categories`. [Suggest categories for first-seen receipt items](https://github.com/mostafaads/Talker/issues/113) with the [advisory contract](RECEIPT_FIRST_SEEN_CATEGORIES.md) and synthetic Windows verification.
 
 ## Current desktop assignment
 

@@ -29,6 +29,7 @@ from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
 from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
+from . import receipt_first_seen_categories as first_seen
 from . import receipt_item_learning as item_learning
 from .receipt_sessions import assemble_receipt
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
@@ -402,6 +403,8 @@ def create_server(
     host: str, port: int, database: Path, token: str,
     tls: ssl.SSLContext | None = None, *, receipt_database: Path | None = None,
     bank_sources: dict | None = None, enable_bank_enrollment: bool = False,
+    receipt_product_catalog: tuple[first_seen.CatalogEntry, ...] = (),
+    public_product_lookup: first_seen.PublicProductLookup | None = None,
 ) -> ThreadingHTTPServer:
     if not ipaddress.ip_address(host).is_loopback and tls is None:
         raise ValueError("A non-loopback bind requires TLS")
@@ -579,6 +582,29 @@ def create_server(
                 self.respond(400, {"error": "receipt_session_invalid"})
                 return
             self.respond(200, draft)
+
+        def receipt_item_category(self) -> None:
+            if not self.authorized():
+                return
+            accepted, body = self.read_bounded_json(
+                MAX_RECEIPT_ITEM_BODY, "receipt_item_too_large", "receipt_item_invalid",
+            )
+            if not accepted:
+                return
+            try:
+                item, currency = first_seen.validate_request(body)
+                with closing(connect(database)) as db:
+                    db.execute("BEGIN")
+                    learned = first_seen.remembered(db, item)
+            except ValueError:
+                self.respond(400, {"error": "receipt_item_invalid"})
+                return
+            except (sqlite3.Error, OSError):
+                self.respond(503, {"error": "receipt_item_unavailable"})
+                return
+            self.respond(200, first_seen.assess(
+                item, currency, learned, receipt_product_catalog, public_product_lookup, CATEGORIES,
+            ))
 
         def receipt_item(self, identifier: str | None = None) -> None:
             if not self.authorized():
@@ -1039,6 +1065,9 @@ def create_server(
             self.respond(201 if created else 200, response)
 
         def do_POST(self) -> None:
+            if self.path == "/v1/receipt-item-category-suggestions":
+                self.receipt_item_category()
+                return
             if self.path == "/v1/receipt-item-suggestions":
                 self.receipt_item()
                 return
@@ -1095,6 +1124,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", type=Path, default=Path("data/talker.sqlite3"))
     parser.add_argument("--receipt-db", type=Path)
+    parser.add_argument("--receipt-product-catalog", type=Path)
     source_mode = parser.add_mutually_exclusive_group()
     source_mode.add_argument("--bank-source-config", type=Path)
     source_mode.add_argument("--enable-bank-enrollment", action="store_true")
@@ -1123,11 +1153,20 @@ def main() -> None:
             bank_sources = bank_review.load_bindings(json.loads(args.bank_source_config.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             parser.error("Supply a readable, valid bank source configuration")
+    receipt_product_catalog = ()
+    if args.receipt_product_catalog is not None:
+        try:
+            data = json.loads(args.receipt_product_catalog.read_text(encoding="utf-8"),
+                              object_pairs_hook=unique_keys)
+            receipt_product_catalog = first_seen.load_catalog(data, CATEGORIES)
+        except (OSError, ValueError, RecursionError):
+            parser.error("Supply a readable, valid receipt product catalog")
     try:
         server = create_server(
             args.host, args.port, args.db, os.environ.get("TALKER_TOKEN", ""), tls,
             receipt_database=args.receipt_db, bank_sources=bank_sources,
             enable_bank_enrollment=args.enable_bank_enrollment,
+            receipt_product_catalog=receipt_product_catalog,
         )
     except ValueError as error:
         parser.error(str(error))

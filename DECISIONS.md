@@ -152,3 +152,8 @@
 - Start the session and show its status in Review before selecting the first screenshot. Each Add screenshot action opens the Android document picker for one local image, so shot order follows the owner's selections across Android versions. The two-minute inactivity timer starts after the first new save and extends only after another new save.
 - Use the private receipt session and review models. Store a source marker in the session folder so interrupted indexing recovers screenshots with the correct source. Explicit Stop, expiry, and switching to the camera end the active screenshot session.
 - This slice uses files explicitly selected in Android. Automatic capture from allowlisted apps requires a separate consent flow. Android's screenshot callback applies to the visible activity and provides no image. MediaProjection requires system consent per session. [Screenshot detection](https://developer.android.com/about/versions/14/features/screenshot-detection) · [MediaProjection](https://developer.android.com/media/grow/media-projection)
+
+## First-seen receipt categories
+
+- Keep first-seen category advice on its own authenticated read-only route. Check remembered barcode and exact merchant/product corrections first. Use exact local catalog evidence and the existing receipt wording rules for fallback. Keep ambiguity and category gaps visible to the reviewer.
+- Preserve currency metadata independently of categorization. Use the existing ledger category IDs. A catalog may propose a label for review when a product lacks a category. The optional public adapter receives one identifier, and the CLI configures no external provider.

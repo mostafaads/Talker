@@ -16,8 +16,8 @@ TOKEN = "synthetic-fixture-token-aaaaaaaaaaaaaaaa"
 
 
 @contextmanager
-def running(ledger, evidence=None):
-    with create_server("127.0.0.1", 0, ledger, TOKEN, receipt_database=evidence) as service:
+def running(ledger, evidence=None, **options):
+    with create_server("127.0.0.1", 0, ledger, TOKEN, receipt_database=evidence, **options) as service:
         thread = threading.Thread(target=service.serve_forever, daemon=True)
         thread.start()
         try:
