@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="window_capture_prototype_name">Talker synthetic window capture</string>
+    <string name="window_capture_prototype_description">Emulator test only. Take one screenshot per tap of the synthetic receipt test app during an explicit session.</string>
+</resources>

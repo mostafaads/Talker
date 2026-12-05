@@ -1,0 +1,155 @@
+[
+  {
+    "provider": "valu",
+    "text": "valU: Purchase EGP 297 at post talabat.com; date: 22-10-2026; available balance: EGP 304.37",
+    "expected": {
+      "provider": "valu",
+      "kind": "purchase",
+      "currency": "EGP",
+      "amount_minor": 29700,
+      "merchant": "post talabat.com",
+      "occurred_on": "2026-10-22",
+      "reference": null,
+      "transfer_direction": null
+    }
+  },
+  {
+    "provider": "valu",
+    "text": "valU: Purchase EGP 500 at PAYMOB-*MINA; ref: SYN-VALU-A",
+    "expected": {
+      "provider": "valu",
+      "kind": "purchase",
+      "currency": "EGP",
+      "amount_minor": 50000,
+      "merchant": "PAYMOB-*MINA",
+      "occurred_on": null,
+      "reference": "SYN-VALU-A",
+      "transfer_direction": null
+    }
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase USD 22.80 at ANTHROPIC CLOUD; remaining limit: EGP 9500.00",
+    "expected": {
+      "provider": "nbe",
+      "kind": "purchase",
+      "currency": "USD",
+      "amount_minor": 2280,
+      "merchant": "ANTHROPIC CLOUD",
+      "occurred_on": null,
+      "reference": null,
+      "transfer_direction": null
+    }
+  },
+  {
+    "provider": "valu",
+    "text": "valU: Declined EGP 500 at Synthetic Store; reason: insufficient balance",
+    "expected": {
+      "provider": "valu",
+      "kind": "declined",
+      "currency": "EGP",
+      "amount_minor": 50000,
+      "merchant": "Synthetic Store",
+      "occurred_on": null,
+      "reference": null,
+      "transfer_direction": null
+    }
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Transfer debit EGP 1000; ref: SYN-PAIR",
+    "expected": {
+      "provider": "nbe",
+      "kind": "transfer_leg",
+      "currency": "EGP",
+      "amount_minor": 100000,
+      "merchant": null,
+      "occurred_on": null,
+      "reference": "SYN-PAIR",
+      "transfer_direction": "out"
+    }
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Card credit EGP 1000; ref: SYN-PAIR",
+    "expected": {
+      "provider": "nbe",
+      "kind": "transfer_leg",
+      "currency": "EGP",
+      "amount_minor": 100000,
+      "merchant": null,
+      "occurred_on": null,
+      "reference": "SYN-PAIR",
+      "transfer_direction": "in"
+    }
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Refund USD 3.50 at Synthetic Store; ref: SYN-REFUND",
+    "expected": {
+      "provider": "nbe",
+      "kind": "refund",
+      "currency": "USD",
+      "amount_minor": 350,
+      "merchant": "Synthetic Store",
+      "occurred_on": null,
+      "reference": "SYN-REFUND",
+      "transfer_direction": null
+    }
+  },
+  {
+    "provider": "valu",
+    "text": "valU: Insufficient balance; available balance: EGP 304.37",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: One-time password for a synthetic sign-in",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase EGP 20 at Synthetic Store; reason: OTP present",
+    "expected": null
+  },
+  {
+    "provider": "valu",
+    "text": "NBE: Purchase EGP 20 at Synthetic Store",
+    "expected": null
+  },
+  {
+    "provider": "bybit",
+    "text": "Bybit: Purchase EGP 20 at Synthetic Store",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase EUR 20 at Synthetic Store",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase EGP 20 at Synthetic Store; date: 31-02-2026",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase EGP 20 at Synthetic Store; date: 2026-10-22; date: 2026-10-23",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase EGP 20 at Synthetic Store; ref: SYN1234567890123456",
+    "expected": null
+  },
+  {
+    "provider": "nbe",
+    "text": "NBE: Purchase EGP 20 at Synthetic Account 0000 0000 0000 0000",
+    "expected": null
+  },
+  {
+    "provider": "valu",
+    "text": "valU: Purchase EGP 0 at Synthetic Store",
+    "expected": null
+  }
+]
