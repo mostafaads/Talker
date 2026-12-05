@@ -35,7 +35,7 @@
 - [x] **Second desktop** (@mostafaads) · `codex/combined-receipt-stack-review`. Verified continuous capture from PR #107 on the [Android 16 emulator](PROGRESS.md#android-16-continuous-capture-smoke), preserved both handoffs, and ran CI at `d5f602d` in [draft PR #108](https://github.com/mostafaads/Talker/pull/108).
 - [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-screenshot-sessions`. Verified explicit screenshot sessions, ordered picker imports, Stop, inactivity expiry and restart persistence on the Galaxy S9.
 - [x] **Second desktop** (@mostafaads) · Published the [overlapping screenshot fixture and backend result](https://github.com/mostafaads/Talker/issues/89#issuecomment-7427472860) and passed the [Android 16 picker smoke](https://github.com/mostafaads/Talker/issues/89#issuecomment-7430758381).
-- [ ] **Second desktop** (@mostafaads) · `codex/combined-receipt-stack-review`. Integrate PR #109 into draft PR #108 and verify Android 16 screenshot selection, cancel, and approved text analysis against the combined service. [Integration handoff](https://github.com/mostafaads/Talker/issues/89#issuecomment-7431575295)
+- [x] **Second desktop** (@mostafaads) · `codex/combined-receipt-stack-review`. Integrated PR #109 into draft PR #108 and verified Android 16 screenshot selection, cancel, and approved text analysis against the [combined candidate](PROGRESS.md#combined-screenshot-candidate).
 - [ ] Confirm the owner-approved consent and app selection flow for automatic capture of allowlisted apps.
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
