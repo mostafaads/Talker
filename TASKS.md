@@ -13,10 +13,12 @@
 - [x] **Second desktop** (@mostafaads) · Verified continuous capture, Stop and timer reset on the Android 16 emulator, and ran combined CI at `d5f602d`. [Combined-stack PR #108](https://github.com/mostafaads/Talker/pull/108)
 - [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-screenshot-sessions`. Verified explicit screenshot sessions, ordered picker imports, Stop, inactivity expiry and restart persistence on the Galaxy S9.
 - [x] **Second desktop** (@mostafaads) · Verified the overlapping screenshot fixture on backend `d5f602d` and the Android 16 picker on mobile `fefd136`. [Backend fixture](https://github.com/mostafaads/Talker/issues/89#issuecomment-7427472860) · [Emulator result](https://github.com/mostafaads/Talker/issues/89#issuecomment-7430758381)
-- [ ] **Second desktop** (@mostafaads) · Bring PR #109 into draft combined PR #108, rerun combined CI and exercise Android 16 picker, approval and draft delivery end to end against the candidate backend. [Integration assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7431575295)
+- [x] **Second desktop** (@mostafaads) · Integrated PR #109 into draft combined PR #108. At `cf44514`, hosted CI and the Android 16 picker-to-approved-draft smoke passed. [Combined results](https://github.com/mostafaads/Talker/issues/89#issuecomment-7432237698)
 - [x] **Primary laptop** (@mostafaads) · `docs/android-screenshot-consent`. Review Android's screenshot and window capture APIs against the app allowlist and consent requirements.
 - [x] **Primary laptop** (@mostafaads) · Owner approved a synthetic-only Android 16 window capture prototype with Accessibility access. The Galaxy S9 uses the picker.
 - [x] **Primary laptop** (@mostafaads) · `prototype/mobile-allowlisted-window-capture`. Verified explicit captures of the signed synthetic app, denial for protected and unlisted windows, explicit Stop and ordered private staging on a disposable Android 16 emulator.
+- [x] **Primary laptop** (@mostafaads) · `test/mobile-window-capture-interruption`. Verified that Stop and screen lock discard a new held screenshot and that unlocking leaves capture off. The uninterrupted control saved its screenshot.
+- [ ] **Second desktop** (@mostafaads) · Review draft #108 for release readiness and independently inspect prototype #111's build, consent and app allowlist boundaries. [Desktop assignment](https://github.com/mostafaads/Talker/issues/89#issuecomment-7433508844)
 
 Take a task by adding your GitHub handle and branch beside it in the same change that starts the work. Check open pull requests before starting to avoid overlapping work across machines.
 
