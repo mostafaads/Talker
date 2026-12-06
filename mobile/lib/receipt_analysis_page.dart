@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'category_tree_api.dart';
 import 'ledger.dart';
 import 'receipt_analysis_api.dart';
 import 'receipt_category_editor.dart';
@@ -43,7 +44,15 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   String? _approvedMerchant;
   final _categoryHints = <ReceiptCategoryIdentity, ReceiptCategoryHint>{};
   final _learningVersions = <ReceiptCategoryIdentity, int>{};
-  final _draftCategories = <int, String>{};
+  final _draftCategories = <int, ReceiptCategorySelection>{};
+  Map<String, CategoryNode> _nodes = const {};
+  Future<Map<String, CategoryNode>>? _treeLoad;
+  late final _api = ReceiptAnalysisApi(
+    widget.endpoint!,
+    widget.token,
+    debug: kDebugMode,
+    categoryAware: true,
+  );
 
   Map<String, Object?> get _retryKey => {
     'session': widget.session,
@@ -158,7 +167,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
       _message = null;
     });
     try {
-      final api = ReceiptAnalysisApi(endpoint, widget.token, debug: kDebugMode);
+      final api = _api;
       final segments = [
         for (final (index, photo) in widget.photos.indexed)
           (id: photo.id, view: photo.view, text: _fields[index].text),
@@ -180,6 +189,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         });
       }
       unawaited(_suggestCategories(api, draft));
+      if (mounted) unawaited(_refreshTree());
       await _saveRetry(saved, clear: true);
     } on PlatformException {
       if (mounted) {
@@ -201,6 +211,32 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<Map<String, CategoryNode>> _refreshTree() =>
+      _treeLoad ??= _readTree().whenComplete(() => _treeLoad = null);
+
+  Future<Map<String, CategoryNode>> _readTree() async {
+    var nodes = <String, CategoryNode>{};
+    try {
+      final tree = await CategoryTreeApi(
+        widget.endpoint!,
+        widget.token,
+        debug: kDebugMode,
+      ).load();
+      nodes = {for (final node in tree) node.id: node};
+    } on Exception {
+      // The draft can still show and edit built-in categories.
+    }
+    if (mounted) setState(() => _nodes = nodes);
+    return nodes;
+  }
+
+  String _categoryLabel(ReceiptCategorySelection selection) {
+    final node = _nodes[selection.node];
+    return node != null && !node.archived && node.fallback == selection.fallback
+        ? categoryNodePath(node, _nodes)
+        : categoryLabel(selection.fallback);
   }
 
   Future<void> _suggestCategories(
@@ -244,12 +280,10 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   }
 
   Future<void> _editCategory(int index, ReceiptAnalysisItem item) async {
-    final api = ReceiptAnalysisApi(
-      widget.endpoint!,
-      widget.token,
-      debug: kDebugMode,
-    );
+    final api = _api;
     final identity = receiptCategoryIdentity(item, merchant: _approvedMerchant);
+    final hint = _categoryHints[identity];
+    final fallback = hint?.category ?? item.category;
     final result = await showDialog<ReceiptCategoryEdit>(
       context: context,
       barrierDismissible: false,
@@ -257,10 +291,13 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         title: _itemTitle(item),
         currentCategory:
             _draftCategories[index] ??
-            _categoryHints[identity]?.category ??
-            item.category,
+            (fallback != null && categories.containsKey(fallback)
+                ? (fallback: fallback, node: hint?.node)
+                : null),
         api: api,
         identity: identity,
+        nodes: _nodes,
+        refreshNodes: _refreshTree,
         newDecision: () async =>
             (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!,
       ),
@@ -367,7 +404,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
 
   String _categoryDetail(int index, ReceiptAnalysisItem item) {
     if (_draftCategories[index] case final local?) {
-      return 'This draft · ${categoryLabel(local)}';
+      return 'This draft · ${_categoryLabel(local)}';
     }
     final hint =
         _categoryHints[receiptCategoryIdentity(
@@ -376,8 +413,10 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         )];
     if (hint?.category case final suggested?) {
       return [
-        'Suggested ${categoryLabel(suggested)}',
-        if (suggested == item.category && item.subcategory != null)
+        'Suggested ${_categoryLabel((fallback: suggested, node: hint?.node))}',
+        if (hint?.node == null &&
+            suggested == item.category &&
+            item.subcategory != null)
           item.subcategory!.replaceAll('_', ' '),
       ].join(' · ');
     }

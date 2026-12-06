@@ -9,6 +9,84 @@ const _photo = 'e36679b0-7f56-4c61-96b3-b9c76aecd520';
 
 void main() {
   test(
+    'v2 absence falls back only on reads, never on an approved write',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final routes = <String>[];
+      const identity = (barcode: '20012342', product: null, merchant: null);
+      const node = 'aa5889f8-1f7a-40e6-9ad6-bc1deab58724';
+      const decision = 'ca528b31-f77a-407f-82b6-1482d056f761';
+      server.listen((request) async {
+        routes.add(request.uri.path);
+        final input = jsonDecode(await utf8.decoder.bind(request).join());
+        if (request.uri.path == '/v1/receipt-item-category-suggestions') {
+          request.response.write(
+            jsonEncode({
+              'currency': 'EGP',
+              'status': 'suggested',
+              'proposed_label': null,
+              'suggestion': {'category_id': 'groceries'},
+            }),
+          );
+        } else if (request.uri.path == '/v2/receipt-item-suggestions') {
+          request.response.write(
+            jsonEncode({'revision': null, 'suggestion': null}),
+          );
+        } else {
+          if (request.method == 'PUT') {
+            expect(input, {
+              'action': 'remember',
+              'approved': true,
+              'learn': true,
+              'item': {'barcode': '20012342'},
+              'expected_revision': null,
+              'category_id': 'groceries',
+              'category_node_id': node,
+            });
+          }
+          request.response.statusCode = 404;
+        }
+        await request.response.close();
+      });
+      final api = ReceiptAnalysisApi(
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        'a' * 32,
+        debug: true,
+        categoryAware: true,
+      );
+      expect((await api.suggestCategory(identity, 'EGP'))?.node, isNull);
+      expect(
+        (await api.suggestCategory(identity, 'EGP'))?.category,
+        'groceries',
+      );
+      final state = (await api.readLearning(identity))!;
+      await expectLater(
+        api.applyLearning(
+          decision: decision,
+          state: state,
+          category: 'groceries',
+          node: node,
+        ),
+        throwsA(
+          isA<ReceiptAnalysisException>().having(
+            (error) => error.status,
+            'status',
+            404,
+          ),
+        ),
+      );
+      expect(routes, [
+        '/v2/receipt-item-category-suggestions',
+        '/v1/receipt-item-category-suggestions',
+        '/v1/receipt-item-category-suggestions',
+        '/v2/receipt-item-suggestions',
+        '/v2/receipt-item-decisions/$decision',
+      ]);
+    },
+  );
+
+  test(
     'learning chooses the active identity and sends explicit versioned decisions',
     () async {
       const prior = 'aa5889f8-1f7a-40e6-9ad6-bc1deab58724';
@@ -302,6 +380,7 @@ void main() {
       expect(await api.suggestCategory(identity, 'EGP'), (
         status: 'suggested',
         category: 'groceries',
+        node: null,
         label: null,
       ));
       result = {
@@ -313,6 +392,7 @@ void main() {
       expect(await api.suggestCategory(identity, 'EGP'), (
         status: 'category_gap',
         category: null,
+        node: null,
         label: 'Workshops',
       ));
       result['currency'] = 'USD';

@@ -161,3 +161,7 @@
 ## Managing custom categories on Android
 
 - Open category management from the paired desktop controls in Sync. Read the tree into screen state, with a full reload after a mutation or a desktop cursor reset. Display archived labels and paths for reference. Require an explicit root fallback selection, and let descendants inherit it on the desktop. Applying custom categories to receipt drafts uses the separate v2 receipt integration.
+
+## Custom receipt suggestions and learning versions
+
+- Use stable node IDs for draft choices and resolve paths using the paired desktop tree. Keep the built-in fallback with each choice. For reads only, negotiate v1 after a missing v2 route. Use the revision lookup's version for the approved write and every retry. A v1 desktop can still remember built-in choices. Readable but archived nodes are excluded from new selections.

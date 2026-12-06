@@ -89,17 +89,7 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
     if (mounted && rejection != null) setState(() => _message = rejection);
   }
 
-  String _path(CategoryNode node) {
-    final path = [node.label];
-    var parent = node.parent;
-    while (parent != null && path.length < 8) {
-      final ancestor = _nodes[parent];
-      if (ancestor == null) break;
-      path.insert(0, ancestor.label);
-      parent = ancestor.parent;
-    }
-    return path.join(' / ');
-  }
+  String _path(CategoryNode node) => categoryNodePath(node, _nodes);
 
   Future<void> _edit(
     String action, {
@@ -121,7 +111,7 @@ class _CategoryTreePageState extends State<CategoryTreePage> {
           scrollable: true,
           content: action == 'archive'
               ? Text(
-                      'Archive ${_path(node!)}? It will stay in the archived list.',
+                  'Archive ${_path(node!)}? It will stay in the archived list.',
                 )
               : Column(
                   mainAxisSize: MainAxisSize.min,

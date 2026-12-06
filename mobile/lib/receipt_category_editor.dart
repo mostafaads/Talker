@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'category_tree_api.dart';
 import 'ledger.dart';
 import 'receipt_analysis_api.dart';
 
-typedef ReceiptCategoryEdit = ({String? category, bool learningChanged});
+typedef ReceiptCategoryEdit = ({
+  ReceiptCategorySelection? category,
+  bool learningChanged,
+});
 
 class ReceiptCategoryEditor extends StatefulWidget {
   const ReceiptCategoryEditor({
@@ -15,24 +19,28 @@ class ReceiptCategoryEditor extends StatefulWidget {
     required this.api,
     required this.identity,
     required this.newDecision,
+    this.nodes = const {},
+    this.refreshNodes,
   });
 
   final String title;
-  final String? currentCategory;
+  final ReceiptCategorySelection? currentCategory;
   final ReceiptAnalysisApi api;
   final ReceiptCategoryIdentity? identity;
   final Future<String> Function() newDecision;
+  final Map<String, CategoryNode> nodes;
+  final Future<Map<String, CategoryNode>> Function()? refreshNodes;
 
   @override
   State<ReceiptCategoryEditor> createState() => _ReceiptCategoryEditorState();
 }
 
 class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
-  late String? _category = categories.containsKey(widget.currentCategory)
-      ? widget.currentCategory
-      : null;
+  late Map<String, CategoryNode> _nodes = widget.nodes;
+  late ReceiptCategorySelection? _category = widget.currentCategory;
   ReceiptLearningState? _learning;
-  ({String id, ReceiptLearningState state, String? category})? _pending;
+  ({String id, ReceiptLearningState state, ReceiptCategorySelection? category})?
+  _pending;
   bool _checking = false;
   bool _writing = false;
   bool _checkFailed = false;
@@ -45,6 +53,14 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
   void initState() {
     super.initState();
     if (_canIdentify) unawaited(_load());
+    unawaited(_refreshNodes());
+  }
+
+  Future<void> _refreshNodes() async {
+    if (widget.refreshNodes case final load?) {
+      final nodes = await load();
+      if (mounted) setState(() => _nodes = nodes);
+    }
   }
 
   Future<void> _load() async {
@@ -63,7 +79,7 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
     }
   }
 
-  Future<void> _write(String? category) async {
+  Future<void> _write(ReceiptCategorySelection? category) async {
     final state = _learning;
     if (_writing || state == null) return;
     setState(() {
@@ -79,7 +95,8 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
       await widget.api.applyLearning(
         decision: decision.id,
         state: decision.state,
-        category: decision.category,
+        category: decision.category?.fallback,
+        node: decision.category?.node,
       );
       if (!mounted) return;
       Navigator.of(context).pop<ReceiptCategoryEdit>((
@@ -96,15 +113,39 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
             ? error.message
             : 'Could not confirm the category change. You can try again.';
       });
-      if (status == 409 || status == 404) await _load();
+      if (status == 409 || status == 404) {
+        await _refreshNodes();
+        if (mounted) await _load();
+      }
     } finally {
       if (mounted) setState(() => _writing = false);
     }
   }
 
+  String _label(ReceiptCategorySelection category) {
+    final node = _nodes[category.node];
+    return node != null && !node.archived && node.fallback == category.fallback
+        ? categoryNodePath(node, _nodes)
+        : categoryLabel(category.fallback);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final canApply = _category != null && !_writing && _pending == null;
+    final custom = _nodes.values.where((node) => !node.archived).toList()
+      ..sort(
+        (a, b) =>
+            categoryNodePath(a, _nodes).compareTo(categoryNodePath(b, _nodes)),
+      );
+    final choices = <ReceiptCategorySelection>[
+      for (final fallback in categories.keys) (fallback: fallback, node: null),
+      for (final node in custom) (fallback: node.fallback, node: node.id),
+    ];
+    final selected = choices.contains(_category)
+        ? _category
+        : _category == null
+        ? null
+        : (fallback: _category!.fallback, node: null);
+    final canApply = selected != null && !_writing && _pending == null;
     final canWrite = !_writing && !_checking && _pending == null;
     return PopScope(
       canPop: !_writing,
@@ -115,13 +156,19 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              decoration: const InputDecoration(labelText: 'Category'),
+            DropdownButton<ReceiptCategorySelection>(
+              value: selected,
+              hint: const Text('Category'),
               isExpanded: true,
               items: [
-                for (final entry in categories.entries)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                for (final choice in choices)
+                  DropdownMenuItem(
+                    value: choice,
+                    child: Text(
+                      _label(choice),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
               onChanged: _writing || _pending != null
                   ? null
@@ -139,11 +186,18 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
                 child: const Text('Retry desktop check'),
               ),
             if (_learning?.category case final saved?)
-              Text('Remembered for future receipts · ${categoryLabel(saved)}'),
+              Text(
+                'Remembered for future receipts · ${_label((fallback: saved, node: _learning?.node))}',
+              ),
+            if (selected?.node != null && _learning?.version == 1)
+              const Text('This desktop can remember built-in categories.'),
             if (_learning != null && _pending == null)
               TextButton(
-                onPressed: canApply && canWrite
-                    ? () => _write(_category)
+                onPressed:
+                    canApply &&
+                        canWrite &&
+                        (selected.node == null || _learning?.version == 2)
+                    ? () => _write(selected)
                     : null,
                 child: const Text('Remember for future receipts'),
               ),
@@ -168,7 +222,7 @@ class _ReceiptCategoryEditorState extends State<ReceiptCategoryEditor> {
           FilledButton(
             onPressed: canApply
                 ? () => Navigator.pop<ReceiptCategoryEdit>(context, (
-                    category: _category,
+                    category: selected,
                     learningChanged: false,
                   ))
                 : null,

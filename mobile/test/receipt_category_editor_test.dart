@@ -5,17 +5,27 @@ import 'package:talker/receipt_category_editor.dart';
 
 const _decision = 'ca528b31-f77a-407f-82b6-1482d056f761';
 const _rule = 'aa5889f8-1f7a-40e6-9ad6-bc1deab58724';
+const _selection = (fallback: 'shopping', node: _rule);
 
 class _LearningApi extends ReceiptAnalysisApi {
   _LearningApi() : super(Uri.https('desktop.example.test'), 'a' * 32);
 
   final writes =
-      <({String decision, ReceiptLearningState state, String? category})>[];
+      <
+        ({
+          String decision,
+          ReceiptLearningState state,
+          String? category,
+          String? node,
+        })
+      >[];
   final state = (
     item: const {'merchant': 'synthetic market', 'product': 'Chocolate'},
     revision: _rule,
     rule: _rule,
     category: 'groceries',
+    node: null,
+    version: 2,
   );
   bool loseReply = false;
 
@@ -29,8 +39,14 @@ class _LearningApi extends ReceiptAnalysisApi {
     required String decision,
     required ReceiptLearningState state,
     String? category,
+    String? node,
   }) async {
-    writes.add((decision: decision, state: state, category: category));
+    writes.add((
+      decision: decision,
+      state: state,
+      category: category,
+      node: node,
+    ));
     if (loseReply) {
       loseReply = false;
       throw const FormatException('lost acknowledgement');
@@ -55,7 +71,17 @@ void main() {
                       context: context,
                       builder: (_) => ReceiptCategoryEditor(
                         title: 'Chocolate',
-                        currentCategory: 'shopping',
+                        currentCategory: (fallback: 'shopping', node: null),
+                        nodes: const {
+                          _rule: (
+                            id: _rule,
+                            parent: null,
+                            label: 'Chocolate shop',
+                            fallback: 'shopping',
+                            archived: false,
+                            revision: _decision,
+                          ),
+                        },
                         api: api,
                         identity: (
                           barcode: null,
@@ -81,18 +107,23 @@ void main() {
       }
 
       await tap('Review item');
+      await tap('Shopping');
+      await tap('Chocolate shop');
       await tap('Apply to this draft');
-      expect(result, (category: 'shopping', learningChanged: false));
+      expect(result, (category: _selection, learningChanged: false));
       expect(api.writes, isEmpty);
 
       await tap('Review item');
+      await tap('Shopping');
+      await tap('Chocolate shop');
       api.loseReply = true;
       await tap('Remember for future receipts');
       expect(api.writes.single.category, 'shopping');
+      expect(api.writes.single.node, _rule);
       await tap('Retry desktop change');
       expect(api.writes[1], api.writes[0]);
       expect(ids, 1);
-      expect(result, (category: 'shopping', learningChanged: true));
+      expect(result, (category: _selection, learningChanged: true));
 
       await tap('Review item');
       await tap('Undo remembered category');

@@ -13,6 +13,18 @@ typedef CategoryNode = ({
   String revision,
 });
 
+String categoryNodePath(CategoryNode node, Map<String, CategoryNode> nodes) {
+  final path = [node.label];
+  var parent = node.parent;
+  while (parent != null && path.length < 8) {
+    final ancestor = nodes[parent];
+    if (ancestor == null) break;
+    path.insert(0, ancestor.label);
+    parent = ancestor.parent;
+  }
+  return path.join(' / ');
+}
+
 class CategoryTreeError implements Exception {
   const CategoryTreeError(this.status, this.code);
   final int status;
