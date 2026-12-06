@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-06 · Custom receipt splits and category totals
+
+- Keep one immutable split per expense. Store the write version and allocation node IDs so replay uses the original approved order and projection. Give v1 readers grouped built-in allocations and use one contribution view for spending summaries in the original currency.
+
 ## 2026-12-06 · Custom expense assignment storage
 
 - Keep node IDs on expenses and both sides of a category decision. Use the validated v2 request fields to distinguish the shared event and decision IDs from v1 on replay.

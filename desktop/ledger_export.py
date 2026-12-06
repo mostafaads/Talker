@@ -35,26 +35,38 @@ def export_options(query: str) -> tuple[str, date, date]:
         raise ValueError("Expected one format, start and end")
     file_format = params["format"][0]
     first, last = params["start"][0], params["end"][0]
-    if file_format not in FORMATS or any(not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) for day in (first, last)):
-        raise ValueError("Invalid format or date")
+    if file_format not in FORMATS:
+        raise ValueError("Invalid export format")
+    start, end = parse_date_range(first, last)
+    return file_format, start, end
+
+
+def parse_date_range(first: str, last: str) -> tuple[date, date]:
+    if any(not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) for day in (first, last)):
+        raise ValueError("Invalid date")
     start, end = date.fromisoformat(first), date.fromisoformat(last)
     if start > end:
         raise ValueError("Inverted date range")
-    return file_format, start, end
+    return start, end
+
+
+def cairo_range_bounds(start: date, end: date) -> tuple[str, str]:
+    """Bound the UTC query before applying exact Cairo dates."""
+    lower = date.fromordinal(max(date.min.toordinal(), start.toordinal() - 1)).isoformat()
+    upper = (date.fromordinal(end.toordinal() + 2).isoformat()
+             if end.toordinal() + 2 <= date.max.toordinal() else "9999-12-32")
+    return lower, upper
 
 
 def ledger_records(db: sqlite3.Connection, start: date, end: date) -> list[dict]:
     cairo = ZoneInfo(CAIRO)
-    lower = date.fromordinal(max(date.min.toordinal(), start.toordinal() - 1)).isoformat()
-    upper = (date.fromordinal(end.toordinal() + 2).isoformat()
-             if end.toordinal() + 2 <= date.max.toordinal() else "9999-12-32")
     db.row_factory = sqlite3.Row
     rows = db.execute(
         """SELECT transaction_id, event_id, occurred_at, kind, label, category_id, amount_minor,
                   currency, income_source_id, refund_of_transaction_id, transfer_id
            FROM transactions
            WHERE status = 'confirmed' AND occurred_at >= ? AND occurred_at < ?""",
-        (lower, upper),
+        cairo_range_bounds(start, end),
     )
     entries = []
     for row in rows:

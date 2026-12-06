@@ -188,7 +188,7 @@ def main() -> None:
         restore_snapshot(snapshot, upgraded)
         with running(ROOT, upgraded, cert, key, env) as port:
             request = https_request(port, ca_cert, token)
-            require(database_version(upgraded / "ledger.sqlite3") == 13, "upgraded schema is version 13")
+            require(database_version(upgraded / "ledger.sqlite3") == 14, "upgraded schema is version 14")
             require(request("GET", DAY_QUERY, 200) == old_export, "prior export preserved after migration")
             require(request("GET", restore_route, 200) == old_archive, "prior archive bytes preserved")
             require(request("GET", "/v1/transactions", 200) == old_legacy, "prior expense feed preserved")
@@ -201,7 +201,7 @@ def main() -> None:
             upgraded_page = request("GET", "/v2/transactions", 200)
             upgraded_export = request("GET", DAY_QUERY, 200)
             upgraded_sources = request("GET", "/v1/income-sources", 200)
-        print("Verified schema 5 to 13, preserved export and checkpoint, and combined HTTPS with enrollment off.")
+        print("Verified schema 5 to 14, preserved export and checkpoint, and combined HTTPS with enrollment off.")
 
         upgraded_snapshot, recovered = base / "upgraded-snapshot", base / "recovered"
         create_snapshot(upgraded / "ledger.sqlite3", upgraded / "receipts.sqlite3",
@@ -210,7 +210,7 @@ def main() -> None:
         restore_snapshot(upgraded_snapshot, recovered)
         with running(ROOT, recovered, cert, key, env) as port:
             request = https_request(port, ca_cert, token)
-            require(database_version(recovered / "ledger.sqlite3") == 13, "recovered schema 13")
+            require(database_version(recovered / "ledger.sqlite3") == 14, "recovered schema 14")
             require(request("GET", "/v2/transactions", 200) == upgraded_page, "recovered confirmed cash flow")
             require(request("GET", "/v1/income-sources", 200) == upgraded_sources, "recovered income source")
             require(request("GET", DAY_QUERY, 200) == upgraded_export, "recovered linked evidence export")
@@ -226,7 +226,7 @@ def main() -> None:
         )
         require(rejected.returncode != 0 and "Database schema is newer than this Talker server" in rejected.stderr,
                 "old executable refuses the upgraded database")
-        require(database_version(upgraded / "ledger.sqlite3") == 13, "failed downgrade leaves schema intact")
+        require(database_version(upgraded / "ledger.sqlite3") == 14, "failed downgrade leaves schema intact")
 
         restore_snapshot(snapshot, restored)
         with running(baseline, restored, cert, key, env) as port:

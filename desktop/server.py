@@ -36,6 +36,7 @@ from . import receipt_item_learning as item_learning
 from .receipt_sessions import assemble_receipt
 from .receipts import ReceiptConflict, ReceiptStore, ReceiptTargetMissing
 from .receipt_spending_splits import SplitError, read_split, store_split, validate_approval as validate_split
+from . import spending_summary
 from .usb_archive import unique_keys
 
 MIGRATIONS = Path(__file__).with_name("migrations")
@@ -748,7 +749,7 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
-        def receipt_split(self, identifier: str, *, write: bool = False) -> None:
+        def receipt_split(self, identifier: str, *, write: bool = False, category_aware: bool = False) -> None:
             if not self.authorized():
                 return
             try:
@@ -759,21 +760,28 @@ def create_server(
                     )
                     if not accepted:
                         return
-                    body = validate_split(submitted, CATEGORIES)
+                    body = validate_split(submitted, CATEGORIES, category_aware=category_aware)
                     if receipt_database is None:
                         raise SplitError(503, "receipt_split_unavailable")
                     with closing(connect(database)) as db, db:
                         db.execute("BEGIN IMMEDIATE")
-                        result, created = store_split(db, receipt_database, key, body)
+                        result, created = store_split(db, receipt_database, key, body,
+                                                      category_aware=category_aware)
                 else:
                     with closing(connect(database)) as db:
                         db.execute("BEGIN")
-                        result = read_split(db, key)
+                        result = read_split(db, key, category_aware=category_aware)
                     if result is None:
                         raise SplitError(404, "receipt_split_not_found")
                     created = False
             except SplitError as exc:
                 self.respond(exc.status, {"error": exc.code})
+                return
+            except categories.AssignmentNodeMissing:
+                self.respond(404, {"error": "category_node_not_found"})
+                return
+            except categories.CategoryConflict as error:
+                self.respond(409, error.body)
                 return
             except ValueError:
                 self.respond(400, {"error": "receipt_split_invalid"})
@@ -782,6 +790,23 @@ def create_server(
                 self.respond(503, {"error": "receipt_split_unavailable"})
                 return
             self.respond(201 if created else 200, result)
+
+        def read_spending_summary(self, query: str) -> None:
+            if not self.authorized():
+                return
+            try:
+                start, end = spending_summary.options(query)
+            except ValueError:
+                self.respond(400, {"error": "invalid_spending_summary_query"})
+                return
+            try:
+                with closing(connect(database)) as db:
+                    db.execute("BEGIN")
+                    result = spending_summary.summarize(db, start, end)
+            except (sqlite3.Error, ValueError, ZoneInfoNotFoundError):
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(200, result)
 
         def read_asset_routes(self, asset_id: str | None, query: str) -> None:
             if not self.authorized():
@@ -979,9 +1004,9 @@ def create_server(
             if item:
                 self.receipt_item(item[2], category_aware=item[1] == "2")
                 return
-            split = re.fullmatch(r"/v1/receipt-split-decisions/([^/?]+)", self.path)
+            split = re.fullmatch(r"/v([12])/receipt-split-decisions/([^/?]+)", self.path)
             if split:
-                self.receipt_split(split[1], write=True)
+                self.receipt_split(split[2], write=True, category_aware=split[1] == "2")
                 return
             request_id = re.fullmatch(r"/v1/bank-source-enrollments/([^/?]+)", self.path)
             if request_id:
@@ -1093,9 +1118,9 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
-            split = re.fullmatch(r"/v1/receipt-spending-splits/([^/?]+)", self.path)
+            split = re.fullmatch(r"/v([12])/receipt-spending-splits/([^/?]+)", self.path)
             if split:
-                self.receipt_split(split[1])
+                self.receipt_split(split[2], category_aware=split[1] == "2")
                 return
             request_id = re.fullmatch(r"/v1/bank-source-enrollments/([^/?]+)", self.path)
             if request_id:
@@ -1107,6 +1132,9 @@ def create_server(
                 return
             if path == "/v1/ledger/export":
                 self.export_ledger(query)
+                return
+            if path == "/v2/spending-summary":
+                self.read_spending_summary(query)
                 return
             if path == "/v1/category-tree":
                 self.sync_page(query, CATEGORY_TREE_CURSOR_SCOPE)

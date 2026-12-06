@@ -41,6 +41,8 @@ The per-transaction lookup exposes the approved decision. The shared `expense_ca
 
 The [synthetic exchange fixture](tests/fixtures/receipt_spending_splits.json) covers the original expense, the complete split, an exact replay, conflicting reuse, invalid currency and sum, and totals for split and unsplit expenses in separate currencies.
 
+Use the [category-aware split and spending routes](CATEGORY_EXPENSE_ROLLUPS.md#sync-and-split-compatibility) when allocations need stable custom node IDs. The v1 per-expense read projects v2 allocations to built-in category and subcategory pairs and combines matching pairs in their first-occurrence order. If only one pair remains, the read returns `409 receipt_split_requires_category_tree`. The v2 spending summary still includes that expense's full contribution in its original currency.
+
 ## Rehearse receipt review and splits on Windows
 
 The review branch combines automatic-role commit `b4916d8` from [PR #99](https://github.com/mostafaads/Talker/pull/99) and approved-split commit `2d6f7ad` from [PR #96](https://github.com/mostafaads/Talker/pull/96). Run the combined synthetic test from the checkout root.
