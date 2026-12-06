@@ -1,0 +1,32 @@
+{
+  "item": {"merchant": "Synthetic Market", "product": "Dark chocolate"},
+  "later_item": {"merchant": " SYNTHETIC   MARKET ", "product": "dark CHOCOLATE"},
+  "distinct_item": {"merchant": "Synthetic Market", "product": "Milk chocolate"},
+  "before_opt_in": {"revision": null, "suggestion": null},
+  "decisions": [
+    {
+      "id": "ca528b31-f77a-407f-82b6-1482d056f761",
+      "request": {"action": "remember", "approved": true, "learn": false, "category_id": "groceries", "expected_revision": null},
+      "status": 400,
+      "response": {"error": "receipt_item_opt_in_required"}
+    },
+    {
+      "id": "ca528b31-f77a-407f-82b6-1482d056f761",
+      "request": {"action": "remember", "approved": true, "learn": true, "category_id": "groceries", "expected_revision": null},
+      "status": 201,
+      "response": {"decision_id": "ca528b31-f77a-407f-82b6-1482d056f761", "action": "remember", "revision": "ca528b31-f77a-407f-82b6-1482d056f761", "suggestion": {"category_id": "groceries", "rule_version": "ca528b31-f77a-407f-82b6-1482d056f761", "reason": "remembered_merchant_product"}}
+    },
+    {
+      "id": "aa5889f8-1f7a-40e6-9ad6-bc1deab58724",
+      "request": {"action": "remember", "approved": true, "learn": true, "category_id": "shopping", "expected_revision": "ca528b31-f77a-407f-82b6-1482d056f761"},
+      "status": 201,
+      "response": {"decision_id": "aa5889f8-1f7a-40e6-9ad6-bc1deab58724", "action": "remember", "revision": "aa5889f8-1f7a-40e6-9ad6-bc1deab58724", "suggestion": {"category_id": "shopping", "rule_version": "aa5889f8-1f7a-40e6-9ad6-bc1deab58724", "reason": "remembered_merchant_product"}}
+    },
+    {
+      "id": "b8ebdace-7830-481e-b623-142934410206",
+      "request": {"action": "undo", "approved": true, "expected_revision": "aa5889f8-1f7a-40e6-9ad6-bc1deab58724", "undo_decision_id": "aa5889f8-1f7a-40e6-9ad6-bc1deab58724"},
+      "status": 201,
+      "response": {"decision_id": "b8ebdace-7830-481e-b623-142934410206", "action": "undo", "revision": "b8ebdace-7830-481e-b623-142934410206", "suggestion": {"category_id": "groceries", "rule_version": "ca528b31-f77a-407f-82b6-1482d056f761", "reason": "remembered_merchant_product"}}
+    }
+  ]
+}
