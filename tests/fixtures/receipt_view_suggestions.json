@@ -1,0 +1,29 @@
+{
+  "wide_and_close_misleading_order": {
+    "segments": [
+      {"view": "auto", "layout": {"coverage": "partial", "shape": "wide"}, "text": "Tissues 2 x 2.00 = 4.00 EGP"},
+      {"view": "auto", "layout": {"shape": "tall"}, "text": "Merchant: Synthetic Market\nTissues 4.00 EGP\nChocolate 5.00 EGP\nTotal 9.00 EGP"}
+    ],
+    "views": ["close", "wide"]
+  },
+  "all_close": {
+    "segments": [
+      {"view": "unknown", "layout": {"coverage": "partial"}, "text": "Tissues 4.00 EGP"},
+      {"view": "auto", "text": "Chocolate 5.00 EGP [barcode: 4006381333931]"}
+    ],
+    "views": ["close", "close"]
+  },
+  "shape_only": {
+    "segments": [
+      {"view": "auto", "layout": {"shape": "wide"}, "text": "Unreadable synthetic fragment"}
+    ],
+    "views": [null]
+  },
+  "ambiguity_and_conflict": {
+    "segments": [
+      {"view": "unknown", "text": "Chocolate 5.00 EGP\nTotal 5.00 EGP"},
+      {"view": "auto", "layout": {"coverage": "partial"}, "text": "Merchant: Synthetic Market\nTissues 4.00 EGP\nChocolate 5.00 EGP\nTotal 9.00 EGP"}
+    ],
+    "views": [null, null]
+  }
+}
