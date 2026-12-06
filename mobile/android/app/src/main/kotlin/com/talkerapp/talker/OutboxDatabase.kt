@@ -10,10 +10,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal class OutboxDatabase(context: Context) :
-    SQLiteOpenHelper(context, "talker-outbox.db", null, 1) {
+    SQLiteOpenHelper(context, "talker-outbox.db", null, 2) {
 
     private val path = context.getDatabasePath("talker-outbox.db")
 
@@ -32,13 +33,58 @@ internal class OutboxDatabase(context: Context) :
             """.trimIndent(),
         )
         db.execSQL("CREATE TABLE sync_state (key TEXT PRIMARY KEY NOT NULL, value INTEGER NOT NULL)")
+        createLedger(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        error("Unsupported outbox schema upgrade from $oldVersion to $newVersion")
+        check(oldVersion == 1 && newVersion == 2)
+        createLedger(db)
+        db.rawQuery("SELECT payload FROM outbox", null).use { rows ->
+            while (rows.moveToNext()) {
+                val values = ledgerValues(JSONObject(rows.getString(0)))
+                values.put("phone_authored", 1)
+                db.insertOrThrow("ledger", null, values)
+            }
+        }
     }
 
-    fun enqueue(merchant: String, amount: Int) {
+    private fun createLedger(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE ledger (
+                event_id TEXT PRIMARY KEY NOT NULL,
+                transaction_id TEXT UNIQUE,
+                occurred_at TEXT NOT NULL,
+                time_zone TEXT NOT NULL,
+                merchant TEXT NOT NULL,
+                amount_minor INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                category_id TEXT NOT NULL,
+                source TEXT NOT NULL,
+                status TEXT NOT NULL,
+                phone_authored INTEGER NOT NULL DEFAULT 0,
+                desktop_endpoint TEXT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE TABLE ledger_cursor (endpoint TEXT PRIMARY KEY NOT NULL, value TEXT)")
+    }
+
+    private fun ledgerValues(json: JSONObject) = ContentValues().apply {
+        put("event_id", json.getString("event_id"))
+        if (json.isNull("transaction_id")) putNull("transaction_id")
+        else put("transaction_id", json.getString("transaction_id"))
+        put("occurred_at", json.getString("occurred_at"))
+        put("time_zone", json.getString("time_zone"))
+        put("merchant", json.getString("merchant"))
+        put("amount_minor", json.getLong("amount_minor"))
+        put("currency", json.getString("currency"))
+        put("category_id", json.optString("category_id", "uncategorized"))
+        put("source", json.optString("source", "manual_cash"))
+        put("status", json.optString("status", "queued"))
+    }
+
+    fun enqueue(merchant: String, amount: Int, category: String) {
         require(merchant.isNotBlank() && merchant.codePointCount(0, merchant.length) <= 120)
         require(merchant.none { it.code < 32 } && amount in 1..999_999_999)
         val id = UUID.randomUUID().toString()
@@ -54,11 +100,22 @@ internal class OutboxDatabase(context: Context) :
             .put("merchant", merchant)
             .put("amount_minor", amount)
             .put("currency", "EGP")
-        writableDatabase.insertOrThrow("outbox", null, ContentValues().apply {
-            put("id", id)
-            put("payload", payload.toString())
-            put("captured_at", now)
-        })
+        if (category != "uncategorized") payload.put("category_id", category)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertOrThrow("outbox", null, ContentValues().apply {
+                put("id", id)
+                put("payload", payload.toString())
+                put("captured_at", now)
+            })
+            val entry = ledgerValues(payload)
+            entry.put("phone_authored", 1)
+            db.insertOrThrow("ledger", null, entry)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun status(): Map<String, Any?> {
@@ -89,13 +146,14 @@ internal class OutboxDatabase(context: Context) :
         return status
     }
 
-    fun due(): List<Map<String, Any>> = readableDatabase.rawQuery(
+    fun due(includeCategorized: Boolean): List<Map<String, Any>> = readableDatabase.rawQuery(
         """
         SELECT id, payload, attempts FROM outbox
-        WHERE blocked = 0 AND retry_at <= ?
+        JOIN ledger ON ledger.event_id = outbox.id
+        WHERE blocked = 0 AND retry_at <= ? AND (? = '1' OR category_id = 'uncategorized')
         ORDER BY captured_at, id LIMIT 50
         """.trimIndent(),
-        arrayOf(System.currentTimeMillis().toString()),
+        arrayOf(System.currentTimeMillis().toString(), if (includeCategorized) "1" else "0"),
     ).use { rows ->
         buildList {
             while (rows.moveToNext()) {
@@ -108,19 +166,94 @@ internal class OutboxDatabase(context: Context) :
         }
     }
 
-    fun acknowledge(id: String) {
+    fun ledger(endpoint: String? = null): List<Map<String, Any?>> = readableDatabase.rawQuery(
+        """
+        SELECT ledger.event_id, transaction_id, occurred_at, time_zone, merchant, amount_minor,
+            currency, category_id, source,
+            CASE WHEN outbox.blocked = 1 THEN 'blocked'
+                 WHEN outbox.id IS NOT NULL THEN 'queued'
+                 ELSE ledger.status END
+        FROM ledger LEFT JOIN outbox ON outbox.id = ledger.event_id
+        WHERE ${if (endpoint == null) "1" else "ledger.desktop_endpoint = ?"}
+        """.trimIndent(), endpoint?.let { arrayOf(it) },
+    ).use { rows ->
+        buildList {
+            while (rows.moveToNext()) {
+                add(mapOf(
+                    "event_id" to rows.getString(0),
+                    "transaction_id" to rows.getString(1),
+                    "occurred_at" to rows.getString(2),
+                    "time_zone" to rows.getString(3),
+                    "merchant" to rows.getString(4),
+                    "amount_minor" to rows.getLong(5),
+                    "currency" to rows.getString(6),
+                    "category_id" to rows.getString(7),
+                    "source" to rows.getString(8),
+                    "status" to rows.getString(9),
+                ))
+            }
+        }
+    }
+
+    fun ledgerCursor(endpoint: String): String? = readableDatabase.rawQuery(
+        "SELECT value FROM ledger_cursor WHERE endpoint = ?", arrayOf(endpoint),
+    ).use { rows -> if (rows.moveToFirst()) rows.getString(0) else null }
+
+    fun applyLedgerPage(endpoint: String, cursor: String?, payload: String, replace: Boolean) {
+        val records = JSONArray(payload)
         val db = writableDatabase
         db.beginTransaction()
         try {
-            check(db.delete("outbox", "id = ?", arrayOf(id)) == 1)
-            db.insertWithOnConflict("sync_state", null, ContentValues().apply {
-                put("key", "last_sync")
-                put("value", System.currentTimeMillis())
-            }, SQLiteDatabase.CONFLICT_REPLACE).also { check(it != -1L) }
+            if (replace) {
+                db.delete("ledger", "desktop_endpoint = ? AND phone_authored = 0", arrayOf(endpoint))
+            }
+            for (index in 0 until records.length()) {
+                val record = records.getJSONObject(index)
+                val values = ledgerValues(record)
+                values.put("desktop_endpoint", endpoint)
+                val id = record.getString("event_id")
+                val transactionId = record.getString("transaction_id")
+                if (db.update("ledger", values, "transaction_id = ?", arrayOf(transactionId)) == 0 &&
+                    db.update("ledger", values, "event_id = ?", arrayOf(id)) == 0
+                ) {
+                    db.insertOrThrow("ledger", null, values)
+                }
+            }
+            val checkpoint = ContentValues().apply {
+                put("endpoint", endpoint)
+                put("value", cursor)
+            }
+            check(db.insertWithOnConflict("ledger_cursor", null, checkpoint, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
+            recordSync(db)
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+    }
+
+    fun acknowledge(id: String, transactionId: String) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val confirmed = ContentValues().apply {
+                put("transaction_id", transactionId)
+                put("status", "confirmed")
+            }
+            check(db.update("ledger", confirmed, "event_id = ?", arrayOf(id)) == 1)
+            check(db.delete("outbox", "id = ?", arrayOf(id)) == 1)
+            recordSync(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    private fun recordSync(db: SQLiteDatabase) {
+        val state = ContentValues().apply {
+            put("key", "last_sync")
+            put("value", System.currentTimeMillis())
+        }
+        check(db.insertWithOnConflict("sync_state", null, state, SQLiteDatabase.CONFLICT_REPLACE) != -1L)
     }
 
     fun fail(id: String, retryAt: Long, error: String, blocked: Boolean) {
