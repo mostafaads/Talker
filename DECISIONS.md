@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-06 · Expense category assignments and rollups
+
+- Propose an independent v3 ledger feed to notify scoped clients of assignment and split changes, while tree changes use the existing tree cursor. Use one allocation set per expense for the summary and roll each contribution up the ancestor path in its original currency. Retain historical IDs and decision acknowledgements in full recovery snapshots.
+
 ## 2026-12-06 · Category-aware receipt learning
 
 - Use the /v2 receipt learning routes to request node IDs. Both API versions share the same revision and decision log. Store the chosen node on Remember and the effective node projection on each decision so later archiving cannot change an acknowledgement on replay. Resolve live node availability at lookup and keep a remembered rule's built-in fallback available through both versions.

@@ -83,7 +83,7 @@
     "legacy_different_bucket": {"action": "correct", "category_id": "shopping", "outcome": "clear_node"},
     "legacy_undo": {"action": "undo", "outcome": "restore_prior_node"},
     "remembered_after_rename": {"category_node_id": "10000000-0000-4000-8000-000000000003", "path": ["Food", "Treats", "Chocolate"], "rule_version": "10000000-0000-4000-8000-000000000021"},
-    "archived_leaf": {"historical_path": ["Food", "Treats", "Chocolate"], "allow_new_assignment": false, "suggestion": "use_first_seen_fallback"}
+    "archived_leaf": {"historical_path": ["Food", "Treats", "Chocolate"], "allow_new_assignment": false, "suggestion": "use_builtin_category_fallback"}
   },
   "archive_and_restore": {
     "legacy_bundle": {"type": "talker.ledger.archive.v1", "add_category_fields": false, "preserves_tree": false},

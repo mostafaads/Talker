@@ -2,6 +2,7 @@
 
 ## Current desktop assignment
 
+- [x] **Second desktop** (@mostafaads) · `codex/desktop-category-expense-rollup-contract`. Published the [expense assignment and spending rollup contract](CATEGORY_EXPENSE_ROLLUPS.md) and [synthetic cases](tests/fixtures/category_expense_rollups.json) for [issue #124](https://github.com/mostafaads/Talker/issues/124).
 - [x] **Second desktop** (@mostafaads) · `codex/desktop-category-aware-receipt-learning`. Implemented [category-aware suggestions and Remember/Undo](RECEIPT_ITEM_LEARNING.md#category-tree-support) for [issue #122](https://github.com/mostafaads/Talker/issues/122) with legacy projections and verified snapshot replay.
 - [x] **Second desktop** (@mostafaads) · `codex/desktop-category-tree-storage`. Implemented [category tree storage, reads and decisions](RECEIPT_CATEGORY_TREE.md#owner-decisions-and-compatible-reads) for [issue #119](https://github.com/mostafaads/Talker/issues/119) with schema upgrade and restore coverage.
 - [x] **Second desktop** (@mostafaads) · `codex/user-defined-receipt-category-contract`. Published the [owner-defined category compatibility design](RECEIPT_CATEGORY_TREE.md) and [synthetic cases](tests/fixtures/receipt_category_tree.json) for [issue #117](https://github.com/mostafaads/Talker/issues/117).
