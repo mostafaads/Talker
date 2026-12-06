@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'ledger.dart';
 import 'receipt_analysis_api.dart';
 import 'receipt_category_editor.dart';
+import 'sync.dart' show AndroidOutbox;
 
 typedef ReceiptAnalysisPhoto = ({String id, String view});
 
@@ -261,7 +262,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         api: api,
         identity: identity,
         newDecision: () async =>
-            (await widget.channel.invokeMethod<String>('bankId'))!,
+            (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!,
       ),
     );
     if (!mounted || result == null) return;
