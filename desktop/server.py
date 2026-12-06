@@ -27,6 +27,8 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
+from . import category_tree
+from .category_review import CATEGORIES, UNCATEGORIZED
 from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
 from . import receipt_first_seen_categories as first_seen
@@ -42,14 +44,11 @@ REJECTED_PUT_DRAIN_SECONDS = 0.25
 MAX_RECEIPT_SESSION_BODY = 128 * 1024
 MAX_RECEIPT_SPLIT_BODY = 32 * 1024
 MAX_RECEIPT_ITEM_BODY = 8 * 1024
+MAX_CATEGORY_TREE_BODY = 8 * 1024
+CATEGORY_TREE_CURSOR_SCOPE = 4
 MAX_ARCHIVE_CANDIDATES = 128
 DEFAULT_PAGE_SIZE = 100
 MAX_PAGE_SIZE = 200
-UNCATEGORIZED = "uncategorized"
-CATEGORIES = {
-    "groceries", "dining", "transport", "bills", "shopping", "health",
-    "entertainment", "other", UNCATEGORIZED,
-}
 EVENT_FIELDS = {"event_id", "type", "occurred_at", "time_zone", "amount_minor", "currency"}
 EVENT_KINDS = {
     "manual_cash": ("expense", {"merchant"}),
@@ -250,7 +249,7 @@ def decode_cursor(cursor: str, version: int = 1) -> tuple[str, int, str]:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,124}", cursor):
         raise ValueError("Invalid ledger cursor")
     data = urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode("ascii")
-    match = re.fullmatch(r"([12])\.([0-9a-f]{32})\.(0|[1-9][0-9]{0,18})\.([0-9a-f-]{36}|-)", data)
+    match = re.fullmatch(r"([124])\.([0-9a-f]{32})\.(0|[1-9][0-9]{0,18})\.([0-9a-f-]{36}|-)", data)
     if not match:
         raise ValueError("Invalid ledger cursor")
     scope, database_id, position, anchor = match.groups()
@@ -320,6 +319,36 @@ def ledger_page(
         "records": records,
         "next_cursor": encode_cursor(database_id, sequence, anchor, version),
         "has_more": len(rows) > limit,
+    }
+
+
+def category_tree_page(path: Path, after: tuple[str, int, str] | None, limit: int) -> dict:
+    with closing(connect(path)) as db:
+        db.execute("BEGIN")
+        identity = db.execute("SELECT database_id FROM ledger_identity WHERE singleton = 1").fetchone()
+        if identity is None:
+            raise sqlite3.DatabaseError("Ledger identity is missing")
+        database_id, = identity
+        sequence, anchor = 0, "-"
+        if after is not None:
+            cursor_id, sequence, anchor = after
+            if cursor_id != database_id:
+                raise CursorReset
+            if sequence and db.execute(
+                "SELECT decision_id FROM category_tree_decisions WHERE sequence = ?", (sequence,),
+            ).fetchone() != (anchor,):
+                raise CursorReset
+        rows = db.execute(
+            """SELECT sequence, decision_id, response_json FROM category_tree_decisions
+               WHERE sequence > ? ORDER BY sequence LIMIT ?""", (sequence, limit + 1),
+        ).fetchall()
+    changes = []
+    for sequence, anchor, response in rows[:limit]:
+        decision = json.loads(response)
+        changes.append({"node": decision["node"], "revision": decision["revision"]})
+    return {
+        "database_id": database_id, "changes": changes, "has_more": len(rows) > limit,
+        "next_cursor": encode_cursor(database_id, sequence, anchor, CATEGORY_TREE_CURSOR_SCOPE),
     }
 
 
@@ -582,6 +611,34 @@ def create_server(
                 self.respond(400, {"error": "receipt_session_invalid"})
                 return
             self.respond(200, draft)
+
+        def write_category_tree(self, identifier: str) -> None:
+            if not self.authorized():
+                return
+            accepted, body = self.read_bounded_json(
+                MAX_CATEGORY_TREE_BODY, "category_tree_too_large", "category_tree_invalid",
+            )
+            if not accepted:
+                return
+            try:
+                decision = category_tree.validate_decision(body)
+                key = validate_id(identifier)
+                with closing(connect(database)) as db, db:
+                    db.execute("BEGIN IMMEDIATE")
+                    result, created = category_tree.commit(db, key, decision)
+            except category_tree.NodeMissing:
+                self.respond(404, {"error": "category_tree_node_not_found"})
+                return
+            except categories.CategoryConflict as error:
+                self.respond(409, error.body)
+                return
+            except ValueError:
+                self.respond(400, {"error": "category_tree_invalid"})
+                return
+            except sqlite3.Error:
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
 
         def receipt_item_category(self) -> None:
             if not self.authorized():
@@ -859,6 +916,10 @@ def create_server(
             self.respond(201 if created else 200, result)
 
         def do_PUT(self) -> None:
+            tree = re.fullmatch(r"/v1/category-tree-decisions/([^/?]+)", self.path)
+            if tree:
+                self.write_category_tree(tree[1])
+                return
             item = re.fullmatch(r"/v1/receipt-item-decisions/([^/?]+)", self.path)
             if item:
                 self.receipt_item(item[1])
@@ -952,7 +1013,7 @@ def create_server(
             self.end_headers()
             self.wfile.write(data)
 
-        def transactions(self, query: str, version: int) -> None:
+        def sync_page(self, query: str, scope: int) -> None:
             if not self.authorized():
                 return
             try:
@@ -961,8 +1022,9 @@ def create_server(
                 self.respond(400, {"error": str(error)})
                 return
             try:
-                after = decode_cursor(cursor, version) if cursor is not None else None
-                page = ledger_page(database, after, limit, version)
+                after = decode_cursor(cursor, scope) if cursor is not None else None
+                page = (category_tree_page(database, after, limit) if scope == CATEGORY_TREE_CURSOR_SCOPE
+                        else ledger_page(database, after, limit, scope))
             except ValueError:
                 self.respond(400, {"error": "invalid_cursor"})
                 return
@@ -991,8 +1053,11 @@ def create_server(
             if path == "/v1/ledger/export":
                 self.export_ledger(query)
                 return
+            if path == "/v1/category-tree":
+                self.sync_page(query, CATEGORY_TREE_CURSOR_SCOPE)
+                return
             if path in ("/v1/transactions", "/v2/transactions"):
-                self.transactions(query, int(path[2]))
+                self.sync_page(query, int(path[2]))
                 return
             category = re.fullmatch(r"/v1/transactions/([^/?]+)/category-review", self.path)
             if category:

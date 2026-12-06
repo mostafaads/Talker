@@ -12,6 +12,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from .archive import EvidenceArchive, Manifest
+from .category_tree import verify as verify_category_tree
 
 DATABASES = {
     "ledger": ("ledger.sqlite3", {"source_events", "transactions"}),
@@ -71,7 +72,9 @@ def check_database(path: Path, role: str) -> None:
                 raise SnapshotError(f"SQLite integrity check failed for {role}")
             if db.execute("PRAGMA foreign_key_check").fetchone() is not None:
                 raise SnapshotError(f"Foreign-key check failed for {role}")
-            if role == "ledger archive":
+            if role == "ledger":
+                verify_category_tree(db)
+            elif role == "ledger archive":
                 check_ledger_archive(db)
     except (sqlite3.Error, ValueError) as error:
         raise SnapshotError(f"Cannot verify {role} database") from error

@@ -5,6 +5,13 @@ import sqlite3
 from unicodedata import normalize
 
 
+UNCATEGORIZED = "uncategorized"
+CATEGORIES = {
+    "groceries", "dining", "transport", "bills", "shopping", "health",
+    "entertainment", "other", UNCATEGORIZED,
+}
+
+
 class TransactionMissing(Exception):
     """The requested transaction is not in the ledger."""
 

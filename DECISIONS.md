@@ -162,3 +162,8 @@
 
 - Use stable UUIDs for owner-created category nodes and keep the inherited built-in fallback for legacy sync. Rename labels through an independently synced taxonomy. Keep historical assignments and rule references readable if a node is archived.
 - Separate category creation, expense assignment and Remember into explicit owner decisions. Treat signed v1 archives as records of their existing canonical fields. Keep full-fidelity taxonomy preservation with the validated ledger snapshot or a later versioned portable format.
+
+## Category tree storage and feed
+
+- Schema 11 adds category nodes and replayable taxonomy decisions to the ledger SQLite file. Serialize writes and use the latest node decision as its optimistic revision. Keep archived names reserved and expose tombstones through the same change feed.
+- Bootstrap the tree by replaying ordered changes with a ledger-scoped independent cursor. Preserve the existing transaction feeds and validate taxonomy ancestry, projections and revisions in staged recovery snapshots.

@@ -504,3 +504,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - For issue #117, reviewed built-in category validation, flat v1/v2 transaction feeds and Android labels, first-seen review and Remember/Undo, split contributions, flat export, signed portable archive and verified recovery snapshots. Published the [compatibility design](RECEIPT_CATEGORY_TREE.md) from PR #115 at `fefcd9a`.
 - Checked the synthetic fixture's UUIDs, explicit approval, exact replay, stale revision rejection, rename path, built-in projections, and split sums in EGP, USD and EUR with an independent Python calculation. The design includes legacy write and Undo behavior and records where the v1 archived bundle cannot preserve taxonomy. This is a contract-only review with no runtime or migration code.
+
+## 2026-12-06 · Category tree server storage and decisions
+
+- Issue #119 adds schema 11, authenticated category-tree pagination, and explicit create, rename and archive decisions with independent cursors, optimistic revisions and exact replay. Existing transaction and receipt routes retain their payloads. Category-aware ledger writes and Android integration are separate.
+- Four focused Windows tests verified the shared synthetic decisions, normalized sibling names, archive tombstones, depth, concurrent writes, and cursor scope. Upgraded a synthetic schema-10 ledger, preserved both transaction feeds, then verified exact replay and taxonomy state after snapshot restore. Restore rejected a category depth inconsistent with its ancestry, even with a refreshed manifest hash.
+- The full Windows Python suite passed 134 tests. The opt-in TLS test passed separately. The three Windows smoke commands passed, including schema 5-to-11 upgrade and rollback, archive TLS and the signed USB archive smoke.
