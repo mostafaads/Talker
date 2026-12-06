@@ -9,6 +9,7 @@ import 'package:talker/sync.dart';
 const eventId = '3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790';
 const transactionId = '27a0d9b8-01ff-46af-97bc-fa41caced190';
 const token = 'synthetic-test-token-aaaaaaaaaaaaaaaa';
+const customNode = '0c02f6b2-8cb0-432f-8644-928dd9a27e00';
 
 class TestOutbox implements Outbox {
   List<String> dueIds = [eventId];
@@ -99,7 +100,132 @@ class TestIncomeStore implements IncomeStore {
   }
 }
 
+class CategoryTestOutbox extends TestOutbox implements CategoryLedgerOutbox {
+  final feed = <int>[];
+
+  @override
+  Future<List<QueueRow>> dueForDesktop(
+    String origin, {
+    required bool includeCategorized,
+    required bool includeCustom,
+  }) async => [
+    if (includeCustom && acknowledged.isEmpty)
+      (
+        id: eventId,
+        payload: jsonEncode({
+          'event_id': eventId,
+          'category_id': 'groceries',
+          'category_node_id': customNode,
+        }),
+        attempts: 0,
+      ),
+  ];
+
+  @override
+  Future<String?> cursorForFeed(String origin, int version) =>
+      ledgerCursor('$origin/v$version');
+
+  @override
+  Future<void> applyExpensePage(
+    String origin,
+    int version,
+    String? cursor,
+    List<LedgerEntry> entries, {
+    bool replace = false,
+  }) {
+    feed.add(version);
+    return applyLedgerPage(
+      '$origin/v$version',
+      cursor,
+      entries,
+      replace: replace,
+    );
+  }
+}
+
 void main() {
+  test(
+    'custom expense stays queued on a legacy desktop and syncs unchanged through v2 when v3 is ready',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final outbox = CategoryTestOutbox();
+      final endpoint = Uri.parse('http://127.0.0.1:${server.port}');
+      var modern = false;
+      final sent = <String>[];
+      final cursors = <String?>[];
+      server.listen((request) async {
+        final response = request.response;
+        switch (request.uri.path) {
+          case '/health':
+            response.write('{}');
+          case '/v1/transactions':
+            response.write(
+              '{"records":[],"has_more":false,"next_cursor":"legacy"}',
+            );
+          case '/v3/transactions' when modern:
+            cursors.add(request.uri.queryParameters['after']);
+            response.write(
+              jsonEncode({
+                'database_id': 'baa8e34553df4284b70ffefbc5c53e7d',
+                'records': [
+                  {'kind': 'income'},
+                  if (sent.isNotEmpty)
+                    {
+                      'kind': 'expense',
+                      'event_id': eventId,
+                      'transaction_id': transactionId,
+                      'occurred_at': '2026-12-01T09:00:00Z',
+                      'time_zone': 'Africa/Cairo',
+                      'merchant': 'Synthetic grocery',
+                      'amount_minor': 700,
+                      'currency': 'EGP',
+                      'category_id': 'groceries',
+                      'category_node_id': customNode,
+                      'source': 'manual_cash',
+                      'status': 'confirmed',
+                    },
+                ],
+                'has_more': false,
+                'next_cursor': sent.isEmpty ? 'modern-first' : 'modern-next',
+              }),
+            );
+          case '/v3/transactions':
+            response.statusCode = 404;
+          case '/v2/events':
+            final body = await utf8.decoder.bind(request).join();
+            expect(jsonDecode(body), {
+              'event_id': eventId,
+              'category_id': 'groceries',
+              'category_node_id': customNode,
+            });
+            sent.add(body);
+            response.statusCode = sent.length == 1 ? 503 : 200;
+            response.write(
+              jsonEncode({
+                'event_id': eventId,
+                'transaction_id': transactionId,
+              }),
+            );
+          default:
+            fail('Unexpected request ${request.uri}');
+        }
+        await response.close();
+      });
+      final sync = DesktopSync(outbox);
+      await sync.run(endpoint, token);
+      expect(sent, isEmpty);
+      expect(outbox.failed, isEmpty);
+      modern = true;
+      await sync.run(endpoint, token);
+      await sync.run(endpoint, token);
+      expect(cursors, [null, 'modern-first']);
+      expect(sent[0], sent[1]);
+      expect(outbox.acknowledged.single, (eventId, transactionId));
+      expect(outbox.cached[eventId]?.categoryNodeId, customNode);
+    },
+  );
+
   test(
     'syncs a source before income and replays the same saved event',
     () async {

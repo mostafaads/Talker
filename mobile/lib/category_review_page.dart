@@ -4,11 +4,16 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'category_review_api.dart';
+import 'category_tree_api.dart';
 import 'ledger.dart';
 import 'sync.dart' show AndroidOutbox;
 
-typedef _PendingDecision = ({String id, String payload});
-typedef _ReviewContents = ({CategoryState? state, _PendingDecision? pending});
+typedef _PendingDecision = ({String id, String payload, int version});
+typedef _ReviewContents = ({
+  CategoryState? state,
+  _PendingDecision? pending,
+  Map<String, CategoryNode> nodes,
+});
 
 class CategoryReviewPage extends StatefulWidget {
   const CategoryReviewPage({
@@ -31,7 +36,7 @@ class CategoryReviewPage extends StatefulWidget {
 class _CategoryReviewPageState extends State<CategoryReviewPage> {
   bool _working = false;
   bool _learn = false;
-  String? _choice;
+  LedgerCategory? _choice;
   String? _notice;
   late Future<_ReviewContents> _review = _load();
 
@@ -47,7 +52,12 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
         'Set the desktop URL and sync token in Sync.',
       );
     }
-    return CategoryReviewApi(endpoint, widget.token, debug: kDebugMode);
+    return CategoryReviewApi(
+      endpoint,
+      widget.token,
+      debug: kDebugMode,
+      categoryAware: true,
+    );
   }
 
   Future<_ReviewContents> _load() async {
@@ -56,14 +66,31 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
       'categoryPending',
       _transaction,
     );
-    if (raw != null) return (state: null, pending: _decision(raw));
+    if (raw != null) {
+      return (
+        state: null,
+        pending: _decision(raw),
+        nodes: const <String, CategoryNode>{},
+      );
+    }
     final state = await api.load(widget.expense.transactionId!);
-    return (state: state, pending: null);
+    final nodes = state.version == 2
+        ? await CategoryTreeApi(
+            api.endpoint,
+            api.token,
+            debug: kDebugMode,
+          ).loadForExpenses()
+        : <String, CategoryNode>{};
+    return (state: state, pending: null, nodes: nodes);
   }
 
   _PendingDecision _decision(String raw) {
     final payload = jsonDecode(raw) as Map;
-    return (id: payload['id'] as String, payload: payload['payload'] as String);
+    return (
+      id: payload['id'] as String,
+      payload: payload['payload'] as String,
+      version: payload['version'] as int? ?? 1,
+    );
   }
 
   void _reload() {
@@ -78,6 +105,7 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
   Future<void> _send({
     Map<String, Object?>? proposed,
     _PendingDecision? pending,
+    int version = 1,
   }) async {
     if (_working) return;
     setState(() {
@@ -95,13 +123,17 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
       if (saved == null && proposed != null) {
         final raw = await AndroidOutbox.channel.invokeMethod<String>(
           'categoryStage',
-          {..._transaction, 'payload': jsonEncode(proposed)},
+          {
+            ..._transaction,
+            'payload': jsonEncode(proposed),
+            'version': version,
+          },
         );
         saved = _decision(raw!);
       }
       if (saved == null) return;
       try {
-        await api.send(saved.id, saved.payload);
+        await api.send(saved.id, saved.payload, version: saved.version);
       } on CategoryRequestError catch (error) {
         if (!error.reload) rethrow;
         await clear(saved);
@@ -125,14 +157,22 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
     }
   }
 
-  void _correct(CategoryState state, String category, {String? rule}) {
+  void _correct(CategoryState state, LedgerCategory category, {String? rule}) {
+    final learn =
+        rule == null &&
+        _learn &&
+        category.node == null &&
+        category.fallback != state.categoryId;
+    final version = learn || rule != null ? 1 : state.version;
     _send(
+      version: version,
       proposed: {
         'transaction_id': widget.expense.transactionId,
         'expected_revision': state.revision,
         'action': 'correct',
-        'category_id': category,
-        'learn': rule == null && _learn,
+        'category_id': category.fallback,
+        if (version == 2) 'category_node_id': category.node,
+        if (version == 2) 'approved': true else 'learn': learn,
         if (rule != null) 'suggestion_rule_version': rule,
       },
     );
@@ -151,6 +191,12 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
             final result = snapshot.data;
             final state = result?.state;
             final pending = result?.pending;
+            final nodes = result?.nodes ?? const <String, CategoryNode>{};
+            final current = state == null
+                ? null
+                : (fallback: state.categoryId, node: state.categoryNodeId);
+            final canLearn =
+                _choice?.node == null && _choice?.fallback != state?.categoryId;
             final waiting = snapshot.connectionState != ConnectionState.done;
             return ListView(
               padding: const EdgeInsets.all(20),
@@ -180,22 +226,34 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
                     child: const Text('Retry category change'),
                   ),
                 ] else if (state != null) ...[
-                  Text('Current category · ${categoryLabel(state.categoryId)}'),
+                  Text(
+                    'Current category · ${expenseCategoryLabel(current!, nodes)}',
+                  ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
+                  DropdownButtonFormField<LedgerCategory>(
                     key: ValueKey((state.categoryId, state.revision)),
                     initialValue: _choice,
                     decoration: const InputDecoration(
                       labelText: 'Choose a category',
                     ),
                     items: [
-                      for (final category in categories.entries)
+                      for (final category in expenseCategoryChoices(nodes))
                         DropdownMenuItem(
-                          value: category.key,
-                          child: Text(category.value),
+                          value: category,
+                          child: Text(
+                            expenseCategoryLabel(category, nodes),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
-                    onChanged: (value) => setState(() => _choice = value),
+                    isExpanded: true,
+                    onChanged: (value) => setState(() {
+                      _choice = value;
+                      if (value?.node != null ||
+                          value?.fallback == state.categoryId) {
+                        _learn = false;
+                      }
+                    }),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -203,21 +261,23 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
                       'Suggest this category for this merchant',
                     ),
                     value: _learn,
-                    onChanged: (value) => setState(() => _learn = value),
+                    onChanged: canLearn
+                        ? (value) => setState(() => _learn = value)
+                        : null,
                   ),
                   FilledButton(
-                    onPressed: _choice == null || _choice == state.categoryId
+                    onPressed: _choice == null || _choice == current
                         ? null
                         : () => _correct(state, _choice!),
                     child: const Text('Apply category'),
                   ),
-                  if (state.suggestion case final suggestion?)
+                  if (state.suggestion case final suggestion?
+                      when suggestion.categoryId != state.categoryId)
                     OutlinedButton(
-                      onPressed: () => _correct(
-                        state,
-                        suggestion.categoryId,
-                        rule: suggestion.ruleVersion,
-                      ),
+                      onPressed: () => _correct(state, (
+                        fallback: suggestion.categoryId,
+                        node: null,
+                      ), rule: suggestion.ruleVersion),
                       child: Text(
                         'Apply suggestion · ${categoryLabel(suggestion.categoryId)}',
                       ),
@@ -225,11 +285,13 @@ class _CategoryReviewPageState extends State<CategoryReviewPage> {
                   if (state.undoId case final String undo)
                     TextButton(
                       onPressed: () => _send(
+                        version: state.version,
                         proposed: {
                           'transaction_id': expense.transactionId,
                           'expected_revision': state.revision,
                           'action': 'undo',
                           'undo_decision_id': undo,
+                          if (state.version == 2) 'approved': true,
                         },
                       ),
                       child: const Text('Undo last correction'),

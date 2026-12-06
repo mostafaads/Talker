@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'category_tree_api.dart';
 
 import 'app_theme.dart';
 import 'ledger.dart';
@@ -16,6 +17,7 @@ class SpendingView extends StatelessWidget {
     required this.onOpenSafetyNet,
     required this.onOpenCashFlow,
     required this.onReviewCategory,
+    this.expenseNodes = const {},
     required this.localError,
   });
 
@@ -29,6 +31,7 @@ class SpendingView extends StatelessWidget {
   final VoidCallback onOpenSafetyNet;
   final VoidCallback onOpenCashFlow;
   final ValueChanged<LedgerEntry> onReviewCategory;
+  final Map<String, CategoryNode> expenseNodes;
   final bool localError;
 
   @override
@@ -189,7 +192,14 @@ class SpendingView extends StatelessWidget {
                         style: text.labelMedium?.copyWith(color: mutedInk),
                       ),
                     ),
-                  _LedgerRow(entry: row, onReviewCategory: onReviewCategory),
+                  _LedgerRow(
+                    entry: row,
+                    onReviewCategory: onReviewCategory,
+                    category: expenseCategoryLabel((
+                      fallback: row.categoryId,
+                      node: row.categoryNodeId,
+                    ), expenseNodes),
+                  ),
                   const SizedBox(height: 8),
                 ],
               );
@@ -563,9 +573,14 @@ class _CategoryBreakdown extends StatelessWidget {
 }
 
 class _LedgerRow extends StatelessWidget {
-  const _LedgerRow({required this.entry, required this.onReviewCategory});
+  const _LedgerRow({
+    required this.entry,
+    required this.onReviewCategory,
+    required this.category,
+  });
   final LedgerEntry entry;
   final ValueChanged<LedgerEntry> onReviewCategory;
+  final String category;
 
   String get _statusLabel => switch (entry.status) {
     'confirmed' => 'Confirmed',
@@ -584,7 +599,6 @@ class _LedgerRow extends StatelessWidget {
       context,
     ).formatShortDate(cairoDay(entry.occurredAt));
     final amount = displayAmount(entry.currency, entry.amountMinor);
-    final category = categoryLabel(entry.categoryId);
     return TalkerPanel(
       padding: EdgeInsets.zero,
       child: ListTile(

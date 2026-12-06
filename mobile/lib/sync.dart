@@ -33,7 +33,23 @@ abstract interface class Outbox {
   Future<void> fail(String id, int retryAt, String error, bool blocked);
 }
 
-class AndroidOutbox implements Outbox {
+abstract interface class CategoryLedgerOutbox implements Outbox {
+  Future<List<QueueRow>> dueForDesktop(
+    String origin, {
+    required bool includeCategorized,
+    required bool includeCustom,
+  });
+  Future<String?> cursorForFeed(String origin, int version);
+  Future<void> applyExpensePage(
+    String origin,
+    int version,
+    String? cursor,
+    List<LedgerEntry> entries, {
+    bool replace = false,
+  });
+}
+
+class AndroidOutbox implements CategoryLedgerOutbox {
   const AndroidOutbox();
 
   static const channel = MethodChannel('com.talkerapp.talker/outbox');
@@ -52,6 +68,19 @@ class AndroidOutbox implements Outbox {
         'category': categoryId,
       });
 
+  Future<void> enqueueCustom(
+    String origin,
+    String merchant,
+    int amount,
+    LedgerCategory category,
+  ) => channel.invokeMethod<void>('enqueue', {
+    'merchant': merchant,
+    'amount': amount,
+    'category': category.fallback,
+    'node': category.node,
+    'destination': origin,
+  });
+
   @override
   Future<QueueStatus> status() async {
     final data = (await channel.invokeMapMethod<String, dynamic>('status'))!;
@@ -65,10 +94,22 @@ class AndroidOutbox implements Outbox {
   }
 
   @override
-  Future<List<QueueRow>> due({bool includeCategorized = true}) async {
-    final rows = (await channel.invokeListMethod<dynamic>('due', {
-      'includeCategorized': includeCategorized,
-    }))!;
+  Future<List<QueueRow>> due({bool includeCategorized = true}) =>
+      _due({'includeCategorized': includeCategorized});
+
+  @override
+  Future<List<QueueRow>> dueForDesktop(
+    String origin, {
+    required bool includeCategorized,
+    required bool includeCustom,
+  }) => _due({
+    'includeCategorized': includeCategorized,
+    'origin': origin,
+    'includeCustom': includeCustom,
+  });
+
+  Future<List<QueueRow>> _due(Map<String, Object> arguments) async {
+    final rows = (await channel.invokeListMethod<dynamic>('due', arguments))!;
     return [
       for (final row in rows)
         (
@@ -94,8 +135,14 @@ class AndroidOutbox implements Outbox {
   }
 
   @override
-  Future<String?> ledgerCursor(String endpoint) =>
-      channel.invokeMethod<String>('ledgerCursor', {'endpoint': endpoint});
+  Future<String?> ledgerCursor(String endpoint) => cursorForFeed(endpoint, 1);
+
+  @override
+  Future<String?> cursorForFeed(String origin, int version) =>
+      channel.invokeMethod<String>('ledgerCursor', {
+        'endpoint': origin,
+        'version': version,
+      });
 
   @override
   Future<void> applyLedgerPage(
@@ -103,10 +150,20 @@ class AndroidOutbox implements Outbox {
     String? cursor,
     List<LedgerEntry> records, {
     bool replace = false,
+  }) => applyExpensePage(endpoint, 1, cursor, records, replace: replace);
+
+  @override
+  Future<void> applyExpensePage(
+    String origin,
+    int version,
+    String? cursor,
+    List<LedgerEntry> entries, {
+    bool replace = false,
   }) => channel.invokeMethod<void>('applyLedgerPage', {
-    'endpoint': endpoint,
+    'endpoint': origin,
+    'version': version,
     'cursor': cursor,
-    'records': jsonEncode(records.map((item) => item.toMap()).toList()),
+    'records': jsonEncode(entries.map((item) => item.toMap()).toList()),
     'replace': replace,
   });
 
@@ -310,22 +367,58 @@ class DesktopSync {
       final health = await _request(client, endpoint.resolve('/health'));
       if (health.status != 200) return 'Desktop unavailable';
       if (token.isEmpty) return 'Desktop reachable. Enter its sync token.';
-      final history = await _pullLedger(client, endpoint, token);
+      final scoped = outbox is CategoryLedgerOutbox
+          ? outbox as CategoryLedgerOutbox
+          : null;
+      final modern = scoped == null
+          ? _LedgerRead.unsupported
+          : await _pullExpenseFeed(client, endpoint, token, scoped, 3);
+      final history = modern == _LedgerRead.unsupported
+          ? (scoped == null
+                ? await _pullLedger(client, endpoint, token)
+                : await _pullExpenseFeed(client, endpoint, token, scoped, 1))
+          : modern;
       if (history == _LedgerRead.unauthorized) {
         return 'Desktop rejected the sync token';
       }
-      final rows = await outbox.due(
-        includeCategorized: history == _LedgerRead.ready,
-      );
+      final rows = scoped == null
+          ? await outbox.due(includeCategorized: history == _LedgerRead.ready)
+          : await scoped.dueForDesktop(
+              endpoint.origin,
+              includeCategorized: history == _LedgerRead.ready,
+              includeCustom: modern == _LedgerRead.ready,
+            );
       for (final row in rows) {
         try {
+          final stored = jsonDecode(row.payload);
+          if (stored is! Map) {
+            throw const FormatException('Invalid queued expense');
+          }
+          final custom = stored.containsKey('category_node_id');
           final response = await _request(
             client,
-            endpoint.resolve('/v1/events'),
+            endpoint.resolve(custom ? '/v2/events' : '/v1/events'),
             token: token,
             payload: row.payload,
           );
           if (response.status == 401) return 'Desktop rejected the sync token';
+          if (custom && response.status == 404) {
+            final rejected =
+                _desktopError(response.body) == 'category_node_not_found';
+            await outbox.fail(
+              row.id,
+              rejected
+                  ? 0
+                  : DateTime.now()
+                        .add(retryDelay(row.attempts))
+                        .millisecondsSinceEpoch,
+              rejected
+                  ? 'The custom category is unavailable on this desktop'
+                  : 'Waiting for a desktop that supports custom categories',
+              rejected,
+            );
+            continue;
+          }
           if (response.status == 409 &&
               _desktopError(response.body) == 'relation_not_ready') {
             await _retry(row, reason: 'Waiting for a related record to sync');
@@ -341,6 +434,8 @@ class DesktopSync {
             return 'Desktop did not acknowledge an event';
           }
           await outbox.acknowledge(row.id, transactionId);
+        } on FormatException {
+          await outbox.fail(row.id, 0, 'Invalid queued expense', true);
         } on IOException {
           await _retry(row);
           return 'Sync interrupted. Changes are saved on this phone.';
@@ -356,6 +451,9 @@ class DesktopSync {
         await _pullCashFlow(client, endpoint, token, store);
       }
       return switch (history) {
+        _LedgerRead.ready
+            when scoped != null && modern == _LedgerRead.unsupported =>
+          'Desktop reachable. Update it to sync custom categories.',
         _LedgerRead.ready => 'Desktop reachable',
         _LedgerRead.unsupported =>
           'Desktop update needed for history and categories',
@@ -522,14 +620,56 @@ class DesktopSync {
     ),
   );
 
+  Future<_LedgerRead> _pullExpenseFeed(
+    HttpClient client,
+    Uri endpoint,
+    String token,
+    CategoryLedgerOutbox store,
+    int version,
+  ) => _pullHistory(
+    client,
+    endpoint,
+    token,
+    '/v$version/transactions',
+    load: () async {
+      final cursor = await store.cursorForFeed(endpoint.origin, version);
+      return (cursor: cursor, complete: cursor == null ? false : null);
+    },
+    parse: (record) {
+      if (version == 3) {
+        if (const {'income', 'refund', 'transfer'}.contains(record['kind'])) {
+          return null;
+        }
+        if (record['kind'] != 'expense' ||
+            !record.containsKey('category_node_id')) {
+          throw const FormatException('Invalid expense feed record');
+        }
+      }
+      final entry = LedgerEntry.fromMap(record);
+      if (entry.transactionId == null) {
+        throw const FormatException('Missing transaction ID');
+      }
+      return entry;
+    },
+    write: (cursor, entries, replace, _) => store.applyExpensePage(
+      endpoint.origin,
+      version,
+      cursor,
+      entries,
+      replace: replace,
+    ),
+    categoryAware: version == 3,
+  );
+
   Future<_LedgerRead> _pullHistory<T>(
     HttpClient client,
     Uri endpoint,
     String token,
     String path, {
     required Future<({String? cursor, bool? complete})> Function() load,
-    required T Function(Map<Object?, Object?>) parse,
+    required T? Function(Map<Object?, Object?>) parse,
     required Future<void> Function(String?, List<T>, bool, bool) write,
+    bool categoryAware = false,
   }) async {
     try {
       final checkpoint = await load();
@@ -537,6 +677,7 @@ class DesktopSync {
       var complete = checkpoint.complete;
       var resetUsed = false;
       var replace = false;
+      String? source;
       for (var page = 0; page < 8; page++) {
         final uri = endpoint
             .resolve(path)
@@ -561,6 +702,7 @@ class DesktopSync {
             cursor = null;
             resetUsed = true;
             replace = true;
+            source = null;
             continue;
           case 200:
             break;
@@ -569,6 +711,15 @@ class DesktopSync {
         }
         final payload = jsonDecode(response.body);
         if (payload is! Map) return _LedgerRead.offline;
+        if (categoryAware) {
+          final database = payload['database_id'];
+          if (database is! String ||
+              !RegExp(r'^[0-9a-f]{32}$').hasMatch(database) ||
+              (source != null && database != source)) {
+            return _LedgerRead.offline;
+          }
+          source = database;
+        }
         final more = payload['has_more'];
         final next = payload['next_cursor'];
         final records = payload['records'];
@@ -581,7 +732,8 @@ class DesktopSync {
         final entries = <T>[];
         for (final record in records) {
           if (record is! Map) return _LedgerRead.offline;
-          entries.add(parse(record));
+          final entry = parse(record);
+          if (entry != null) entries.add(entry);
         }
         final nextCursor = (next as String?) ?? cursor;
         if (entries.isNotEmpty ||

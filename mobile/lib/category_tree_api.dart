@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'ledger.dart';
-import 'sync.dart' show desktopEndpoint;
+import 'sync.dart' show desktopEndpoint, AndroidOutbox;
 
 typedef CategoryNode = ({
   String id,
@@ -23,6 +25,30 @@ String categoryNodePath(CategoryNode node, Map<String, CategoryNode> nodes) {
     parent = ancestor.parent;
   }
   return path.join(' / ');
+}
+
+String expenseCategoryLabel(
+  LedgerCategory choice,
+  Map<String, CategoryNode> nodes,
+) {
+  final node = nodes[choice.node];
+  return node != null && node.fallback == choice.fallback
+      ? categoryNodePath(node, nodes)
+      : categoryLabel(choice.fallback);
+}
+
+List<LedgerCategory> expenseCategoryChoices(Map<String, CategoryNode> nodes) {
+  final active = nodes.values.where((node) => !node.archived).toList()
+    ..sort(
+      (a, b) => categoryNodePath(
+        a,
+        nodes,
+      ).toLowerCase().compareTo(categoryNodePath(b, nodes).toLowerCase()),
+    );
+  return [
+    for (final id in categories.keys) (fallback: id, node: null),
+    for (final node in active) (fallback: node.fallback, node: node.id),
+  ];
 }
 
 class CategoryTreeError implements Exception {
@@ -56,6 +82,65 @@ class CategoryTreeApi {
 
   final Uri endpoint;
   final String token;
+
+  Future<Map<String, CategoryNode>> loadForExpenses() async {
+    final origin = {'origin': endpoint.origin};
+    try {
+      final nodes = await load();
+      final raw = jsonEncode([
+        for (final node in nodes)
+          {
+            'node': {
+              'id': node.id,
+              'parent_id': node.parent,
+              'label': node.label,
+              'legacy_category_id': node.fallback,
+              'archived': node.archived,
+            },
+            'revision': node.revision,
+          },
+      ]);
+      try {
+        await AndroidOutbox.channel.invokeMethod<void>('expenseCategoryTree', {
+          ...origin,
+          'value': raw.length <= 240000 ? raw : '[]',
+        });
+      } on PlatformException {
+        // A usable online tree does not depend on the phone's cache.
+      } on MissingPluginException {
+        // The native cache is only available on Android.
+      }
+      return {for (final node in nodes) node.id: node};
+    } on CategoryTreeError catch (error) {
+      if (error.status == 401 || error.status == 404) return {};
+      return readExpenseCache(endpoint);
+    } on Exception {
+      return readExpenseCache(endpoint);
+    }
+  }
+
+  static Future<Map<String, CategoryNode>> readExpenseCache(
+    Uri endpoint,
+  ) async {
+    try {
+      final raw = await AndroidOutbox.channel.invokeMethod<String>(
+        'expenseCategoryTree',
+        {'origin': endpoint.origin},
+      );
+      if (raw == null) return {};
+      final data = jsonDecode(raw);
+      if (data is! List) return {};
+      final nodes = <String, CategoryNode>{};
+      for (final item in data) {
+        if (item is! Map) return {};
+        final node = _readNode(item['node'], item['revision']);
+        nodes[node.id] = node;
+      }
+      return nodes;
+    } on Exception {
+      return {};
+    }
+  }
 
   Future<List<CategoryNode>> load() async {
     final nodes = <String, CategoryNode>{};
@@ -134,7 +219,7 @@ class CategoryTreeApi {
   static bool _id(Object? value) =>
       value is String && ledgerUuid.hasMatch(value);
 
-  CategoryNode _readNode(Object? value, Object? revision) {
+  static CategoryNode _readNode(Object? value, Object? revision) {
     if (value is! Map ||
         !_id(value['id']) ||
         !_id(revision) ||

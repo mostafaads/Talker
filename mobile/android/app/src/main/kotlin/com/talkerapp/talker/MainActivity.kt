@@ -723,6 +723,8 @@ class MainActivity : FlutterActivity() {
                             checkNotNull(call.argument<String>("merchant")),
                             checkNotNull(call.argument<Number>("amount")).toInt(),
                             checkNotNull(call.argument<String>("category")),
+                            call.argument<String>("node"),
+                            call.argument<String>("destination"),
                         )
                         "status" -> database.status()
 
@@ -731,6 +733,16 @@ class MainActivity : FlutterActivity() {
                         "saveDesktopOrigin" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             check(desktopPreferences.edit().putString("origin", origin).commit())
+                        }
+                        "expenseCategoryTree" -> {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            val key = "expense-category-tree|$origin"
+                            val value = call.argument<String>("value")
+                            if (value == null) desktopPreferences.getString(key, null)
+                            else {
+                                require(value.length <= 240_000)
+                                check(desktopPreferences.edit().putString(key, value).commit())
+                            }
                         }
                         "bankId" -> UUID.randomUUID().toString()
                         "bankList" -> {
@@ -756,6 +768,7 @@ class MainActivity : FlutterActivity() {
                                     val entry = saved ?: org.json.JSONObject()
                                         .put("id", UUID.randomUUID().toString())
                                         .put("payload", payload)
+                                        .put("version", call.argument<Int>("version") ?: 1)
                                         .toString().also {
                                             check(categoryPreferences.edit().putString(key, it).commit())
                                         }
@@ -814,16 +827,22 @@ class MainActivity : FlutterActivity() {
                             checkNotNull(call.argument<Number>("amount")).toLong(),
                             checkNotNull(call.argument<String>("currency")),
                         )
-                        "due" -> database.due(call.argument<Boolean>("includeCategorized") ?: true)
+                        "due" -> database.due(
+                            call.argument<Boolean>("includeCategorized") ?: true,
+                            call.argument<String>("origin"),
+                            call.argument<Boolean>("includeCustom") ?: false,
+                        )
                         "ledger" -> database.ledger(call.argument<String>("endpoint"))
                         "ledgerCursor" -> database.ledgerCursor(
                             checkNotNull(call.argument<String>("endpoint")),
+                            call.argument<Int>("version") ?: 1,
                         )
                         "applyLedgerPage" -> database.applyLedgerPage(
                             checkNotNull(call.argument<String>("endpoint")),
                             call.argument<String>("cursor"),
                             checkNotNull(call.argument<String>("records")),
                             call.argument<Boolean>("replace") ?: false,
+                            call.argument<Int>("version") ?: 1,
                         )
                         "acknowledge" -> database.acknowledge(
                             checkNotNull(call.argument<String>("id")),
