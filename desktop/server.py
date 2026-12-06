@@ -640,7 +640,7 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
-        def receipt_item_category(self) -> None:
+        def receipt_item_category(self, *, category_aware: bool = False) -> None:
             if not self.authorized():
                 return
             accepted, body = self.read_bounded_json(
@@ -652,18 +652,21 @@ def create_server(
                 item, currency = first_seen.validate_request(body)
                 with closing(connect(database)) as db:
                     db.execute("BEGIN")
-                    learned = first_seen.remembered(db, item)
+                    learned = first_seen.remembered(db, item, category_aware=category_aware)
             except ValueError:
                 self.respond(400, {"error": "receipt_item_invalid"})
                 return
             except (sqlite3.Error, OSError):
                 self.respond(503, {"error": "receipt_item_unavailable"})
                 return
-            self.respond(200, first_seen.assess(
+            result = first_seen.assess(
                 item, currency, learned, receipt_product_catalog, public_product_lookup, CATEGORIES,
-            ))
+            )
+            if category_aware and result["suggestion"] is not None:
+                result["suggestion"].setdefault("category_node_id", None)
+            self.respond(200, result)
 
-        def receipt_item(self, identifier: str | None = None) -> None:
+        def receipt_item(self, identifier: str | None = None, *, category_aware: bool = False) -> None:
             if not self.authorized():
                 return
             accepted, body = self.read_bounded_json(
@@ -676,15 +679,18 @@ def create_server(
                 if identifier is None:
                     with closing(connect(database)) as db:
                         db.execute("BEGIN")
-                        result = item_learning.lookup(db, body)
+                        result = item_learning.lookup(db, body, category_aware=category_aware)
                 else:
                     key = validate_id(identifier)
-                    decision = item_learning.validate_decision(body, CATEGORIES)
+                    decision = item_learning.validate_decision(body, CATEGORIES, category_aware=category_aware)
                     with closing(connect(database)) as db, db:
                         db.execute("BEGIN IMMEDIATE")
-                        result, created = item_learning.store(db, key, decision)
+                        result, created = item_learning.store(db, key, decision, category_aware=category_aware)
             except item_learning.OptInRequired:
                 self.respond(400, {"error": "receipt_item_opt_in_required"})
+                return
+            except category_tree.NodeMissing:
+                self.respond(404, {"error": "receipt_item_category_not_found"})
                 return
             except categories.CategoryConflict as exc:
                 self.respond(409, exc.body)
@@ -920,9 +926,9 @@ def create_server(
             if tree:
                 self.write_category_tree(tree[1])
                 return
-            item = re.fullmatch(r"/v1/receipt-item-decisions/([^/?]+)", self.path)
+            item = re.fullmatch(r"/v([12])/receipt-item-decisions/([^/?]+)", self.path)
             if item:
-                self.receipt_item(item[1])
+                self.receipt_item(item[2], category_aware=item[1] == "2")
                 return
             split = re.fullmatch(r"/v1/receipt-split-decisions/([^/?]+)", self.path)
             if split:
@@ -1130,11 +1136,13 @@ def create_server(
             self.respond(201 if created else 200, response)
 
         def do_POST(self) -> None:
-            if self.path == "/v1/receipt-item-category-suggestions":
-                self.receipt_item_category()
+            item = re.fullmatch(r"/v([12])/receipt-item-category-suggestions", self.path)
+            if item:
+                self.receipt_item_category(category_aware=item[1] == "2")
                 return
-            if self.path == "/v1/receipt-item-suggestions":
-                self.receipt_item()
+            item = re.fullmatch(r"/v([12])/receipt-item-suggestions", self.path)
+            if item:
+                self.receipt_item(category_aware=item[1] == "2")
                 return
             if self.path == "/v1/receipt-sessions/analyze":
                 self.analyze_receipt_session()

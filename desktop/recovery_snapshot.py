@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 
 from .archive import EvidenceArchive, Manifest
 from .category_tree import verify as verify_category_tree
+from .receipt_item_learning import verify_category_references
 
 DATABASES = {
     "ledger": ("ledger.sqlite3", {"source_events", "transactions"}),
@@ -74,6 +75,7 @@ def check_database(path: Path, role: str) -> None:
                 raise SnapshotError(f"Foreign-key check failed for {role}")
             if role == "ledger":
                 verify_category_tree(db)
+                verify_category_references(db)
             elif role == "ledger archive":
                 check_ledger_archive(db)
     except (sqlite3.Error, ValueError) as error:

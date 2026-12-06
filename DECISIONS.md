@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-06 · Category-aware receipt learning
+
+- Use the /v2 receipt learning routes to request node IDs. Both API versions share the same revision and decision log. Store the chosen node on Remember and the effective node projection on each decision so later archiving cannot change an acknowledgement on replay. Resolve live node availability at lookup and keep a remembered rule's built-in fallback available through both versions.
+
 ## 2026-11-30 · Android spending ledger
 
 - Persist the Android ledger and outbox together. Bring pending version-1 entries forward without rebuilding their original event payloads, and keep phone-created rows after acknowledgements.

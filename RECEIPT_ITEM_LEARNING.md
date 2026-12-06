@@ -12,3 +12,11 @@ Both routes take authenticated JSON up to 8 KiB. Send an `item` object containin
 The desktop stores a hash of the normalized identity and the category and decision identifiers needed for replay and undo. Raw OCR, images and receipt text are excluded from these requests and logs. The suggestion belongs in review. Ledger entries and approved splits retain their existing values through remember and undo.
 
 See the [synthetic chocolate example](tests/fixtures/receipt_item_learning.json) for the expected exchanges.
+
+## Category tree support
+
+Clients opt in through `POST /v2/receipt-item-suggestions`, `POST /v2/receipt-item-category-suggestions`, and `PUT /v2/receipt-item-decisions/{decision_id}`. The first two retain the [existing lookup requests](RECEIPT_FIRST_SEEN_CATEGORIES.md). Every non-null v2 suggestion adds `category_node_id` alongside the built-in `category_id`. The node ID is null for built-in suggestions and for remembered rules whose custom node has been archived. Clients resolve current labels through [category tree sync](RECEIPT_CATEGORY_TREE.md#owner-decisions-and-compatible-reads).
+
+A v2 Remember may supply `category_node_id` as a lowercase UUIDv4 or null. A supplied UUID must identify an active node whose built-in fallback matches the submitted `category_id`. An unknown UUID returns HTTP 404 `receipt_item_category_not_found`. An archived node or different fallback returns HTTP 409 `receipt_item_category_archived` or `receipt_item_category_mismatch`, respectively. All other approval, identity and revision rules still apply.
+
+Both API versions share decision IDs, revisions and saved rules. V1 reads and acknowledgements continue to expose the built-in projection. An archived node keeps its remembered rule and built-in fallback, including its precedence over first-seen evidence. Undo restores the previous rule and resolves its current node availability. A replay returns the node projection originally acknowledged by that decision, even if the tree or active rule has since changed. Renames preserve rule and node IDs. Lookup, Remember and Undo leave transaction and split data intact.

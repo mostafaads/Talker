@@ -87,7 +87,7 @@ def load_catalog(body: object, categories: set[str]) -> tuple[CatalogEntry, ...]
     return tuple(dict.fromkeys(entries))
 
 
-def remembered(db: sqlite3.Connection, item: Identity) -> Remembered:
+def remembered(db: sqlite3.Connection, item: Identity, *, category_aware: bool = False) -> Remembered:
     identities = []
     if item.barcode:
         identities.append({"barcode": item.barcode})
@@ -98,7 +98,7 @@ def remembered(db: sqlite3.Connection, item: Identity) -> Remembered:
         key, basis = learning.identify(fields)
         revision, rule = learning.current(db, key)
         if rule is not None:
-            return Remembered(basis, revision, learning.suggestion(db, rule))
+            return Remembered(basis, revision, learning.suggestion(db, rule, category_aware=category_aware))
         if fallback.revision_basis is None:
             fallback = Remembered(basis, revision)
     return fallback
