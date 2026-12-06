@@ -170,3 +170,13 @@
 
 - Cache category paths by paired desktop origin for offline entry. Freeze the custom node and built-in fallback in the queued v2 payload and bind the row to its original origin. A legacy desktop only receives eligible v1 expenses. Rebuild the remote part of the Android expense cache when switching transaction-feed versions or when the desktop resets the cursor. Preserve phone-authored rows and the outbox.
 - Use v2 for custom category corrections, clearing a custom category within its existing built-in bucket, and Undo. Keep the v1 merchant-learning action available for supported built-in changes. Store the selected route version alongside the exact pending decision. Spending breakdowns continue to use their existing flat reads until the custom spending endpoint is integrated.
+
+## Spending by period and currency
+
+- Fetch confirmed totals for the selected inclusive Cairo date range. Use one desktop total per original currency. Approved allocations and parent rollups are already included in the response. Show custom paths as a breakdown of those totals. Keep local queued and blocked expenses separate.
+- Keep the last verified summary for an exact range and connection while Talker remains open. Label it when the desktop is unavailable. When that summary is missing, show phone totals and indicate that approved receipt splits may be missing. Never combine the cached and desktop confirmed figures.
+
+## One expense from a foreign receipt and a local card debit
+
+- A matched USD 10 Gmail receipt and EGP 500 posted card debit are two sources for one purchase. Spending uses the verified EGP 500 debit once. Retain both evidence links, both currency and amount pairs, and the observed rate of EGP 50 per USD with the transaction timestamp and Cairo date. Keep a different bank posting date when available.
+- Store the observed rate for each transaction. Multiple charges on the same day can yield different rates. An effective rate reflects the actual charge and may include fees. Record a separately identified fee when the bank provides it. Exact ingestion replay, pending versus posted status, refunds, and receipt/SMS arrival order must preserve one purchase identity. Ambiguous or repeated subscriptions go to Review. Unmatched evidence cannot establish a rate. [Desktop contract task](https://github.com/mostafaads/Talker/issues/137)

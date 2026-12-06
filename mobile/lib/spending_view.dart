@@ -3,6 +3,7 @@ import 'category_tree_api.dart';
 
 import 'app_theme.dart';
 import 'ledger.dart';
+import 'spending_api.dart';
 
 class SpendingView extends StatelessWidget {
   const SpendingView({
@@ -18,6 +19,8 @@ class SpendingView extends StatelessWidget {
     required this.onOpenCashFlow,
     required this.onReviewCategory,
     this.expenseNodes = const {},
+    this.desktopTotals,
+    this.totalsNotice,
     required this.localError,
   });
 
@@ -32,6 +35,8 @@ class SpendingView extends StatelessWidget {
   final VoidCallback onOpenCashFlow;
   final ValueChanged<LedgerEntry> onReviewCategory;
   final Map<String, CategoryNode> expenseNodes;
+  final SpendingTotals? desktopTotals;
+  final String? totalsNotice;
   final bool localError;
 
   @override
@@ -47,6 +52,36 @@ class SpendingView extends StatelessWidget {
               )
               .toList()
         : summary.entries.take(4).toList();
+    final remote = desktopTotals?.byCurrency;
+    final currencies =
+        {
+          ...?remote?.keys,
+          for (final entry in summary.byCurrency.entries)
+            if (remote == null ||
+                entry.value.queued != 0 ||
+                entry.value.blocked != 0)
+              entry.key,
+        }.toList()..sort(
+          (a, b) => (a == 'EGP' ? '' : a).compareTo(b == 'EGP' ? '' : b),
+        );
+    final confirmed = {
+      for (final currency in currencies.isEmpty ? ['EGP'] : currencies)
+        currency: remote == null
+            ? summary.byCurrency[currency]?.confirmed ?? 0
+            : remote[currency]?.total ?? 0,
+    };
+    Map<String, int> byCategory(String code) =>
+        (remote == null
+            ? summary.byCurrency[code]?.byCategory
+            : remote[code]?.categories) ??
+        const {};
+    final breakdownCurrencies = currencies
+        .where(
+          (code) =>
+              byCategory(code).isNotEmpty ||
+              summary.byCurrency[code]?.queuedByCategory.isNotEmpty == true,
+        )
+        .toList();
 
     return CustomScrollView(
       slivers: [
@@ -88,7 +123,18 @@ class SpendingView extends StatelessWidget {
               if (showHistory)
                 Align(alignment: Alignment.centerLeft, child: _categoryFilter())
               else ...[
-                _SummaryCard(summary: summary),
+                _SummaryCard(
+                  confirmed: confirmed,
+                  balances: summary.byCurrency,
+                ),
+                if (totalsNotice case final notice?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      notice,
+                      style: text.bodySmall?.copyWith(color: mutedInk),
+                    ),
+                  ),
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: Wrap(
@@ -108,22 +154,9 @@ class SpendingView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text('By category', style: text.titleLarge),
-                    ),
-                    if (summary.byCategory.isNotEmpty ||
-                        summary.queuedByCategory.isNotEmpty)
-                      Text(
-                        'EGP',
-                        style: text.labelMedium?.copyWith(color: mutedInk),
-                      ),
-                  ],
-                ),
+                Text('By category', style: text.titleLarge),
                 const SizedBox(height: 10),
-                if (summary.byCategory.isEmpty &&
-                    summary.queuedByCategory.isEmpty)
+                if (breakdownCurrencies.isEmpty)
                   const TalkerPanel(
                     child: Row(
                       children: [
@@ -136,10 +169,34 @@ class SpendingView extends StatelessWidget {
                     ),
                   )
                 else
-                  _CategoryBreakdown(
-                    summary: summary,
-                    onSelected: onOpenHistory,
-                  ),
+                  for (final code in breakdownCurrencies) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        code,
+                        style: text.labelMedium?.copyWith(color: mutedInk),
+                      ),
+                    ),
+                    _CategoryBreakdown(
+                      currency: code,
+                      confirmed: confirmed[code]!,
+                      byCategory: byCategory(code),
+                      queuedByCategory:
+                          summary.byCurrency[code]?.queuedByCategory ??
+                          const {},
+                      onSelected: remote == null ? onOpenHistory : null,
+                    ),
+                    if (remote?[code]?.nodes case final totals?
+                        when totals.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _CustomBreakdown(
+                        currency: code,
+                        totals: totals,
+                        nodes: expenseNodes,
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                  ],
                 const SizedBox(height: 18),
                 Row(
                   children: [
@@ -159,9 +216,15 @@ class SpendingView extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: TalkerPanel(
                     child: Text(
-                      category == null || !showHistory
-                          ? 'No expenses in this period.'
-                          : 'No expenses match this category.',
+                      showHistory && category != null
+                          ? 'No expenses match this category.'
+                          : !showHistory &&
+                                (remote?.values.any(
+                                      (currency) => currency.total > 0,
+                                    ) ??
+                                    false)
+                          ? 'Transaction history is still syncing.'
+                          : 'No expenses in this period.',
                     ),
                   ),
                 ),
@@ -288,8 +351,9 @@ class _PeriodControl extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.summary});
-  final SpendingSummary summary;
+  const _SummaryCard({required this.confirmed, required this.balances});
+  final Map<String, int> confirmed;
+  final Map<String, SpendingLocalCurrency> balances;
 
   @override
   Widget build(BuildContext context) {
@@ -354,38 +418,43 @@ class _SummaryCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 7),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      egp(summary.confirmed),
-                      style: text.headlineLarge?.copyWith(
-                        color: Colors.white,
-                        fontSize: 40,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -1.5,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  for (final entry in confirmed.entries)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        displayAmount(entry.key, entry.value),
+                        style: text.headlineLarge?.copyWith(
+                          color: Colors.white,
+                          fontSize: entry.key == confirmed.keys.first ? 40 : 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
-                  ),
-                  if (summary.queued != 0 || summary.blocked != 0) ...[
+                  if (balances.values.any(
+                    (balance) => balance.queued != 0 || balance.blocked != 0,
+                  )) ...[
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (summary.queued != 0)
-                          _QueuePill(
-                            icon: Icons.schedule_rounded,
-                            label:
-                                'Awaiting desktop sync · ${egp(summary.queued)}',
-                          ),
-                        if (summary.blocked != 0)
-                          _QueuePill(
-                            icon: Icons.priority_high_rounded,
-                            label:
-                                'Sync needs attention · ${egp(summary.blocked)}',
-                          ),
+                        for (final entry in balances.entries) ...[
+                          if (entry.value.queued != 0)
+                            _QueuePill(
+                              icon: Icons.schedule_rounded,
+                              label:
+                                  'Awaiting desktop sync · ${displayAmount(entry.key, entry.value.queued)}',
+                            ),
+                          if (entry.value.blocked != 0)
+                            _QueuePill(
+                              icon: Icons.priority_high_rounded,
+                              label:
+                                  'Sync needs attention · ${displayAmount(entry.key, entry.value.blocked)}',
+                            ),
+                        ],
                       ],
                     ),
                   ],
@@ -475,19 +544,26 @@ class _CategoryIcon extends StatelessWidget {
 }
 
 class _CategoryBreakdown extends StatelessWidget {
-  const _CategoryBreakdown({required this.summary, required this.onSelected});
-  final SpendingSummary summary;
-  final ValueChanged<String> onSelected;
+  const _CategoryBreakdown({
+    required this.currency,
+    required this.confirmed,
+    required this.byCategory,
+    required this.queuedByCategory,
+    this.onSelected,
+  });
+  final String currency;
+  final int confirmed;
+  final Map<String, int> byCategory;
+  final Map<String, int> queuedByCategory;
+  final ValueChanged<String>? onSelected;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     int combined(String id) =>
-        (summary.byCategory[id] ?? 0) + (summary.queuedByCategory[id] ?? 0);
-    final ranked = {
-      ...summary.byCategory.keys,
-      ...summary.queuedByCategory.keys,
-    }.toList()..sort((a, b) => combined(b).compareTo(combined(a)));
+        (byCategory[id] ?? 0) + (queuedByCategory[id] ?? 0);
+    final ranked = {...byCategory.keys, ...queuedByCategory.keys}.toList()
+      ..sort((a, b) => combined(b).compareTo(combined(a)));
     return TalkerPanel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -496,7 +572,7 @@ class _CategoryBreakdown extends StatelessWidget {
             if (id != ranked.first)
               const Divider(height: 1, indent: 65, endIndent: 16, color: line),
             InkWell(
-              onTap: () => onSelected(id),
+              onTap: onSelected == null ? null : () => onSelected!(id),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 child: Row(
@@ -516,8 +592,7 @@ class _CategoryBreakdown extends StatelessWidget {
                                   style: text.titleSmall,
                                 ),
                               ),
-                              if (summary.byCategory[id]
-                                  case final int confirmed)
+                              if (byCategory[id] case final int categoryTotal)
                                 ConstrainedBox(
                                   constraints: const BoxConstraints(
                                     maxWidth: 112,
@@ -526,32 +601,33 @@ class _CategoryBreakdown extends StatelessWidget {
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.centerRight,
                                     child: Text(
-                                      egp(confirmed),
+                                      displayAmount(currency, categoryTotal),
                                       style: text.titleSmall,
                                     ),
                                   ),
                                 ),
-                              const SizedBox(width: 5),
-                              const Icon(
-                                Icons.chevron_right_rounded,
-                                color: mutedInk,
-                                size: 18,
-                              ),
+                              if (onSelected != null) ...[
+                                const SizedBox(width: 5),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: mutedInk,
+                                  size: 18,
+                                ),
+                              ],
                             ],
                           ),
-                          if (summary.queuedByCategory[id]
-                              case final int queued)
+                          if (queuedByCategory[id] case final int queued)
                             Text(
-                              'Awaiting sync · ${egp(queued)}',
+                              'Awaiting sync · ${displayAmount(currency, queued)}',
                               style: text.bodySmall?.copyWith(color: mutedInk),
                             ),
-                          if (summary.confirmed > 0 &&
-                              summary.byCategory[id] != null) ...[
+                          if (confirmed > 0 && byCategory[id] != null) ...[
                             const SizedBox(height: 7),
                             LinearProgressIndicator(
-                              value:
-                                  (summary.byCategory[id]! / summary.confirmed)
-                                      .clamp(0.0, 1.0),
+                              value: (byCategory[id]! / confirmed).clamp(
+                                0.0,
+                                1.0,
+                              ),
                               color: jade,
                               backgroundColor: mist,
                               minHeight: 4,
@@ -566,6 +642,57 @@ class _CategoryBreakdown extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomBreakdown extends StatelessWidget {
+  const _CustomBreakdown({
+    required this.currency,
+    required this.totals,
+    required this.nodes,
+  });
+  final String currency;
+  final Map<String, SpendingNodeTotal> totals;
+  final Map<String, CategoryNode> nodes;
+
+  @override
+  Widget build(BuildContext context) {
+    final known =
+        [
+          for (final id in totals.keys)
+            if (nodes[id] case final node?) node,
+        ]..sort(
+          (a, b) =>
+              categoryNodePath(a, nodes).compareTo(categoryNodePath(b, nodes)),
+        );
+    return TalkerPanel(
+      padding: EdgeInsets.zero,
+      child: ExpansionTile(
+        key: PageStorageKey('spending-custom-$currency'),
+        title: const Text('Custom categories'),
+        subtitle: const Text('Included in the category totals above'),
+        children: [
+          for (final node in known)
+            ListTile(
+              dense: true,
+              title: Text(categoryNodePath(node, nodes)),
+              subtitle: Text(
+                [
+                  displayAmount(currency, totals[node.id]!.total),
+                  if (totals[node.id]!.direct != totals[node.id]!.total)
+                    'Direct ${displayAmount(currency, totals[node.id]!.direct)}',
+                  if (node.archived) 'Archived',
+                ].join(' · '),
+              ),
+            ),
+          if (known.length != totals.length)
+            const ListTile(
+              dense: true,
+              title: Text('Some category names are waiting for desktop sync.'),
+            ),
         ],
       ),
     );

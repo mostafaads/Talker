@@ -189,29 +189,45 @@ class SpendingSummary {
           entries.where((entry) => range.contains(entry.occurredAt)).toList()
             ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt)) {
     for (final entry in this.entries) {
-      if (entry.currency != 'EGP') continue;
+      if (!const {'confirmed', 'queued', 'blocked'}.contains(entry.status)) {
+        continue;
+      }
+      final currency = byCurrency.putIfAbsent(
+        entry.currency,
+        SpendingLocalCurrency.new,
+      );
       switch (entry.status) {
         case 'confirmed':
-          confirmed += entry.amountMinor;
-          byCategory.update(
+          currency.confirmed += entry.amountMinor;
+          currency.byCategory.update(
             entry.categoryId,
             (amount) => amount + entry.amountMinor,
             ifAbsent: () => entry.amountMinor,
           );
         case 'queued':
-          queued += entry.amountMinor;
-          queuedByCategory.update(
+          currency.queued += entry.amountMinor;
+          currency.queuedByCategory.update(
             entry.categoryId,
             (amount) => amount + entry.amountMinor,
             ifAbsent: () => entry.amountMinor,
           );
         case 'blocked':
-          blocked += entry.amountMinor;
+          currency.blocked += entry.amountMinor;
       }
     }
   }
 
   final List<LedgerEntry> entries;
+  final Map<String, SpendingLocalCurrency> byCurrency = {};
+  int get confirmed => byCurrency['EGP']?.confirmed ?? 0;
+  int get queued => byCurrency['EGP']?.queued ?? 0;
+  int get blocked => byCurrency['EGP']?.blocked ?? 0;
+  Map<String, int> get byCategory => byCurrency['EGP']?.byCategory ?? const {};
+  Map<String, int> get queuedByCategory =>
+      byCurrency['EGP']?.queuedByCategory ?? const {};
+}
+
+class SpendingLocalCurrency {
   int confirmed = 0;
   int queued = 0;
   int blocked = 0;

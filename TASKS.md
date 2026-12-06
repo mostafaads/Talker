@@ -9,7 +9,9 @@
 - [x] **Second desktop** (@mostafaads) · Published the custom-category expense assignment and spending rollup contract and synthetic cases in [draft #126](https://github.com/mostafaads/Talker/pull/126).
 - [x] **Second desktop** (@mostafaads) · Published custom-category expense assignments and transaction sync in [draft #129](https://github.com/mostafaads/Talker/pull/129).
 - [x] **Second desktop** (@mostafaads) · Published approved custom-category receipt splits and Cairo spending totals in [draft #131](https://github.com/mostafaads/Talker/pull/131).
-- [ ] **Second desktop** (@mostafaads) · [Verify the combined custom-category Windows release candidate](https://github.com/mostafaads/Talker/issues/132) and publish Android spending fixtures.
+- [x] **Second desktop** (@mostafaads) · Published the verified Windows candidate and Android spending fixtures in [draft #134](https://github.com/mostafaads/Talker/pull/134).
+- [x] **Second desktop** (@mostafaads) · Combined the tested Android expense and Windows categories stack in [draft #136](https://github.com/mostafaads/Talker/pull/136).
+- [ ] **Second desktop** (@mostafaads) · [Define cross-currency receipt and card matching with observed rates](https://github.com/mostafaads/Talker/issues/137). Include synthetic tests for one purchase with a foreign receipt and a local-currency debit, plus ambiguous repeat subscriptions.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102) with the [desktop wire contract](RECEIPT_ITEM_LEARNING.md) and Windows loopback tests.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. Verify the selected Windows backend and [publish the synthetic Android receipt smoke command](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539).
 - [x] **Second desktop** (@mostafaads) · `codex/windows-bank-enrollment-socket-fix`. Reproduce and fix the intermittent Windows abort when a rejected bank-enrollment PUT closes with unread request bytes.
@@ -38,7 +40,8 @@
 - [x] **Primary laptop** (@mostafaads) · `codex/mobile-category-tree-management`. Added Android category management against desktop draft #120 and verified its loopback contract and missing-route behavior.
 - [x] **Primary laptop** (@mostafaads) · `codex/mobile-category-aware-receipt-learning`. Use custom category IDs in Android receipt suggestions and Remember/Undo. Verified the v2 Windows service on synthetic loopback and the older-route fallback in Flutter.
 - [x] **Primary laptop** (@mostafaads) · `codex/mobile-custom-expense-assignments`. Connect Android cash entry, category correction, Undo and ledger sync to desktop draft #129. Verify queued custom expenses and the exact paired expense API.
-- [ ] **Primary laptop** (@mostafaads) · Connect the Android spending screen to draft #131. Verify category trees and split rollups in separate currencies against the shared cases.
+- [x] **Primary laptop** (@mostafaads) · `codex/mobile-custom-spending-totals`. Connect the Android Spending screen to draft #131 and verify period requests, split rollups, category paths and currency separation.
+- [ ] **Primary laptop** (@mostafaads) · Use the desktop's upcoming [cross-currency match contract](https://github.com/mostafaads/Talker/issues/137) in Android Review to show the receipt amount, card charge and observed rate for one linked purchase.
 - [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
 - [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
 - [x] Label wide and close views, exclude and restore photos, and split a second receipt within the local session review.

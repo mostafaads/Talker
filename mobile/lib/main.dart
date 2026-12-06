@@ -16,7 +16,15 @@ import 'receipt_approval_sync.dart';
 import 'receipt_view.dart';
 import 'safety_net.dart';
 import 'spending_view.dart';
+import 'spending_api.dart';
 import 'sync.dart';
+
+typedef _SpendingQuery = ({
+  Uri desktop,
+  String token,
+  DateTime start,
+  DateTime end,
+});
 
 void main() => runApp(const TalkerApp(outbox: AndroidOutbox()));
 
@@ -72,6 +80,74 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   bool _expenseTreeHasToken = false;
   SpendingPeriod _period = SpendingPeriod.month;
   SpendingRange? _customRange;
+  final _spendingCache = <_SpendingQuery, SpendingTotals>{};
+  final _spendingRequests = <_SpendingQuery>{};
+  ({_SpendingQuery query, String message})? _spendingNotice;
+
+  SpendingRange get _spendingRange => _period == SpendingPeriod.custom
+      ? _customRange!
+      : SpendingRange.forPeriod(_period, DateTime.now());
+
+  _SpendingQuery? _spendingQuery(SpendingRange range) {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
+    final token = _token.text.trim();
+    if (endpoint == null || !RegExp(r'^[!-~]{32,}$').hasMatch(token)) {
+      return null;
+    }
+    return (
+      desktop: Uri.parse(endpoint.origin),
+      token: token,
+      start: range.start,
+      end: range.end,
+    );
+  }
+
+  Future<void> _refreshSpending() async {
+    if (!mounted || _tab != 0) return;
+    final range = _spendingRange;
+    final query = _spendingQuery(range);
+    if (query == null || !_spendingRequests.add(query)) return;
+    if (!_spendingCache.containsKey(query)) {
+      setState(
+        () => _spendingNotice = (
+          query: query,
+          message: 'Loading desktop totals…',
+        ),
+      );
+    }
+    SpendingTotals? result;
+    int? status;
+    try {
+      result = await SpendingApi(
+        query.desktop,
+        query.token,
+        debug: kDebugMode,
+      ).load(range);
+    } on SpendingRequestError catch (error) {
+      status = error.status;
+    } on Exception {
+      // Retain the last validated summary for this exact connection and range.
+    } finally {
+      _spendingRequests.remove(query);
+    }
+    if (!mounted || _spendingQuery(_spendingRange) != query) return;
+    setState(() {
+      if (result != null) {
+        _spendingCache.remove(query);
+        _spendingCache[query] = result;
+        if (_spendingCache.length > 8) {
+          _spendingCache.remove(_spendingCache.keys.first);
+        }
+        _spendingNotice = null;
+        return;
+      }
+      if (status == 401 || status == 404) _spendingCache.remove(query);
+      final message = _spendingCache.containsKey(query)
+          ? 'Showing the last desktop totals for this period.'
+          : 'Showing phone totals. Approved receipt splits may be missing.';
+      _spendingNotice = (query: query, message: message);
+    });
+  }
 
   @override
   void initState() {
@@ -198,6 +274,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       await _refresh();
       if (mounted && endpoint != null) {
         unawaited(_refreshExpenseNodes(endpoint, token));
+        unawaited(_refreshSpending());
       }
     } catch (_) {
       if (mounted) setState(() => _connection = 'Could not update sync status');
@@ -270,6 +347,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   Future<void> _selectPeriod(SpendingPeriod period) async {
     if (period != SpendingPeriod.custom) {
       setState(() => _period = period);
+      unawaited(_refreshSpending());
       return;
     }
     final today = cairoDay(DateTime.now());
@@ -288,6 +366,7 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       _customRange = SpendingRange(picked.start, picked.end);
       _period = period;
     });
+    unawaited(_refreshSpending());
   }
 
   void _openHistory([String? category]) => setState(() {
@@ -313,9 +392,8 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final compactAction =
         MediaQuery.sizeOf(context).width < 360 ||
         MediaQuery.textScalerOf(context).scale(14) > 19;
-    final range = _period == SpendingPeriod.custom
-        ? _customRange!
-        : SpendingRange.forPeriod(_period, DateTime.now());
+    final range = _spendingRange;
+    final spendingQuery = _spendingQuery(range);
     final summary = SpendingSummary(entries ?? const [], range);
     return Scaffold(
       appBar: AppBar(
@@ -395,6 +473,12 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               period: _period,
               range: range,
               summary: summary,
+              desktopTotals: _spendingCache[spendingQuery],
+              totalsNotice:
+                  spendingQuery != null &&
+                      _spendingNotice?.query == spendingQuery
+                  ? _spendingNotice?.message
+                  : null,
               category: _category,
               expenseNodes:
                   _expenseTreeOrigin ==
@@ -440,10 +524,13 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
         ),
         child: NavigationBar(
           selectedIndex: _tab,
-          onDestinationSelected: (index) => setState(() {
-            _tab = index;
-            _category = null;
-          }),
+          onDestinationSelected: (index) {
+            setState(() {
+              _tab = index;
+              _category = null;
+            });
+            if (index == 0) unawaited(_refreshSpending());
+          },
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.pie_chart_outline),
