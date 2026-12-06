@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-06 · Cross-currency card evidence
+
+- Use the confirmed settlement debit as the canonical purchase. Keep the receipt amount, posting date and immutable observed ratio on its evidence association. Assign one rate per confirmed match and reuse bank reconciliation for later credits.
+
 ## 2026-12-06 · Custom receipt splits and category totals
 
 - Keep one immutable split per expense. Store the write version and allocation node IDs so replay uses the original approved order and projection. Give v1 readers grouped built-in allocations and use one contribution view for spending summaries in the original currency.

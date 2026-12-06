@@ -41,6 +41,8 @@ The desktop extraction path accepts a normalized OCR transcript in memory. Its f
 
 Matching uses the confirmed expense's merchant, Cairo calendar date, currency and total. The ledger caller supplies the local date. Missing information produces no proposal. Multiple eligible rows are returned for review. A proposal never changes the ledger.
 
+The proposed [cross-currency matching contract](CROSS_CURRENCY_RECEIPT_MATCHING.md) covers receipts paid through a card debit in a different currency, with separate amount and evidence records.
+
 Send one confirmed decision per evidence item, with `decision_id` (stable UUIDv4), `evidence_id`, `transaction_id`, `action` equal to `link_existing`, and `decided_at` in UTC. The desktop must verify the referenced expense and owner approval before calling its link store. The store resolves aliases to the canonical evidence ID, persists the append-only decision and accepts an exact retry without writing it twice. Reusing a decision ID for a different link conflicts. The ledger transaction is unchanged. Android can use this payload after joint review.
 
 ## Authenticated HTTP exchanges
