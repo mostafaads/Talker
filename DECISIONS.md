@@ -157,3 +157,7 @@
 
 - Apply ordinary category corrections per row in the active review draft. An edit stays in memory until the draft closes. Remember is a separate explicit action using a valid barcode or an approved merchant and product. Read the active rule and its revision before creating or undoing it.
 - Keep the exact approved decision and its ID available for manual retry while its editor is open if an acknowledgement is lost. Load the current rule after a conflict and require a fresh explicit decision. Reopening the editor loads the desktop's current rule. Undo changes future advice and preserves the current draft correction. Category decisions leave receipt and ledger records untouched.
+
+## Managing custom categories on Android
+
+- Open category management from the paired desktop controls in Sync. Read the tree into screen state, with a full reload after a mutation or a desktop cursor reset. Display archived labels and paths for reference. Require an explicit root fallback selection, and let descendants inherit it on the desktop. Applying custom categories to receipt drafts uses the separate v2 receipt integration.

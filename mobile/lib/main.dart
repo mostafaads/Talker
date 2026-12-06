@@ -8,6 +8,8 @@ import 'app_theme.dart';
 import 'bank_alert_review_page.dart';
 import 'cash_flow_page.dart';
 import 'category_review_page.dart';
+import 'category_tree_api.dart';
+import 'category_tree_page.dart';
 import 'ledger.dart';
 import 'ledger_export_page.dart';
 import 'receipt_approval_sync.dart';
@@ -114,6 +116,28 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       }
     }
     await _check();
+  }
+
+  void _openCategoryTree() {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
+    final token = _token.text.trim();
+    if (endpoint == null || !RegExp(r'^[!-~]{32,}$').hasMatch(token)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Set the desktop URL and sync token first.'),
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CategoryTreePage(
+          api: CategoryTreeApi(endpoint, token, debug: kDebugMode),
+          newId: () async =>
+              (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!,
+        ),
+      ),
+    );
   }
 
   Future<void> _openInitialReceipt() async {
@@ -455,6 +479,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 onPressed: _checking ? null : _saveDesktopAndSync,
                 icon: const Icon(Icons.sync_rounded),
                 label: Text(_checking ? 'Checking…' : 'Sync now'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _openCategoryTree,
+                icon: const Icon(Icons.account_tree_outlined),
+                label: const Text('Manage categories'),
               ),
             ],
           ),
