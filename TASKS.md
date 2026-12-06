@@ -3,7 +3,8 @@
 ## Current desktop assignment
 
 - [x] **Second desktop** (@mostafaads) · Verified the first-seen category backend and independently reviewed Android requests. [Results](https://github.com/mostafaads/Talker/issues/113#issuecomment-7443264970)
-- [ ] **Second desktop** (@mostafaads) · [Design user-defined receipt categories and subcategories](https://github.com/mostafaads/Talker/issues/117). Publish the compatibility contract and synthetic cases.
+- [x] **Second desktop** (@mostafaads) · Published the user-defined category and subcategory compatibility contract and synthetic cases in [draft #118](https://github.com/mostafaads/Talker/pull/118).
+- [ ] **Second desktop** (@mostafaads) · `codex/desktop-category-tree-storage`. [Implement category tree storage and explicit decisions](https://github.com/mostafaads/Talker/issues/119), with migration, authenticated reads and synthetic verification.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102) with the [desktop wire contract](RECEIPT_ITEM_LEARNING.md) and Windows loopback tests.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. Verify the selected Windows backend and [publish the synthetic Android receipt smoke command](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539).
 - [x] **Second desktop** (@mostafaads) · `codex/windows-bank-enrollment-socket-fix`. Reproduce and fix the intermittent Windows abort when a rejected bank-enrollment PUT closes with unread request bytes.
@@ -28,7 +29,7 @@
 
 - [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-first-seen-categories`. Connect Android Review to the [first-seen category contract](https://github.com/mostafaads/Talker/blob/7f83ce0/RECEIPT_FIRST_SEEN_CATEGORIES.md), keeping older desktop responses usable.
 - [x] **Primary laptop** (@mostafaads) · Verified automatic draft suggestions on a disposable Android 16 emulator with the Windows implementation of [issue #113](https://github.com/mostafaads/Talker/issues/113) and the shared synthetic cases.
-- [ ] **Primary laptop** (@mostafaads) · Connect receipt row corrections and optional Remember/Undo to Android Review using the existing learning contract. Verify that ordinary corrections stay in the draft until the owner approves saving or remembering them.
+- [ ] **Primary laptop** (@mostafaads) · `codex/mobile-receipt-category-corrections`. Connect receipt row corrections and optional Remember/Undo to Android Review using the existing learning contract. Verify that ordinary corrections stay in the draft until the owner approves remembering them.
 - [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
 - [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
 - [x] Label wide and close views, exclude and restore photos, and split a second receipt within the local session review.

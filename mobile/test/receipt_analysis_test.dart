@@ -9,6 +9,100 @@ const _photo = 'e36679b0-7f56-4c61-96b3-b9c76aecd520';
 
 void main() {
   test(
+    'learning chooses the active identity and sends explicit versioned decisions',
+    () async {
+      const prior = 'aa5889f8-1f7a-40e6-9ad6-bc1deab58724';
+      const decision = 'ca528b31-f77a-407f-82b6-1482d056f761';
+      const item = {'merchant': 'synthetic market', 'product': 'Chocolate'};
+      const rule = {'category_id': 'groceries', 'rule_version': prior};
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var calls = 0;
+      server.listen((request) async {
+        final input = jsonDecode(await utf8.decoder.bind(request).join());
+        final call = calls++;
+        if (call < 2) {
+          expect(request.method, 'POST');
+          expect(request.uri.path, '/v1/receipt-item-suggestions');
+          expect(input, {
+            'item': call == 0 ? const {'barcode': '20012342'} : item,
+          });
+          request.response.write(
+            jsonEncode({
+              'revision': call == 0 ? null : prior,
+              'suggestion': call == 0 ? null : rule,
+            }),
+          );
+        } else {
+          expect(request.method, 'PUT');
+          expect(request.uri.path, '/v1/receipt-item-decisions/$decision');
+          final undo = call == 4;
+          expect(input, {
+            'item': item,
+            'expected_revision': prior,
+            'approved': true,
+            'action': undo ? 'undo' : 'remember',
+            if (undo) 'undo_decision_id': prior else 'category_id': 'shopping',
+            if (!undo) 'learn': true,
+          });
+          request.response.statusCode = switch (call) {
+            3 => 200,
+            4 => 409,
+            _ => 201,
+          };
+          request.response.write(
+            jsonEncode({
+              'decision_id': decision,
+              'revision': decision,
+              'action': 'remember',
+              'suggestion': {
+                'category_id': 'shopping',
+                'rule_version': decision,
+              },
+            }),
+          );
+        }
+        await request.response.close();
+      });
+      final api = ReceiptAnalysisApi(
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        'a' * 32,
+        debug: true,
+      );
+      final state = (await api.readLearning((
+        barcode: '20012342',
+        product: 'Chocolate',
+        merchant: 'synthetic market',
+      )))!;
+      expect(state.item, item);
+      expect(
+        (state.category, state.revision, state.rule),
+        ('groceries', prior, prior),
+      );
+      await api.applyLearning(
+        decision: decision,
+        state: state,
+        category: 'shopping',
+      );
+      await api.applyLearning(
+        decision: decision,
+        state: state,
+        category: 'shopping',
+      );
+      await expectLater(
+        api.applyLearning(decision: decision, state: state),
+        throwsA(
+          isA<ReceiptAnalysisException>().having(
+            (e) => e.status,
+            'status',
+            409,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
     'removes payment and contact text and keeps a valid labeled barcode',
     () {
       const raw =

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'ledger.dart';
 import 'receipt_analysis_api.dart';
+import 'receipt_category_editor.dart';
 
 typedef ReceiptAnalysisPhoto = ({String id, String view});
 
@@ -40,6 +41,8 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   ReceiptAnalysisDraft? _draft;
   String? _approvedMerchant;
   final _categoryHints = <ReceiptCategoryIdentity, ReceiptCategoryHint>{};
+  final _learningVersions = <ReceiptCategoryIdentity, int>{};
+  final _draftCategories = <int, String>{};
 
   Map<String, Object?> get _retryKey => {
     'session': widget.session,
@@ -220,16 +223,79 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         item,
         merchant: _approvedMerchant,
       );
-      if (identity == null || _categoryHints.containsKey(identity)) continue;
+      if (identity == null ||
+          _categoryHints.containsKey(identity) ||
+          _learningVersions.containsKey(identity)) {
+        continue;
+      }
       try {
         final hint = await api.suggestCategory(identity, draft.currency);
         if (!mounted || hint == null) return;
-        setState(() => _categoryHints[identity] = hint);
+        if (!_learningVersions.containsKey(identity)) {
+          setState(() => _categoryHints[identity] = hint);
+        }
       } on FormatException {
         continue;
       } on Exception {
         return;
       }
+    }
+  }
+
+  Future<void> _editCategory(int index, ReceiptAnalysisItem item) async {
+    final api = ReceiptAnalysisApi(
+      widget.endpoint!,
+      widget.token,
+      debug: kDebugMode,
+    );
+    final identity = receiptCategoryIdentity(item, merchant: _approvedMerchant);
+    final result = await showDialog<ReceiptCategoryEdit>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ReceiptCategoryEditor(
+        title: _itemTitle(item),
+        currentCategory:
+            _draftCategories[index] ??
+            _categoryHints[identity]?.category ??
+            item.category,
+        api: api,
+        identity: identity,
+        newDecision: () async =>
+            (await widget.channel.invokeMethod<String>('bankId'))!,
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      if (result.category case final category?) {
+        _draftCategories[index] = category;
+      }
+      if (result.learningChanged && identity != null) {
+        _learningVersions.update(
+          identity,
+          (version) => version + 1,
+          ifAbsent: () => 1,
+        );
+        _categoryHints.remove(identity);
+      }
+    });
+    if (!result.learningChanged || identity == null) return;
+    final version = _learningVersions[identity];
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.category == null
+              ? 'Remembered category undone'
+              : 'Category remembered for future receipts',
+        ),
+      ),
+    );
+    try {
+      final hint = await api.suggestCategory(identity, _draft!.currency);
+      if (mounted && hint != null && _learningVersions[identity] == version) {
+        setState(() => _categoryHints[identity] = hint);
+      }
+    } on Exception {
+      // The draft is still editable when the optional advice cannot be refreshed.
     }
   }
 
@@ -295,7 +361,13 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
     _ => 'Automatic view',
   };
 
-  String _categoryDetail(ReceiptAnalysisItem item) {
+  static String _itemTitle(ReceiptAnalysisItem item) =>
+      item.description.isEmpty ? 'Unreadable item' : item.description;
+
+  String _categoryDetail(int index, ReceiptAnalysisItem item) {
+    if (_draftCategories[index] case final local?) {
+      return 'This draft · ${categoryLabel(local)}';
+    }
     final hint =
         _categoryHints[receiptCategoryIdentity(
           item,
@@ -333,17 +405,24 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
             ? 'Receipt total · ${displayAmount(currency, total)}'
             : 'Receipt total or currency needs review',
       ),
-      for (final item in draft.items)
+      for (final (index, item) in draft.items.indexed)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(
-            item.description.isEmpty ? 'Unreadable item' : item.description,
+          title: Text(_itemTitle(item)),
+          subtitle: Text(
+            [
+              _categoryDetail(index, item),
+              if (currency != null && item.amount != null)
+                displayAmount(currency, item.amount!)
+              else
+                'Amount needs review',
+            ].join('\n'),
           ),
-          subtitle: Text(_categoryDetail(item)),
-          trailing: Text(
-            currency != null && item.amount != null
-                ? displayAmount(currency, item.amount!)
-                : 'Amount needs review',
+          isThreeLine: true,
+          trailing: IconButton(
+            tooltip: 'Edit category for ${_itemTitle(item)}',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _editCategory(index, item),
           ),
         ),
       for (final hint in draft.views)

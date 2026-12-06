@@ -22,6 +22,12 @@ typedef ReceiptCategoryHint = ({
   String? category,
   String? label,
 });
+typedef ReceiptLearningState = ({
+  Map<String, String> item,
+  String? revision,
+  String? rule,
+  String? category,
+});
 const _rejectedCategoryIdentity = Object();
 typedef ReceiptViewSuggestion = ({int photo, String? view});
 typedef ReceiptAnalysisDraft = ({
@@ -121,8 +127,9 @@ ReceiptCategoryIdentity? receiptCategoryIdentity(
 }
 
 class ReceiptAnalysisException implements Exception {
-  const ReceiptAnalysisException(this.message);
+  const ReceiptAnalysisException(this.message, {this.status});
   final String message;
+  final int? status;
 }
 
 class ReceiptAnalysisApi {
@@ -265,15 +272,123 @@ class ReceiptAnalysisApi {
     }
   }
 
+  Future<ReceiptLearningState?> readLearning(
+    ReceiptCategoryIdentity identity,
+  ) async {
+    final candidates = [
+      if (identity.barcode case final barcode?) {'barcode': barcode},
+      if (identity.merchant != null && identity.product != null)
+        {'merchant': identity.merchant!, 'product': identity.product!},
+    ];
+    ReceiptLearningState? first;
+    for (final item in candidates) {
+      final reply = await _post(
+        '/v1/receipt-item-suggestions',
+        utf8.encode(jsonEncode({'item': item})),
+        optional: true,
+        onError: (_) => 'Could not check saved categories on the desktop.',
+      );
+      if (reply == null) return null;
+      if (identical(reply, _rejectedCategoryIdentity)) continue;
+      final state = _learningState(reply, item);
+      if (state.rule != null) return state;
+      first ??= state;
+    }
+    return first;
+  }
+
+  Future<void> applyLearning({
+    required String decision,
+    required ReceiptLearningState state,
+    String? category,
+  }) async {
+    final undo = category == null;
+    if (!ledgerUuid.hasMatch(decision) ||
+        (undo ? state.rule == null : !categories.containsKey(category))) {
+      throw ArgumentError('Invalid receipt category decision');
+    }
+    final action = undo ? 'undo' : 'remember';
+    final reply = await _post(
+      '/v1/receipt-item-decisions/$decision',
+      utf8.encode(
+        jsonEncode({
+          'action': action,
+          'approved': true,
+          'item': state.item,
+          'expected_revision': state.revision,
+          if (undo) 'undo_decision_id': state.rule else 'category_id': category,
+          if (!undo) 'learn': true,
+        }),
+      ),
+      method: 'PUT',
+      onError: (status) => switch (status) {
+        409 =>
+          'The saved category changed. Review the current rule before trying again.',
+        404 => 'This desktop does not support saved receipt categories.',
+        400 => 'The desktop could not use this item to remember a category.',
+        _ => 'Could not confirm the category change on the desktop.',
+      },
+    );
+    if (reply is! Map ||
+        reply['decision_id'] != decision ||
+        reply['action'] != action ||
+        reply['revision'] != decision) {
+      throw const FormatException('Invalid receipt category decision response');
+    }
+    final result = _learningState(reply, state.item);
+    if (!undo && (result.rule != decision || result.category != category)) {
+      throw const FormatException('Invalid remembered category');
+    }
+  }
+
+  ReceiptLearningState _learningState(Object? reply, Map<String, String> item) {
+    const invalid = FormatException(
+      'Invalid receipt category learning response',
+    );
+    if (reply is! Map ||
+        !reply.containsKey('revision') ||
+        !reply.containsKey('suggestion')) {
+      throw invalid;
+    }
+    final revision = reply['revision'];
+    if (revision != null &&
+        (revision is! String || !ledgerUuid.hasMatch(revision))) {
+      throw invalid;
+    }
+    final suggestion = reply['suggestion'];
+    if (suggestion == null) {
+      return (
+        item: item,
+        revision: revision as String?,
+        rule: null,
+        category: null,
+      );
+    }
+    if (revision is! String ||
+        suggestion is! Map ||
+        !categories.containsKey(suggestion['category_id']) ||
+        suggestion['rule_version'] is! String ||
+        !ledgerUuid.hasMatch(suggestion['rule_version'] as String)) {
+      throw invalid;
+    }
+    return (
+      item: item,
+      revision: revision,
+      rule: suggestion['rule_version'] as String,
+      category: suggestion['category_id'] as String,
+    );
+  }
+
   Future<Object?> _post(
     String path,
     List<int> bytes, {
     bool optional = false,
+    String method = 'POST',
     required String Function(int) onError,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     Future<Object?> exchange() async {
-      final request = await client.postUrl(endpoint.resolve(path));
+      final request = await client.openUrl(method, endpoint.resolve(path));
       request.followRedirects = false;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.contentType = ContentType.json;
@@ -284,8 +399,12 @@ class ReceiptAnalysisApi {
       if (optional && response.statusCode == 400) {
         return _rejectedCategoryIdentity;
       }
-      if (response.statusCode != 200) {
-        throw ReceiptAnalysisException(onError(response.statusCode));
+      if (response.statusCode != 200 &&
+          !(method == 'PUT' && response.statusCode == 201)) {
+        throw ReceiptAnalysisException(
+          onError(response.statusCode),
+          status: response.statusCode,
+        );
       }
       final data = <int>[];
       await for (final chunk in response) {
