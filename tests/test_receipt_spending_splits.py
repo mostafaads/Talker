@@ -9,6 +9,7 @@ from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from desktop.server import connect, ingest, migrate
+from test_category_tree import collect
 from test_receipt_http import TOKEN, running, send
 
 
@@ -73,8 +74,14 @@ class ReceiptSpendingSplitsTest(unittest.TestCase):
             self.assertEqual(self.read(port, False), (401, {"error": "unauthorized"}))
             self.assertEqual(self.read(port), (404, {"error": "receipt_split_not_found"}))
             self.link_receipt(port)
+            legacy = collect(port, "/v2/transactions")[1]
+            cursor = collect(port, "/v3/transactions")[1]["next_cursor"]
             self.assertEqual(self.submit(port, self.request), (201, approved))
             self.assertEqual(self.read(port), (200, approved))
+            self.assertEqual(collect(port, "/v2/transactions")[1], legacy)
+            changed, = collect(port, f"/v3/transactions?after={cursor}")[1]["records"]
+            self.assertEqual((changed["transaction_id"], changed["receipt_split_decision_id"]),
+                             (self.expense["transaction_id"], self.decision))
         with running(self.ledger, self.receipts) as port:
             self.assertEqual(self.submit(port, self.request), (200, approved))
             cases = FIXTURE["cases"]

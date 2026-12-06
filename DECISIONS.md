@@ -1,5 +1,10 @@
 # Implementation decisions
 
+## 2026-12-06 · Custom expense assignment storage
+
+- Keep node IDs on expenses and both sides of a category decision. Use the validated v2 request fields to distinguish the shared event and decision IDs from v1 on replay.
+- Seed the v3 feed from existing transaction history. Append on canonical transaction changes, category revisions within a built-in bucket, and approved receipt splits. Use independent entry IDs so a restore followed by a different write at the same sequence invalidates the later cursor.
+
 ## 2026-12-06 · Expense category assignments and rollups
 
 - Propose an independent v3 ledger feed to notify scoped clients of assignment and split changes, while tree changes use the existing tree cursor. Use one allocation set per expense for the summary and roll each contribution up the ancestor path in its original currency. Retain historical IDs and decision acknowledgements in full recovery snapshots.

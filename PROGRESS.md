@@ -520,3 +520,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Issue #124 defines the proposed assignment and versioned ledger endpoints, legacy edits and projection, replay/Undo, split replacement rules, and full snapshot boundaries from `22ad428`. The [contract](CATEGORY_EXPENSE_ROLLUPS.md) and [synthetic fixture](tests/fixtures/category_expense_rollups.json) are ready for Android review. Runtime implementation is a separate slice.
 - Independently validated UUIDs, ancestor closure, inherited buckets, fixture replay and Undo expectations, both sides of Cairo midnight, EGP/USD/EUR direct and ancestor totals, and the multi-bucket and single-bucket legacy split cases. The four existing category tree Python tests passed after synchronizing the earlier fixture with the archive fallback behavior in PR #123.
+
+## 2026-12-06 · Custom expense assignments and v3 transaction sync
+
+- Issue #127 implements schema 13, category-aware v2 cash and correction/Undo routes, and an independently scoped v3 feed from contract commit `96f0e07`. The feed emits legacy split approvals with their decision IDs. Category-aware split writes and spending summary serving are the next slice.
+- Four synthetic Windows tests passed for node validation, legacy projections, schema-12 migration with an existing correction, both Undo versions, exact replay after archive and restore, and a same-sequence divergent restore cursor reset. Snapshot verification rejected an inconsistent fallback even after refreshing its manifest hash. The existing split test verified that approval appears in the v3 feed while the v2 checkpoint stays intact.
+- The full Windows Python suite ran 142 tests with 141 passes and the opt-in archive TLS case skipped. That case passed separately. All three Windows smoke commands passed, including schema 5-to-13 upgrade and rollback, archive TLS, and signed USB archive verification.

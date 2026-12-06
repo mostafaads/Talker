@@ -131,7 +131,7 @@ def parse_utc_timestamp(timestamp: object) -> datetime:
     return datetime.fromisoformat(timestamp)
 
 
-def validate_event(value: object) -> dict:
+def validate_event(value: object, *, category_aware: bool = False) -> dict:
     if not isinstance(value, dict):
         raise ValueError("Expected an event object")
     event_type = value.get("type")
@@ -139,7 +139,13 @@ def validate_event(value: object) -> dict:
         raise ValueError("Unsupported event type")
     kind, kind_fields = EVENT_KINDS[event_type]
     optional = {"category_id"} if kind == "expense" else set()
-    if value.keys() - optional != EVENT_FIELDS | kind_fields:
+    if category_aware:
+        expected = EVENT_FIELDS | kind_fields | {"category_id", "category_node_id"}
+        if kind != "expense" or value.keys() != expected:
+            raise ValueError("Expected a category-aware cash expense")
+        if value["category_node_id"] is not None:
+            validate_id(value["category_node_id"])
+    elif value.keys() - optional != EVENT_FIELDS | kind_fields:
         raise ValueError("Unexpected event fields")
     validate_id(value["event_id"])
     if value["time_zone"] != "Africa/Cairo":
@@ -221,6 +227,9 @@ def ingest_in_transaction(db: sqlite3.Connection, event: dict) -> tuple[str, boo
                 raise EventConflict
         return existing[1], False
     check_relations(db, event, kind)
+    node_id = event.get("category_node_id")
+    if node_id is not None:
+        categories.validate_assignment_node(db, event["category_id"], node_id)
     transaction_id = str(uuid4())
     db.execute(
         "INSERT INTO source_events VALUES (?, ?, ?)",
@@ -237,6 +246,9 @@ def ingest_in_transaction(db: sqlite3.Connection, event: dict) -> tuple[str, boo
          event["type"], kind, event.get("income_source_id"), event.get("refund_of_transaction_id"),
          event.get("transfer_id"), event.get("from_account_ref"), event.get("to_account_ref")),
     )
+    if node_id is not None:
+        db.execute("UPDATE transactions SET category_node_id = ? WHERE transaction_id = ?",
+                   (node_id, transaction_id))
     return transaction_id, True
 
 
@@ -249,15 +261,17 @@ def decode_cursor(cursor: str, version: int = 1) -> tuple[str, int, str]:
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,124}", cursor):
         raise ValueError("Invalid ledger cursor")
     data = urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode("ascii")
-    match = re.fullmatch(r"([124])\.([0-9a-f]{32})\.(0|[1-9][0-9]{0,18})\.([0-9a-f-]{36}|-)", data)
+    match = re.fullmatch(r"([1-4])\.([0-9a-f]{32})\.(0|[1-9][0-9]{0,18})\.([0-9a-f-]{32,36}|-)", data)
     if not match:
         raise ValueError("Invalid ledger cursor")
     scope, database_id, position, anchor = match.groups()
     sequence = int(position)
     if sequence > 2**63 - 1 or (sequence == 0) != (anchor == "-"):
         raise ValueError("Invalid ledger cursor")
-    if anchor != "-" and str(UUID(anchor)) != anchor:
-        raise ValueError("Invalid ledger cursor")
+    if anchor != "-":
+        canonical = re.fullmatch(r"[0-9a-f]{32}", anchor) if scope == "3" else str(UUID(anchor)) == anchor
+        if not canonical:
+            raise ValueError("Invalid ledger cursor")
     if encode_cursor(database_id, sequence, anchor, int(scope)) != cursor:
         raise ValueError("Invalid ledger cursor")
     if int(scope) != version:
@@ -268,6 +282,14 @@ def decode_cursor(cursor: str, version: int = 1) -> tuple[str, int, str]:
 def ledger_page(
     path: Path, after: tuple[str, int, str] | None, limit: int, version: int = 1,
 ) -> dict:
+    category_aware = version == 3
+    feed_table = "transaction_feed_v3" if category_aware else "transaction_feed"
+    anchor_column = "feed.entry_id" if category_aware else "feed.transaction_id"
+    category_fields = """
+        , t.category_node_id, t.category_revision,
+        (SELECT d.decision_id FROM receipt_split_decisions AS d WHERE d.transaction_id = t.transaction_id)
+            AS receipt_split_decision_id
+    """ if category_aware else ""
     with closing(connect(path)) as db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN")
@@ -282,44 +304,54 @@ def ledger_page(
                 raise CursorReset
             if sequence:
                 checkpoint = db.execute(
-                    """SELECT t.transaction_id FROM transaction_feed AS feed
+                    f"""SELECT {anchor_column} FROM {feed_table} AS feed
                        JOIN transactions AS t USING (transaction_id)
-                       WHERE feed.sequence = ? AND (? = 2 OR t.kind = 'expense')""",
-                    (sequence, version),
+                       WHERE feed.sequence = ? AND (? OR t.kind = 'expense')""",
+                    (sequence, version != 1),
                 ).fetchone()
-                if checkpoint is None or checkpoint["transaction_id"] != anchor:
+                if checkpoint is None or checkpoint[0] != anchor:
                     raise CursorReset
         rows = db.execute(
-            """SELECT feed.sequence, t.transaction_id, t.event_id, t.occurred_at, t.time_zone,
+            f"""SELECT feed.sequence, {anchor_column} AS cursor_anchor,
+                      t.transaction_id, t.event_id, t.occurred_at, t.time_zone,
                       t.label, t.amount_minor, t.currency, t.category_id, t.source, t.status,
                       t.kind, t.income_source_id, t.refund_of_transaction_id, t.transfer_id,
-                      t.from_account_ref, t.to_account_ref
-               FROM transaction_feed AS feed JOIN transactions AS t USING (transaction_id)
-               WHERE feed.sequence > ? AND (? = 2 OR t.kind = 'expense')
+                      t.from_account_ref, t.to_account_ref {category_fields}
+               FROM {feed_table} AS feed JOIN transactions AS t USING (transaction_id)
+               WHERE feed.sequence > ? AND (? OR t.kind = 'expense')
                  AND NOT EXISTS (
-                     SELECT 1 FROM transaction_feed AS newer
+                     SELECT 1 FROM {feed_table} AS newer
                      WHERE newer.transaction_id = feed.transaction_id AND newer.sequence > feed.sequence
                  )
                ORDER BY feed.sequence LIMIT ?""",
-            (sequence, version, limit + 1),
+            (sequence, version != 1, limit + 1),
         ).fetchall()
 
     records = []
     for row in rows[:limit]:
         record = dict(row)
         sequence = record.pop("sequence")
-        anchor = record["transaction_id"]
+        anchor = record.pop("cursor_anchor")
+        assignment = {}
+        if category_aware:
+            assignment = {key: record.pop(key) for key in (
+                "category_node_id", "category_revision", "receipt_split_decision_id",
+            )}
         record = {key: value for key, value in record.items() if value is not None}
         if record["kind"] == "expense":
             record["merchant"] = record["label"]
+            record.update(assignment)
         if version == 1:
             del record["kind"], record["label"]
         records.append(record)
-    return {
+    page = {
         "records": records,
         "next_cursor": encode_cursor(database_id, sequence, anchor, version),
         "has_more": len(rows) > limit,
     }
+    if category_aware:
+        page["database_id"] = database_id
+    return page
 
 
 def category_tree_page(path: Path, after: tuple[str, int, str] | None, limit: int) -> dict:
@@ -352,13 +384,22 @@ def category_tree_page(path: Path, after: tuple[str, int, str] | None, limit: in
     }
 
 
-def validate_category_decision(body: object) -> dict:
+def validate_category_decision(body: object, *, category_aware: bool = False) -> dict:
     if not isinstance(body, dict):
         raise ValueError("Expected a decision object")
     fields = {"transaction_id", "action", "expected_revision"}
+    if category_aware:
+        if body.get("approved") is not True:
+            raise ValueError("Explicit category approval is required")
+        fields.add("approved")
     action = body.get("action")
     if action == "correct":
-        if body.keys() - {"learn", "suggestion_rule_version"} != fields | {"category_id"}:
+        required = fields | {"category_id"}
+        optional = {"learn", "suggestion_rule_version"}
+        if category_aware:
+            required.add("category_node_id")
+            optional.clear()
+        if body.keys() - optional != required:
             raise ValueError("Unexpected correction fields")
         category_id = body["category_id"]
         if not isinstance(category_id, str) or category_id not in CATEGORIES:
@@ -367,7 +408,11 @@ def validate_category_decision(body: object) -> dict:
             raise ValueError("Invalid learning choice")
         if "suggestion_rule_version" in body:
             validate_id(body["suggestion_rule_version"])
-        body = {**body, "learn": body.get("learn", False)}
+        if category_aware:
+            if body["category_node_id"] is not None:
+                validate_id(body["category_node_id"])
+        else:
+            body = {**body, "learn": body.get("learn", False)}
     elif action == "undo":
         if body.keys() != fields | {"undo_decision_id"}:
             raise ValueError("Unexpected undo fields")
@@ -798,23 +843,27 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
-        def category_review(self, target: str, *, write: bool = False) -> None:
+        def category_review(self, target: str, *, write: bool = False, category_aware: bool = False) -> None:
             if not self.authorized() or (write and not self.json_request()):
                 return
             try:
                 target = validate_id(target)
                 if write:
-                    decision = validate_category_decision(self.read_json())
+                    decision = validate_category_decision(self.read_json(reject_duplicate_keys=category_aware),
+                                                          category_aware=category_aware)
                     with closing(connect(database)) as db, db:
                         db.execute("BEGIN IMMEDIATE")
                         result, created = categories.commit(db, target, decision)
                 else:
                     with closing(connect(database)) as db:
                         db.execute("BEGIN")
-                        result = categories.review(db, target)
+                        result = categories.review(db, target, category_aware=category_aware)
                     created = False
             except categories.TransactionMissing:
                 self.respond(404, {"error": "transaction_not_found"})
+                return
+            except categories.AssignmentNodeMissing:
+                self.respond(404, {"error": "category_node_not_found"})
                 return
             except categories.CategoryConflict as error:
                 self.respond(409, error.body)
@@ -946,9 +995,9 @@ def create_server(
             if bank:
                 self.handle_bank_review(bank[1], bank[2], write=True)
                 return
-            decision = re.fullmatch(r"/v1/category-decisions/([^/?]+)", self.path)
+            decision = re.fullmatch(r"/v([12])/category-decisions/([^/?]+)", self.path)
             if decision:
-                self.category_review(decision[1], write=True)
+                self.category_review(decision[2], write=True, category_aware=decision[1] == "2")
                 return
             asset = re.fullmatch(r"/v1/assets/([^/?]+)(?:/valuations/([^/?]+))?", self.path)
             if asset:
@@ -1062,12 +1111,12 @@ def create_server(
             if path == "/v1/category-tree":
                 self.sync_page(query, CATEGORY_TREE_CURSOR_SCOPE)
                 return
-            if path in ("/v1/transactions", "/v2/transactions"):
+            if path in ("/v1/transactions", "/v2/transactions", "/v3/transactions"):
                 self.sync_page(query, int(path[2]))
                 return
-            category = re.fullmatch(r"/v1/transactions/([^/?]+)/category-review", self.path)
+            category = re.fullmatch(r"/v([12])/transactions/([^/?]+)/category-review", self.path)
             if category:
-                self.category_review(category[1])
+                self.category_review(category[2], category_aware=category[1] == "2")
                 return
             if self.path == "/v1/income-sources":
                 self.income_sources()
@@ -1153,13 +1202,15 @@ def create_server(
             if self.path in ("/v1/receipt-candidates", "/v1/receipt-decisions"):
                 self.post_receipt(self.path)
                 return
-            if self.path != "/v1/events":
+            if self.path not in ("/v1/events", "/v2/events"):
                 self.respond(404, {"error": "not_found"})
                 return
             if not self.authorized() or not self.json_request():
                 return
+            category_aware = self.path == "/v2/events"
             try:
-                event = validate_event(self.read_json())
+                event = validate_event(self.read_json(reject_duplicate_keys=category_aware),
+                                       category_aware=category_aware)
                 transaction_id, created = ingest(database, event)
             except (ValueError, TimeoutError):
                 self.respond(400, {"error": "invalid_event"})
@@ -1169,6 +1220,12 @@ def create_server(
                 return
             except EventConflict:
                 self.respond(409, {"error": "event_id_conflict"})
+                return
+            except categories.AssignmentNodeMissing:
+                self.respond(404, {"error": "category_node_not_found"})
+                return
+            except categories.CategoryConflict as error:
+                self.respond(409, error.body)
                 return
             except sqlite3.Error:
                 self.respond(503, {"error": "storage_unavailable"})

@@ -12,6 +12,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from .archive import EvidenceArchive, Manifest
+from .category_review import verify_assignments
 from .category_tree import verify as verify_category_tree
 from .receipt_item_learning import verify_category_references
 
@@ -76,6 +77,7 @@ def check_database(path: Path, role: str) -> None:
             if role == "ledger":
                 verify_category_tree(db)
                 verify_category_references(db)
+                verify_assignments(db)
             elif role == "ledger archive":
                 check_ledger_archive(db)
     except (sqlite3.Error, ValueError) as error:
