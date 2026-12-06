@@ -7,10 +7,32 @@ import 'sync.dart' show desktopEndpoint;
 typedef ReceiptAnalysisSegment = ({String id, String view, String text});
 typedef ReceiptAnalysisItem = ({
   String description,
+  String? barcode,
   int? amount,
   String? category,
   String? subcategory,
 });
+typedef ReceiptCategoryIdentity = ({
+  String? barcode,
+  String? product,
+  String? merchant,
+});
+typedef ReceiptCategoryHint = ({
+  String status,
+  String? category,
+  String? node,
+  String? label,
+});
+typedef ReceiptCategorySelection = ({String fallback, String? node});
+typedef ReceiptLearningState = ({
+  Map<String, String> item,
+  String? revision,
+  String? rule,
+  String? category,
+  String? node,
+  int version,
+});
+const _rejectedCategoryIdentity = Object();
 typedef ReceiptViewSuggestion = ({int photo, String? view});
 typedef ReceiptAnalysisDraft = ({
   String? currency,
@@ -66,13 +88,61 @@ bool _validBarcode(String value) {
   return sum % 10 == 0;
 }
 
+final _merchantHeading = RegExp(
+  r'^\s*(?:merchant|المتجر)\s*:\s*(.+)$',
+  caseSensitive: false,
+);
+
+String? _categoryLabelText(String input) {
+  final label = input.trim();
+  return label.isNotEmpty &&
+          label.runes.length <= 120 &&
+          !RegExp(r'[\x00-\x1f\[\]@\\]|://').hasMatch(label) &&
+          redactReceiptText(label) == label
+      ? label
+      : null;
+}
+
+String? approvedReceiptMerchant(List<ReceiptAnalysisSegment> segments) {
+  final labels = <String>{};
+  for (final segment in segments) {
+    for (final line in segment.text.split('\n')) {
+      final heading = _merchantHeading.firstMatch(line);
+      if (heading == null) continue;
+      final label = _categoryLabelText(heading[1]!);
+      if (label == null) return null;
+      labels.add(label.replaceAll(RegExp(r'\s+'), ' ').toLowerCase());
+    }
+  }
+  return labels.length == 1 ? labels.single : null;
+}
+
+ReceiptCategoryIdentity? receiptCategoryIdentity(
+  ReceiptAnalysisItem item, {
+  String? merchant,
+}) {
+  final wording = _categoryLabelText(item.description);
+  if (item.barcode == null && wording == null) return null;
+  return (
+    barcode: item.barcode,
+    product: wording,
+    merchant: wording == null ? null : merchant,
+  );
+}
+
 class ReceiptAnalysisException implements Exception {
-  const ReceiptAnalysisException(this.message);
+  const ReceiptAnalysisException(this.message, {this.status});
   final String message;
+  final int? status;
 }
 
 class ReceiptAnalysisApi {
-  ReceiptAnalysisApi(this.endpoint, this.token, {bool debug = false}) {
+  ReceiptAnalysisApi(
+    this.endpoint,
+    this.token, {
+    bool debug = false,
+    this.categoryAware = false,
+  }) {
     if (desktopEndpoint(endpoint.toString(), debug: debug) == null ||
         !RegExp(r'^[!-~]{32,}$').hasMatch(token)) {
       throw const ReceiptAnalysisException(
@@ -83,6 +153,8 @@ class ReceiptAnalysisApi {
 
   final Uri endpoint;
   final String token;
+  final bool categoryAware;
+  final _legacyRoutes = <String>{};
   static const maxSegments = 12;
 
   Future<ReceiptAnalysisDraft> analyze({
@@ -141,24 +213,261 @@ class ReceiptAnalysisApi {
       );
     }
     await beforeSend?.call();
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    Future<ReceiptAnalysisDraft> exchange() async {
-      final request = await client.postUrl(
-        endpoint.resolve('/v1/receipt-sessions/analyze'),
+    final reply = await _post(
+      '/v1/receipt-sessions/analyze',
+      bytes,
+      onError: (status) => switch (status) {
+        401 => 'The desktop rejected the sync token.',
+        404 => 'Receipt analysis is unavailable on this desktop.',
+        400 || 413 => 'The desktop could not accept this receipt selection.',
+        _ => 'The desktop could not analyze this receipt. You can try again.',
+      },
+    );
+    return _readDraft(reply, session, source, segments);
+  }
+
+  Future<ReceiptCategoryHint?> suggestCategory(
+    ReceiptCategoryIdentity identity,
+    String? currency,
+  ) async {
+    final (reply, version) = await _categoryLookup(
+      'receipt-item-category-suggestions',
+      {
+        'item': {
+          if (identity.barcode case final barcode?) 'barcode': barcode,
+          if (identity.product case final product?) 'product': product,
+          if (identity.merchant case final merchant?) 'merchant': merchant,
+        },
+        if (currency != null) 'currency': currency,
+      },
+      'Category suggestions are temporarily unavailable.',
+    );
+    if (reply == null) return null;
+    if (identical(reply, _rejectedCategoryIdentity)) {
+      return (
+        status: 'product_unidentified',
+        category: null,
+        node: null,
+        label: null,
       );
+    }
+    const invalid = FormatException('Invalid desktop category suggestion');
+    if (reply is! Map || reply['currency'] != currency) throw invalid;
+    final status = reply['status'];
+    final suggestion = reply['suggestion'];
+    final label = reply['proposed_label'];
+    switch (status) {
+      case 'suggested':
+        if (suggestion is! Map ||
+            !categories.containsKey(suggestion['category_id']) ||
+            label != null) {
+          throw invalid;
+        }
+        return (
+          status: 'suggested',
+          category: suggestion['category_id'] as String,
+          node: _suggestionNode(suggestion, version),
+          label: null,
+        );
+      case 'product_ambiguous':
+      case 'product_unidentified':
+      case 'category_gap':
+        if (suggestion != null ||
+            (label != null && (status != 'category_gap' || label is! String))) {
+          throw invalid;
+        }
+        return (
+          status: status as String,
+          category: null,
+          node: null,
+          label: label as String?,
+        );
+      default:
+        throw invalid;
+    }
+  }
+
+  Future<ReceiptLearningState?> readLearning(
+    ReceiptCategoryIdentity identity,
+  ) async {
+    final candidates = [
+      if (identity.barcode case final barcode?) {'barcode': barcode},
+      if (identity.merchant != null && identity.product != null)
+        {'merchant': identity.merchant!, 'product': identity.product!},
+    ];
+    ReceiptLearningState? first;
+    for (final item in candidates) {
+      final (reply, version) = await _categoryLookup(
+        'receipt-item-suggestions',
+        {'item': item},
+        'Could not check saved categories on the desktop.',
+      );
+      if (reply == null) return null;
+      if (identical(reply, _rejectedCategoryIdentity)) continue;
+      final state = _learningState(reply, item, version);
+      if (state.rule != null) return state;
+      first ??= state;
+    }
+    return first;
+  }
+
+  Future<void> applyLearning({
+    required String decision,
+    required ReceiptLearningState state,
+    String? category,
+    String? node,
+  }) async {
+    final undo = category == null;
+    if (!ledgerUuid.hasMatch(decision) ||
+        (node != null &&
+            (undo || state.version != 2 || !ledgerUuid.hasMatch(node))) ||
+        (undo ? state.rule == null : !categories.containsKey(category))) {
+      throw ArgumentError('Invalid receipt category decision');
+    }
+    final action = undo ? 'undo' : 'remember';
+    final reply = await _post(
+      '/v${state.version}/receipt-item-decisions/$decision',
+      utf8.encode(
+        jsonEncode({
+          'action': action,
+          'approved': true,
+          'item': state.item,
+          'expected_revision': state.revision,
+          if (undo) 'undo_decision_id': state.rule else 'category_id': category,
+          if (!undo) 'learn': true,
+          if (!undo && state.version == 2 && node != null)
+            'category_node_id': node,
+        }),
+      ),
+      method: 'PUT',
+      onError: (status) => switch (status) {
+        409 =>
+          'The saved category changed. Review the current rule before trying again.',
+        404 =>
+          'The desktop could not find this category or support this decision.',
+        400 => 'The desktop could not use this item to remember a category.',
+        _ => 'Could not confirm the category change on the desktop.',
+      },
+    );
+    if (reply is! Map ||
+        reply['decision_id'] != decision ||
+        reply['action'] != action ||
+        reply['revision'] != decision) {
+      throw const FormatException('Invalid receipt category decision response');
+    }
+    final result = _learningState(reply, state.item, state.version);
+    if (!undo &&
+        (result.rule != decision ||
+            result.category != category ||
+            result.node != node)) {
+      throw const FormatException('Invalid remembered category');
+    }
+  }
+
+  Future<(Object?, int)> _categoryLookup(
+    String route,
+    Map<String, Object?> body,
+    String error,
+  ) async {
+    final bytes = utf8.encode(jsonEncode(body));
+    if (categoryAware && !_legacyRoutes.contains(route)) {
+      final reply = await _post(
+        '/v2/$route',
+        bytes,
+        optional: true,
+        onError: (_) => error,
+      );
+      if (reply != null) return (reply, 2);
+      _legacyRoutes.add(route);
+    }
+    return (
+      await _post('/v1/$route', bytes, optional: true, onError: (_) => error),
+      1,
+    );
+  }
+
+  String? _suggestionNode(Map suggestion, int version) {
+    if (version == 1) return null;
+    final node = suggestion['category_node_id'];
+    if (!suggestion.containsKey('category_node_id') ||
+        (node != null && (node is! String || !ledgerUuid.hasMatch(node)))) {
+      throw const FormatException('Invalid custom category');
+    }
+    return node as String?;
+  }
+
+  ReceiptLearningState _learningState(
+    Object? reply,
+    Map<String, String> item,
+    int version,
+  ) {
+    const invalid = FormatException(
+      'Invalid receipt category learning response',
+    );
+    if (reply is! Map ||
+        !reply.containsKey('revision') ||
+        !reply.containsKey('suggestion')) {
+      throw invalid;
+    }
+    final revision = reply['revision'];
+    if (revision != null &&
+        (revision is! String || !ledgerUuid.hasMatch(revision))) {
+      throw invalid;
+    }
+    final suggestion = reply['suggestion'];
+    if (suggestion == null) {
+      return (
+        item: item,
+        revision: revision as String?,
+        rule: null,
+        category: null,
+        node: null,
+        version: version,
+      );
+    }
+    if (revision is! String ||
+        suggestion is! Map ||
+        !categories.containsKey(suggestion['category_id']) ||
+        suggestion['rule_version'] is! String ||
+        !ledgerUuid.hasMatch(suggestion['rule_version'] as String)) {
+      throw invalid;
+    }
+    return (
+      item: item,
+      revision: revision,
+      rule: suggestion['rule_version'] as String,
+      category: suggestion['category_id'] as String,
+      node: _suggestionNode(suggestion, version),
+      version: version,
+    );
+  }
+
+  Future<Object?> _post(
+    String path,
+    List<int> bytes, {
+    bool optional = false,
+    String method = 'POST',
+    required String Function(int) onError,
+  }) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    Future<Object?> exchange() async {
+      final request = await client.openUrl(method, endpoint.resolve(path));
       request.followRedirects = false;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       request.headers.contentType = ContentType.json;
       request.contentLength = bytes.length;
       request.add(bytes);
       final response = await request.close();
-      if (response.statusCode != 200) {
-        throw ReceiptAnalysisException(switch (response.statusCode) {
-          401 => 'The desktop rejected the sync token.',
-          404 => 'Receipt analysis is unavailable on this desktop.',
-          400 || 413 => 'The desktop could not accept this receipt selection.',
-          _ => 'The desktop could not analyze this receipt. You can try again.',
-        });
+      if (optional && response.statusCode == 404) return null;
+      if (optional && response.statusCode == 400) {
+        return _rejectedCategoryIdentity;
+      }
+      if (response.statusCode != 200 &&
+          !(method == 'PUT' && response.statusCode == 201)) {
+        throw ReceiptAnalysisException(
+          onError(response.statusCode),
+          status: response.statusCode,
+        );
       }
       final data = <int>[];
       await for (final chunk in response) {
@@ -167,12 +476,11 @@ class ReceiptAnalysisApi {
         }
         data.addAll(chunk);
       }
-      return _readDraft(
-        jsonDecode(utf8.decode(data)),
-        session,
-        source,
-        segments,
-      );
+      final decoded = jsonDecode(utf8.decode(data));
+      if (decoded == null) {
+        throw const FormatException('Missing desktop response');
+      }
+      return decoded;
     }
 
     try {
@@ -217,6 +525,7 @@ class ReceiptAnalysisApi {
       final amount = row['amount_minor'];
       final category = row['category'];
       final subcategory = row['subcategory'];
+      final barcode = row['barcode'];
       if ((label != null && label is! String) ||
           (amount != null && (amount is! int || amount < 0)) ||
           (category != null && category is! String) ||
@@ -225,6 +534,12 @@ class ReceiptAnalysisApi {
       }
       items.add((
         description: label as String? ?? '',
+        barcode:
+            barcode is String &&
+                RegExp(r'^(?:[0-9]{8}|[0-9]{12,14})$').hasMatch(barcode) &&
+                _validBarcode(barcode)
+            ? barcode
+            : null,
         amount: amount as int?,
         category: category as String?,
         subcategory: subcategory as String?,

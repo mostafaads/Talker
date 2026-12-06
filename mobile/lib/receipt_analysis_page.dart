@@ -5,8 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'category_tree_api.dart';
 import 'ledger.dart';
 import 'receipt_analysis_api.dart';
+import 'receipt_category_editor.dart';
+import 'sync.dart' show AndroidOutbox;
 
 typedef ReceiptAnalysisPhoto = ({String id, String view});
 
@@ -38,6 +41,18 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
   bool _sending = false;
   String? _message;
   ReceiptAnalysisDraft? _draft;
+  String? _approvedMerchant;
+  final _categoryHints = <ReceiptCategoryIdentity, ReceiptCategoryHint>{};
+  final _learningVersions = <ReceiptCategoryIdentity, int>{};
+  final _draftCategories = <int, ReceiptCategorySelection>{};
+  Map<String, CategoryNode> _nodes = const {};
+  Future<Map<String, CategoryNode>>? _treeLoad;
+  late final _api = ReceiptAnalysisApi(
+    widget.endpoint!,
+    widget.token,
+    debug: kDebugMode,
+    categoryAware: true,
+  );
 
   Map<String, Object?> get _retryKey => {
     'session': widget.session,
@@ -152,7 +167,7 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
       _message = null;
     });
     try {
-      final api = ReceiptAnalysisApi(endpoint, widget.token, debug: kDebugMode);
+      final api = _api;
       final segments = [
         for (final (index, photo) in widget.photos.indexed)
           (id: photo.id, view: photo.view, text: _fields[index].text),
@@ -167,7 +182,14 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
         segments: segments,
         beforeSend: () => _saveRetry(saved),
       );
-      if (mounted) setState(() => _draft = draft);
+      if (mounted) {
+        setState(() {
+          _draft = draft;
+          _approvedMerchant = approvedReceiptMerchant(segments);
+        });
+      }
+      unawaited(_suggestCategories(api, draft));
+      if (mounted) unawaited(_refreshTree());
       await _saveRetry(saved, clear: true);
     } on PlatformException {
       if (mounted) {
@@ -188,6 +210,130 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
       });
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<Map<String, CategoryNode>> _refreshTree() =>
+      _treeLoad ??= _readTree().whenComplete(() => _treeLoad = null);
+
+  Future<Map<String, CategoryNode>> _readTree() async {
+    var nodes = <String, CategoryNode>{};
+    try {
+      final tree = await CategoryTreeApi(
+        widget.endpoint!,
+        widget.token,
+        debug: kDebugMode,
+      ).load();
+      nodes = {for (final node in tree) node.id: node};
+    } on Exception {
+      // The draft can still show and edit built-in categories.
+    }
+    if (mounted) setState(() => _nodes = nodes);
+    return nodes;
+  }
+
+  String _categoryLabel(ReceiptCategorySelection selection) {
+    final node = _nodes[selection.node];
+    return node != null && !node.archived && node.fallback == selection.fallback
+        ? categoryNodePath(node, _nodes)
+        : categoryLabel(selection.fallback);
+  }
+
+  Future<void> _suggestCategories(
+    ReceiptAnalysisApi api,
+    ReceiptAnalysisDraft draft,
+  ) async {
+    final items =
+        draft.items
+            .where(
+              (item) =>
+                  _approvedMerchant != null ||
+                  item.barcode != null ||
+                  item.category == null ||
+                  item.category == uncategorized,
+            )
+            .toList()
+          ..sort((a, b) => (b.amount ?? -1).compareTo(a.amount ?? -1));
+    for (final item in items) {
+      if (!mounted) return;
+      final identity = receiptCategoryIdentity(
+        item,
+        merchant: _approvedMerchant,
+      );
+      if (identity == null ||
+          _categoryHints.containsKey(identity) ||
+          _learningVersions.containsKey(identity)) {
+        continue;
+      }
+      try {
+        final hint = await api.suggestCategory(identity, draft.currency);
+        if (!mounted || hint == null) return;
+        if (!_learningVersions.containsKey(identity)) {
+          setState(() => _categoryHints[identity] = hint);
+        }
+      } on FormatException {
+        continue;
+      } on Exception {
+        return;
+      }
+    }
+  }
+
+  Future<void> _editCategory(int index, ReceiptAnalysisItem item) async {
+    final api = _api;
+    final identity = receiptCategoryIdentity(item, merchant: _approvedMerchant);
+    final hint = _categoryHints[identity];
+    final fallback = hint?.category ?? item.category;
+    final result = await showDialog<ReceiptCategoryEdit>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ReceiptCategoryEditor(
+        title: _itemTitle(item),
+        currentCategory:
+            _draftCategories[index] ??
+            (fallback != null && categories.containsKey(fallback)
+                ? (fallback: fallback, node: hint?.node)
+                : null),
+        api: api,
+        identity: identity,
+        nodes: _nodes,
+        refreshNodes: _refreshTree,
+        newDecision: () async =>
+            (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!,
+      ),
+    );
+    if (!mounted || result == null) return;
+    setState(() {
+      if (result.category case final category?) {
+        _draftCategories[index] = category;
+      }
+      if (result.learningChanged && identity != null) {
+        _learningVersions.update(
+          identity,
+          (version) => version + 1,
+          ifAbsent: () => 1,
+        );
+        _categoryHints.remove(identity);
+      }
+    });
+    if (!result.learningChanged || identity == null) return;
+    final version = _learningVersions[identity];
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.category == null
+              ? 'Remembered category undone'
+              : 'Category remembered for future receipts',
+        ),
+      ),
+    );
+    try {
+      final hint = await api.suggestCategory(identity, _draft!.currency);
+      if (mounted && hint != null && _learningVersions[identity] == version) {
+        setState(() => _categoryHints[identity] = hint);
+      }
+    } on Exception {
+      // The draft is still editable when the optional advice cannot be refreshed.
     }
   }
 
@@ -253,6 +399,42 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
     _ => 'Automatic view',
   };
 
+  static String _itemTitle(ReceiptAnalysisItem item) =>
+      item.description.isEmpty ? 'Unreadable item' : item.description;
+
+  String _categoryDetail(int index, ReceiptAnalysisItem item) {
+    if (_draftCategories[index] case final local?) {
+      return 'This draft · ${_categoryLabel(local)}';
+    }
+    final hint =
+        _categoryHints[receiptCategoryIdentity(
+          item,
+          merchant: _approvedMerchant,
+        )];
+    if (hint?.category case final suggested?) {
+      return [
+        'Suggested ${_categoryLabel((fallback: suggested, node: hint?.node))}',
+        if (hint?.node == null &&
+            suggested == item.category &&
+            item.subcategory != null)
+          item.subcategory!.replaceAll('_', ' '),
+      ].join(' · ');
+    }
+    return switch (hint?.status) {
+      'product_ambiguous' => 'Multiple matches · category needs review',
+      'category_gap' when hint?.label != null =>
+        'Possible new category · ${hint!.label}',
+      'category_gap' => 'No matching category · needs review',
+      _ when item.category == null || item.category == uncategorized =>
+        'Category needs review',
+      _ => [
+        categoryLabel(item.category!),
+        if (item.subcategory case final subcategory?)
+          subcategory.replaceAll('_', ' '),
+      ].join(' · '),
+    };
+  }
+
   List<Widget> _draftItems(ReceiptAnalysisDraft draft) {
     final currency = draft.currency;
     final total = draft.total;
@@ -263,24 +445,24 @@ class _ReceiptAnalysisPageState extends State<ReceiptAnalysisPage> {
             ? 'Receipt total · ${displayAmount(currency, total)}'
             : 'Receipt total or currency needs review',
       ),
-      for (final item in draft.items)
+      for (final (index, item) in draft.items.indexed)
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(
-            item.description.isEmpty ? 'Unreadable item' : item.description,
-          ),
+          title: Text(_itemTitle(item)),
           subtitle: Text(
             [
-              if (item.category case final category?) categoryLabel(category),
-              if (item.subcategory case final subcategory?)
-                subcategory.replaceAll('_', ' '),
-              if (item.category == null) 'Category needs review',
-            ].join(' · '),
+              _categoryDetail(index, item),
+              if (currency != null && item.amount != null)
+                displayAmount(currency, item.amount!)
+              else
+                'Amount needs review',
+            ].join('\n'),
           ),
-          trailing: Text(
-            currency != null && item.amount != null
-                ? displayAmount(currency, item.amount!)
-                : 'Amount needs review',
+          isThreeLine: true,
+          trailing: IconButton(
+            tooltip: 'Edit category for ${_itemTitle(item)}',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _editCategory(index, item),
           ),
         ),
       for (final hint in draft.views)

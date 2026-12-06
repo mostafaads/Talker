@@ -184,3 +184,21 @@
 
 - Schema 11 adds category nodes and replayable taxonomy decisions to the ledger SQLite file. Serialize writes and use the latest node decision as its optimistic revision. Keep archived names reserved and expose tombstones through the same change feed.
 - Bootstrap the tree by replaying ordered changes with a ledger-scoped independent cursor. Preserve the existing transaction feeds and validate taxonomy ancestry, projections and revisions in staged recovery snapshots.
+
+## Receipt draft corrections and optional learning
+
+- Apply ordinary category corrections per row in the active review draft. An edit stays in memory until the draft closes. Remember is a separate explicit action using a valid barcode or an approved merchant and product. Read the active rule and its revision before creating or undoing it.
+- Keep the exact approved decision and its ID available for manual retry while its editor is open if an acknowledgement is lost. Load the current rule after a conflict and require a fresh explicit decision. Reopening the editor loads the desktop's current rule. Undo changes future advice and preserves the current draft correction. Category decisions leave receipt and ledger records untouched.
+
+## Managing custom categories on Android
+
+- Open category management from the paired desktop controls in Sync. Read the tree into screen state, with a full reload after a mutation or a desktop cursor reset. Display archived labels and paths for reference. Require an explicit root fallback selection, and let descendants inherit it on the desktop. Applying custom categories to receipt drafts uses the separate v2 receipt integration.
+
+## Custom receipt suggestions and learning versions
+
+- Use stable node IDs for draft choices and resolve paths using the paired desktop tree. Keep the built-in fallback with each choice. For reads only, negotiate v1 after a missing v2 route. Use the revision lookup's version for the approved write and every retry. A v1 desktop can still remember built-in choices. Readable but archived nodes are excluded from new selections.
+
+## Android custom expense sync
+
+- Cache category paths by paired desktop origin for offline entry. Freeze the custom node and built-in fallback in the queued v2 payload and bind the row to its original origin. A legacy desktop only receives eligible v1 expenses. Rebuild the remote part of the Android expense cache when switching transaction-feed versions or when the desktop resets the cursor. Preserve phone-authored rows and the outbox.
+- Use v2 for custom category corrections, clearing a custom category within its existing built-in bucket, and Undo. Keep the v1 merchant-learning action available for supported built-in changes. Store the selected route version alongside the exact pending decision. Spending breakdowns continue to use their existing flat reads until the custom spending endpoint is integrated.

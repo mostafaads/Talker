@@ -8,6 +8,8 @@ import 'app_theme.dart';
 import 'bank_alert_review_page.dart';
 import 'cash_flow_page.dart';
 import 'category_review_page.dart';
+import 'category_tree_api.dart';
+import 'category_tree_page.dart';
 import 'ledger.dart';
 import 'ledger_export_page.dart';
 import 'receipt_approval_sync.dart';
@@ -64,6 +66,10 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
   int _tab = 0;
   int _receiptRevision = 0;
   String? _category;
+  Map<String, CategoryNode> _expenseNodes = const {};
+  String? _expenseTreeOrigin;
+  DateTime? _expenseTreeChecked;
+  bool _expenseTreeHasToken = false;
   SpendingPeriod _period = SpendingPeriod.month;
   SpendingRange? _customRange;
 
@@ -114,6 +120,29 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       }
     }
     await _check();
+  }
+
+  Future<void> _openCategoryTree() async {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
+    final token = _token.text.trim();
+    if (endpoint == null || !RegExp(r'^[!-~]{32,}$').hasMatch(token)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Set the desktop URL and sync token first.'),
+        ),
+      );
+      return;
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CategoryTreePage(
+          api: CategoryTreeApi(endpoint, token, debug: kDebugMode),
+          newId: () async =>
+              (await AndroidOutbox.channel.invokeMethod<String>('bankId'))!,
+        ),
+      ),
+    );
+    if (mounted) unawaited(_refreshExpenseNodes(endpoint, token, force: true));
   }
 
   Future<void> _openInitialReceipt() async {
@@ -167,6 +196,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
       }
       if (mounted) setState(() => _connection = connection);
       await _refresh();
+      if (mounted && endpoint != null) {
+        unawaited(_refreshExpenseNodes(endpoint, token));
+      }
     } catch (_) {
       if (mounted) setState(() => _connection = 'Could not update sync status');
     } finally {
@@ -174,9 +206,57 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _refreshExpenseNodes(
+    Uri endpoint,
+    String token, {
+    bool force = false,
+  }) async {
+    if (widget.outbox is! AndroidOutbox) return;
+    final now = DateTime.now();
+    final hasToken = RegExp(r'^[!-~]{32,}$').hasMatch(token);
+    if (!force &&
+        _expenseTreeOrigin == endpoint.origin &&
+        _expenseTreeHasToken == hasToken &&
+        _expenseTreeChecked != null &&
+        now.difference(_expenseTreeChecked!) < const Duration(minutes: 2)) {
+      return;
+    }
+    if (_expenseTreeOrigin != endpoint.origin) {
+      setState(() {
+        _expenseTreeOrigin = endpoint.origin;
+        _expenseNodes = const {};
+      });
+    }
+    _expenseTreeChecked = now;
+    _expenseTreeHasToken = hasToken;
+    final nodes = hasToken
+        ? await CategoryTreeApi(
+            endpoint,
+            token,
+            debug: kDebugMode,
+          ).loadForExpenses()
+        : await CategoryTreeApi.readExpenseCache(endpoint);
+    if (mounted &&
+        _expenseTreeChecked == now &&
+        desktopEndpoint(_desktop.text, debug: kDebugMode)?.origin ==
+            endpoint.origin) {
+      setState(() => _expenseNodes = nodes);
+    }
+  }
+
   Future<void> _addExpense() async {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => AddExpense(outbox: widget.outbox)),
+      MaterialPageRoute(
+        builder: (_) => AddExpense(
+          outbox: widget.outbox,
+          endpoint: endpoint,
+          token: _token.text.trim(),
+          nodes: _expenseTreeOrigin == endpoint?.origin
+              ? _expenseNodes
+              : const {},
+        ),
+      ),
     );
     if (saved != true || !mounted) return;
     await _refresh();
@@ -316,6 +396,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               range: range,
               summary: summary,
               category: _category,
+              expenseNodes:
+                  _expenseTreeOrigin ==
+                      desktopEndpoint(_desktop.text, debug: kDebugMode)?.origin
+                  ? _expenseNodes
+                  : const {},
               onSelectPeriod: _selectPeriod,
               onOpenHistory: _openHistory,
               onReviewCategory: (expense) => Navigator.of(context).push<void>(
@@ -456,6 +541,11 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                 icon: const Icon(Icons.sync_rounded),
                 label: Text(_checking ? 'Checking…' : 'Sync now'),
               ),
+              OutlinedButton.icon(
+                onPressed: _openCategoryTree,
+                icon: const Icon(Icons.account_tree_outlined),
+                label: const Text('Manage categories'),
+              ),
             ],
           ),
         ),
@@ -465,8 +555,17 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
 }
 
 class AddExpense extends StatefulWidget {
-  const AddExpense({super.key, required this.outbox});
+  const AddExpense({
+    super.key,
+    required this.outbox,
+    this.endpoint,
+    this.token = '',
+    this.nodes = const {},
+  });
   final Outbox outbox;
+  final Uri? endpoint;
+  final String token;
+  final Map<String, CategoryNode> nodes;
 
   @override
   State<AddExpense> createState() => _AddExpenseState();
@@ -476,18 +575,67 @@ class _AddExpenseState extends State<AddExpense> {
   final _form = GlobalKey<FormState>();
   final _merchant = TextEditingController();
   final _amount = TextEditingController();
-  String _category = uncategorized;
+  LedgerCategory? _category = (fallback: uncategorized, node: null);
+  late Map<String, CategoryNode> _nodes = widget.nodes;
+  String? _categoryNotice;
   bool _saving = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.outbox is AndroidOutbox && widget.endpoint != null) {
+      unawaited(_loadCategories());
+    }
+  }
+
+  Future<void> _loadCategories() async {
+    final endpoint = widget.endpoint!;
+    final cached = await CategoryTreeApi.readExpenseCache(endpoint);
+    if (!mounted) return;
+    if (cached.isNotEmpty) _setNodes(cached);
+    if (!RegExp(r'^[!-~]{32,}$').hasMatch(widget.token)) return;
+    final nodes = await CategoryTreeApi(
+      endpoint,
+      widget.token,
+      debug: kDebugMode,
+    ).loadForExpenses();
+    if (!mounted) return;
+    _setNodes(nodes);
+  }
+
+  void _setNodes(Map<String, CategoryNode> nodes) {
+    setState(() {
+      _nodes = nodes;
+      if (_category?.node != null &&
+          !expenseCategoryChoices(nodes).contains(_category)) {
+        _category = null;
+        _categoryNotice =
+            'That custom category is unavailable. Choose a category again.';
+      }
+    });
+  }
+
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    final category = _category;
+    if (_saving || category == null || !_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      await widget.outbox.enqueue(
-        _merchant.text.trim(),
-        parseEgp(_amount.text)!,
-        _category,
-      );
+      final merchant = _merchant.text.trim();
+      final amount = parseEgp(_amount.text)!;
+      final outbox = widget.outbox;
+      if (category.node != null) {
+        if (outbox is! AndroidOutbox || widget.endpoint == null) {
+          throw StateError('A custom category needs its paired desktop');
+        }
+        await outbox.enqueueCustom(
+          widget.endpoint!.origin,
+          merchant,
+          amount,
+          category,
+        );
+      } else {
+        await outbox.enqueue(merchant, amount, category.fallback);
+      }
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
@@ -566,27 +714,35 @@ class _AddExpenseState extends State<AddExpense> {
                       : null,
                 ),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
+                DropdownButtonFormField<LedgerCategory>(
+                  key: ValueKey(_nodes),
                   initialValue: _category,
+                  isExpanded: true,
                   decoration: const InputDecoration(
                     labelText: 'Category',
                     prefixIcon: Icon(Icons.label_outline_rounded),
                   ),
                   items: [
-                    for (final entry in categories.entries)
+                    for (final entry in expenseCategoryChoices(_nodes))
                       DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
+                        value: entry,
+                        child: Text(
+                          expenseCategoryLabel(entry, _nodes),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: _saving
                       ? null
-                      : (value) =>
-                            setState(() => _category = value ?? uncategorized),
+                      : (value) => setState(() {
+                          _category = value;
+                          _categoryNotice = null;
+                        }),
                 ),
+                if (_categoryNotice case final notice?) Text(notice),
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: _saving ? null : _save,
+                  onPressed: _saving || _category == null ? null : _save,
                   child: Text(_saving ? 'Saving…' : 'Save expense'),
                 ),
               ],

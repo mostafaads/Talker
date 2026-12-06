@@ -21,6 +21,7 @@ final tz.Location _cairo = (() {
 })();
 
 String categoryLabel(String id) => categories[id] ?? id;
+typedef LedgerCategory = ({String fallback, String? node});
 
 String egp(int minor) => _formatAmount('EGP', minor);
 
@@ -104,6 +105,7 @@ class LedgerEntry {
     required this.amountMinor,
     required this.currency,
     required this.categoryId,
+    this.categoryNodeId,
     required this.source,
     required this.status,
   });
@@ -119,10 +121,13 @@ class LedgerEntry {
     final date = DateTime.tryParse(rawDate);
     final amount = value['amount_minor'];
     final transactionId = value['transaction_id'];
+    final categoryNode = value['category_node_id'];
     if (date == null ||
         !date.isUtc ||
         amount is! int ||
-        (transactionId != null && transactionId is! String)) {
+        (transactionId != null && transactionId is! String) ||
+        (categoryNode != null &&
+            (categoryNode is! String || !ledgerUuid.hasMatch(categoryNode)))) {
       throw const FormatException('Invalid ledger entry');
     }
     final entry = LedgerEntry(
@@ -134,6 +139,7 @@ class LedgerEntry {
       amountMinor: amount,
       currency: read('currency'),
       categoryId: read('category_id'),
+      categoryNodeId: categoryNode as String?,
       source: read('source'),
       status: read('status'),
     );
@@ -154,6 +160,7 @@ class LedgerEntry {
   final int amountMinor;
   final String currency;
   final String categoryId;
+  final String? categoryNodeId;
   final String source;
   final String status;
 
@@ -166,6 +173,7 @@ class LedgerEntry {
     'amount_minor': amountMinor,
     'currency': currency,
     'category_id': categoryId,
+    if (categoryNodeId != null) 'category_node_id': categoryNodeId,
     'source': source,
     'status': status,
   };
