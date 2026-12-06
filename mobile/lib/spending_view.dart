@@ -18,6 +18,7 @@ class SpendingView extends StatelessWidget {
     required this.onOpenSafetyNet,
     required this.onOpenCashFlow,
     required this.onReviewCategory,
+    this.onReviewCrossCurrency,
     this.expenseNodes = const {},
     this.desktopTotals,
     this.totalsNotice,
@@ -34,6 +35,7 @@ class SpendingView extends StatelessWidget {
   final VoidCallback onOpenSafetyNet;
   final VoidCallback onOpenCashFlow;
   final ValueChanged<LedgerEntry> onReviewCategory;
+  final ValueChanged<LedgerEntry>? onReviewCrossCurrency;
   final Map<String, CategoryNode> expenseNodes;
   final SpendingTotals? desktopTotals;
   final String? totalsNotice;
@@ -258,6 +260,7 @@ class SpendingView extends StatelessWidget {
                   _LedgerRow(
                     entry: row,
                     onReviewCategory: onReviewCategory,
+                    onReviewCrossCurrency: onReviewCrossCurrency,
                     category: expenseCategoryLabel((
                       fallback: row.categoryId,
                       node: row.categoryNodeId,
@@ -703,10 +706,12 @@ class _LedgerRow extends StatelessWidget {
   const _LedgerRow({
     required this.entry,
     required this.onReviewCategory,
+    this.onReviewCrossCurrency,
     required this.category,
   });
   final LedgerEntry entry;
   final ValueChanged<LedgerEntry> onReviewCategory;
+  final ValueChanged<LedgerEntry>? onReviewCrossCurrency;
   final String category;
 
   String get _statusLabel => switch (entry.status) {
@@ -782,6 +787,16 @@ class _LedgerRow extends StatelessWidget {
                             onReviewCategory(entry);
                           },
                           child: const Text('Review category'),
+                        ),
+                      if (entry.status == 'confirmed' &&
+                          entry.transactionId != null &&
+                          onReviewCrossCurrency != null)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onReviewCrossCurrency!(entry);
+                          },
+                          child: const Text('Receipt and exchange rate'),
                         ),
                     ],
                   ),

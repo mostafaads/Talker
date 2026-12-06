@@ -10,6 +10,8 @@ import 'cash_flow_page.dart';
 import 'category_review_page.dart';
 import 'category_tree_api.dart';
 import 'category_tree_page.dart';
+import 'cross_currency_evidence.dart';
+import 'cross_currency_evidence_page.dart';
 import 'ledger.dart';
 import 'ledger_export_page.dart';
 import 'receipt_approval_sync.dart';
@@ -374,6 +376,25 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     _category = category;
   });
 
+  void _openCrossCurrency(LedgerEntry entry) {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
+    final token = _token.text.trim();
+    final transaction = entry.transactionId;
+    if (endpoint == null || transaction == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CrossCurrencyEvidencePage(
+          merchant: entry.merchant,
+          load: () async => CrossCurrencyEvidenceApi(
+            endpoint,
+            token,
+            debug: kDebugMode,
+          ).read(transaction),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -497,6 +518,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+              onReviewCrossCurrency: spendingQuery == null
+                  ? null
+                  : _openCrossCurrency,
               onOpenCashFlow: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => CashFlowPage(
