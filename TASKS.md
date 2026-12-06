@@ -30,7 +30,7 @@
 
 - [x] **Primary laptop** (@mostafaads) · `feature/mobile-receipt-first-seen-categories`. Connect Android Review to the [first-seen category contract](https://github.com/mostafaads/Talker/blob/7f83ce0/RECEIPT_FIRST_SEEN_CATEGORIES.md), keeping older desktop responses usable.
 - [x] **Primary laptop** (@mostafaads) · Verified automatic draft suggestions on a disposable Android 16 emulator with the Windows implementation of [issue #113](https://github.com/mostafaads/Talker/issues/113) and the shared synthetic cases.
-- [ ] **Primary laptop** (@mostafaads) · `codex/mobile-receipt-category-corrections`. Connect receipt row corrections and optional Remember/Undo to Android Review using the existing learning contract. Verify that ordinary corrections stay in the draft until the owner approves remembering them.
+- [x] **Primary laptop** (@mostafaads) · `codex/mobile-receipt-category-corrections`. Verified ordinary receipt draft edits and explicit Remember/Undo against the Windows service on the disposable Android 16 emulator. [Draft #121](https://github.com/mostafaads/Talker/pull/121)
 - [ ] **Primary laptop** (@mostafaads) · Build Android category management against desktop draft #120. Verify owner-approved create, rename and archive, and an older desktop without the category tree route.
 - [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
 - [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
