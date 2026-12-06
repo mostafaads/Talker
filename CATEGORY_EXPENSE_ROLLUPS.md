@@ -42,6 +42,18 @@ Return `start`, `end`, `time_zone` and `currencies`, where the currency map is k
 
 Amounts stay in integer minor units without currency conversion. The fixture includes a contribution just before Cairo midnight, one just after it, one approved split, direct parent assignments, and three currencies.
 
+### Android spending verification
+
+Pair the Android spending integration with Windows commit `a69be77c47e22c561fcbb887fc846689288bd801` from [draft #131](https://github.com/mostafaads/Talker/pull/131). The preceding desktop stack supplies [first-seen suggestions](https://github.com/mostafaads/Talker/pull/115), the [tree API](https://github.com/mostafaads/Talker/pull/120), [category-aware receipt learning](https://github.com/mostafaads/Talker/pull/123), and [assignment and v3 sync](https://github.com/mostafaads/Talker/pull/129). The Android expense client is in [draft #133](https://github.com/mostafaads/Talker/pull/133). The combined verification uses Python 3.11 or newer with SQLite 3.37 or newer and the Windows IANA data from `requirements.txt`.
+
+Run this rehearsal from the verification branch after installing the desktop dependencies. It starts authenticated servers on ephemeral loopback ports and creates disposable SQLite stores.
+
+```powershell
+python -m unittest discover -s tests -p test_custom_splits_spending.py -k combined_windows_category -v
+```
+
+Use `expected_summary` from the [shared fixture](tests/fixtures/category_expense_rollups.json) as the spending response for December 6, 2026. It includes EGP 2,800 minor units, USD 700, and EUR 500, with direct and ancestor amounts keyed by stable node IDs. The `android_spending_periods` section provides the prior Cairo day and an empty day. The combined test renames Snacks to Treats, archives Chocolate, and preserves the archived node's historical totals. The test also checks v1 split projection, exact replay of a queued cash expense, and the same summary and archive records after restore.
+
 ## Archive and recovery
 
 Keep v1 CSV, JSON and XLSX exports on the existing flat transaction projection. Preserve the v1 portable archive signature and canonical comparison. Retiring a source with custom category data requires a verified full SQLite recovery snapshot or a future portable version that can reconstruct assignments, custom splits, taxonomy and replay history.

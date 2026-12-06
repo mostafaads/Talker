@@ -85,6 +85,15 @@
       "EUR": {"total_minor": 500, "legacy_totals": {"groceries": 500}, "node_totals": {}}
     }
   },
+  "android_spending_periods": {
+    "previous_day": {
+      "start": "2026-12-05", "end": "2026-12-05", "time_zone": "Africa/Cairo",
+      "currencies": {"EGP": {"total_minor": 900, "legacy_totals": {"groceries": 900}, "node_totals": {}}}
+    },
+    "empty_day": {
+      "start": "2026-12-07", "end": "2026-12-07", "time_zone": "Africa/Cairo", "currencies": {}
+    }
+  },
   "recovery": {
     "legacy_archive_schema": "talker.ledger.archive.v1",
     "legacy_archive_contains_node_ids": false,
