@@ -1,0 +1,21 @@
+{
+  "bundle_fixture": "ledger_archive_bundle.json",
+  "root": "/v1/ledger-archive/transfers",
+  "checkpoint": 200,
+  "registered": {"next_offset": 0, "receipt": null},
+  "first_chunk_committed": {"next_offset": 200, "receipt": null},
+  "offset_conflict": {"error": "archive_offset_mismatch", "next_offset": 200},
+  "verification_failure": {"error": "archive_verification_failed", "receipt": null},
+  "verified": {
+    "next_offset": 547,
+    "receipt": {
+      "manifest": {
+        "transfer_id": "c9053222-2e2d-4b38-9a97-b949a29c6b56",
+        "evidence_id": "a509d15a-cd9d-4f96-aebf-7023be5ad455",
+        "byte_count": 547,
+        "sha256": "e4de6d682ff5fa51adf9f4b8e244f58e80d723f13513aab29aefe0a9dd0700fb"
+      },
+      "verified_at": "2026-12-02T12:00:00Z"
+    }
+  }
+}
