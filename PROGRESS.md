@@ -592,3 +592,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Implemented issue #140 from `e72ad99`. Schema 15 stores final posting metadata and the approved association and exact rate. The same canonical debit supplies spending. The [wire fixture and rehearsal](CROSS_CURRENCY_RECEIPT_MATCHING.md#desktop-implementation-and-android-handoff) cover the Android `transaction_id` and `observation` response before and after linking.
 - Four synthetic loopback tests passed. They verified unconfirmed and revoked sources, ambiguous candidates, canonical receipt aliases, included and separately posted fees, different same-day rates, exact replay, v1 archive provenance, and restored observations. Restore rejected a changed ratio with a refreshed manifest hash. The schema 5-to-15 upgrade and rollback, archive TLS, and signed USB archive smokes passed. Live source activation remains a separate task.
+
+## 2026-12-13 · Cross-currency receipt comparison
+
+- Issue #143 adds optional receipt comparison details to the v2 candidates from `666a3dd`. The paired fixture includes exact review responses, distinct subscription totals, null labels, and canonical IDs without display details when only an alias has been approved.
+- All five cross-currency loopback tests passed. They verify the field allowlist, canonical display casing despite an approved alias, preserved ambiguity, the existing approval response, exact replay, and restore.

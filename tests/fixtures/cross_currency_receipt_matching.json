@@ -78,7 +78,11 @@
         "candidates": [{
           "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
           "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
-          "reason": "strong_reference"
+          "reason": "strong_reference",
+          "receipt": {
+            "merchant": "Synthetic Stream", "invoice_date": "2026-12-06",
+            "currency": "USD", "total_minor": 1000, "minor_unit_exponent": 2
+          }
         }]
       },
       "linked": {
@@ -94,6 +98,31 @@
         "revision": "44000000-0000-4000-8000-000000000001", "status": "linked", "candidates": []
       },
       "android_fields": ["transaction_id", "observation"]
+    },
+    "review_candidate_examples": {
+      "repeat_subscription": {
+        "receipt_evidence_id": "41000000-0000-4000-8000-000000000002",
+        "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "reason": "owner_review",
+        "receipt": {
+          "merchant": "Synthetic Stream", "invoice_date": "2026-12-06",
+          "currency": "USD", "total_minor": 1200, "minor_unit_exponent": 2
+        }
+      },
+      "missing_labels": {
+        "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
+        "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "reason": "strong_reference",
+        "receipt": {
+          "merchant": null, "invoice_date": null,
+          "currency": "USD", "total_minor": 1000, "minor_unit_exponent": 2
+        }
+      },
+      "alias_only_approval": {
+        "receipt_evidence_id": "41000000-0000-4000-8000-000000000003",
+        "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "reason": "owner_review"
+      }
     },
     "approve": {
       "method": "PUT",

@@ -44,7 +44,7 @@ def expense(db: sqlite3.Connection, transaction_id: str) -> tuple:
 
 def approved_rows(receipts: sqlite3.Connection, evidence_id: str | None = None):
     return receipts.execute(
-        """SELECT a.evidence_id, s.payload FROM receipt_submission AS s
+        """SELECT a.evidence_id, a.submitted_id, s.payload FROM receipt_submission AS s
            JOIN receipt_alias AS a USING (submitted_id)
            WHERE (? IS NULL OR a.evidence_id = ?) ORDER BY a.evidence_id, a.submitted_id""",
         (evidence_id, evidence_id),
@@ -64,7 +64,7 @@ def approved_receipt(receipts: sqlite3.Connection, supplied_id: str) -> tuple[st
     if alias is None:
         raise ReviewError(404, "cross_currency_receipt_not_found")
     evidence_id = alias[0]
-    details = {receipt_details(payload) for _, payload in approved_rows(receipts, evidence_id)}
+    details = {receipt_details(payload) for _, _, payload in approved_rows(receipts, evidence_id)}
     if not details:
         raise ReviewError(404, "cross_currency_receipt_not_found")
     if len(details) != 1:
@@ -163,7 +163,12 @@ def candidates(db: sqlite3.Connection, receipts: sqlite3.Connection, debit: tupl
                transaction_id: str, day: str) -> list[dict]:
     matches = []
     for evidence_id, rows in groupby(approved_rows(receipts), key=lambda row: row[0]):
-        variants = {receipt_details(payload) for _, payload in rows}
+        variants = set()
+        canonical_payload = None
+        for _, submitted_id, payload in rows:
+            variants.add(receipt_details(payload))
+            if submitted_id == evidence_id:
+                canonical_payload = payload
         if len(variants) != 1:
             continue
         details = variants.pop()
@@ -172,7 +177,14 @@ def candidates(db: sqlite3.Connection, receipts: sqlite3.Connection, debit: tupl
             continue
         reason = match_reason(details, reference(db, evidence_id), debit, transaction[3], day)
         if reason and not foreign_attachment(db, receipts, evidence_id, transaction_id):
-            matches.append({"receipt_evidence_id": evidence_id, "debit_evidence_id": debit[0], "reason": reason})
+            match = {"receipt_evidence_id": evidence_id, "debit_evidence_id": debit[0], "reason": reason}
+            if canonical_payload is not None:
+                extraction = json.loads(canonical_payload)["extraction"]
+                match["receipt"] = {
+                    "merchant": extraction["merchant"], "invoice_date": extraction["receipt_date"],
+                    "currency": currency, "total_minor": amount, "minor_unit_exponent": EXPONENTS[currency],
+                }
+            matches.append(match)
             if len(matches) == CANDIDATE_LIMIT:
                 break
     shared_posting = db.execute(
@@ -271,7 +283,7 @@ def verify_links(db: sqlite3.Connection, receipts: sqlite3.Connection) -> None:
             raise ValueError("Invalid cross-currency acknowledgement")
         if not any(
             matches_observation(payload, debit, transaction, day, occurred, saved["observation"])
-            for _, payload in approved_rows(receipts, evidence_id)
+            for _, _, payload in approved_rows(receipts, evidence_id)
         ):
             raise ValueError("Invalid observed rate")
 

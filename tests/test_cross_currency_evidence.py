@@ -9,6 +9,7 @@ from uuid import UUID, uuid4
 
 from desktop.archive import EvidenceArchive
 from desktop.ledger_archive import canonical_records
+from desktop.receipts import ReceiptStore
 from desktop.recovery_snapshot import SnapshotError, create_snapshot, fingerprint, restore_snapshot
 from desktop.server import connect
 from test_category_tree import collect
@@ -24,6 +25,7 @@ BODY = EXAMPLE["approve"]["request"]
 RESPONSE = EXAMPLE["approve"]["response"]
 GET = EXAMPLE["wire"]["get"]
 PUT = EXAMPLE["wire"]["approve"]
+CANDIDATES = EXAMPLE["wire"]["review_candidate_examples"]
 TX = BODY["transaction_id"]
 SOURCE = "43000000-0000-4000-8000-000000000002"
 BINDINGS = {SOURCE: (DEBIT["account_id"], "nbe", "sms")}
@@ -54,13 +56,15 @@ def seed_debit(port, ledger, *, posted=True, total=None, fee=(None, None), tx=TX
             )
 
 
-def seed_receipt(port, ledger, *, evidence_id=RECEIPT["evidence_id"], digest=None, reference=True):
+def seed_receipt(port, ledger, *, evidence_id=RECEIPT["evidence_id"], digest=None, reference=True, extraction=None):
     payload = deepcopy(APPROVAL)
     candidate = payload["candidate"]
     candidate.update(evidence_id=evidence_id, sha256=digest or "8" * 64)
     candidate["extraction"].update(merchant=RECEIPT["merchant"], receipt_date=RECEIPT["invoice_date"],
                                    currency=RECEIPT["currency"], total_minor=RECEIPT["total_minor"],
                                    tax_minor=None, discount_minor=None, fees_minor=None, line_items=None)
+    if extraction is not None:
+        candidate["extraction"].update(extraction)
     status, result = write(port, "POST", "/v1/receipt-candidates", payload)
     assert status in (200, 201), result
     if reference:
@@ -131,15 +135,22 @@ class CrossCurrencyEvidenceTest(unittest.TestCase):
         with running(self.ledger, self.receipts, bank_sources=BINDINGS) as port:
             seed_receipt(port, self.ledger)
             alias = str(uuid4())
-            self.assertEqual(seed_receipt(port, self.ledger, evidence_id=alias, reference=False),
+            self.assertEqual(seed_receipt(port, self.ledger, evidence_id=alias, reference=False,
+                                          extraction={"merchant": "synthetic stream"}),
                              RECEIPT["evidence_id"])
-            other = str(uuid4())
-            seed_receipt(port, self.ledger, evidence_id=other, digest="9" * 64, reference=False)
+            repeat = CANDIDATES["repeat_subscription"]
+            other = repeat["receipt_evidence_id"]
+            seed_receipt(port, self.ledger, evidence_id=other, digest="9" * 64, reference=False,
+                         extraction={"total_minor": 1200})
             seed_debit(port, self.ledger, total=51000, fee=(1000, "included_in_debit"))
             detail = collect(port, GET["path"])[1]
             self.assertIsNone(detail["observation"])
             self.assertEqual(len(detail["candidates"]), 2)
             self.assertEqual({row["reason"] for row in detail["candidates"]}, {"owner_review"})
+            details = {row["receipt_evidence_id"]: row["receipt"] for row in detail["candidates"]}
+            original = GET["review"]["candidates"][0]["receipt"]
+            self.assertEqual(details, {RECEIPT["evidence_id"]: original, other: repeat["receipt"]})
+            self.assertIn(repeat, detail["candidates"])
             self.assertEqual(approve(port, BODY | {"approved": False}),
                              (400, {"error": "cross_currency_invalid"}))
             self.assertEqual(approve(port, BODY | {"receipt_evidence_id": str(uuid4())}),
@@ -152,6 +163,25 @@ class CrossCurrencyEvidenceTest(unittest.TestCase):
             self.assertEqual(rate["quote_per_base"], {"numerator": "50", "denominator": "1"})
             self.assertEqual(rate["debit_amount_minor"], 51000)
             self.assertEqual(approve(port, BODY | {"receipt_evidence_id": alias}), (200, ack))
+
+    def test_candidate_details_allow_missing_labels_and_omit_alias_only_metadata(self):
+        with running(self.ledger, self.receipts, bank_sources=BINDINGS) as port:
+            seed_debit(port, self.ledger)
+            seed_receipt(port, self.ledger, extraction={"merchant": None, "receipt_date": None})
+            _, result = collect(port, GET["path"])
+            candidate, = result["candidates"]
+            self.assertEqual(candidate, CANDIDATES["missing_labels"])
+            alias_only = CANDIDATES["alias_only_approval"]
+            canonical = alias_only["receipt_evidence_id"]
+            ReceiptStore(self.receipts).register(canonical, "9" * 64)
+            alias = str(uuid4())
+            self.assertEqual(seed_receipt(port, self.ledger, evidence_id=alias, digest="9" * 64, reference=False),
+                             canonical)
+            _, result = collect(port, GET["path"])
+            candidates = {candidate["receipt_evidence_id"]: candidate for candidate in result["candidates"]}
+            self.assertEqual(candidates[canonical], alias_only)
+            self.assertNotIn(alias, candidates)
+            self.assertIsNone(result["observation"])
 
     def test_bank_alert_link_is_not_proof_of_final_posting_or_active_account(self):
         with running(self.ledger, self.receipts, bank_sources=BINDINGS) as port:

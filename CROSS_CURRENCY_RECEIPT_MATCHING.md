@@ -33,6 +33,8 @@ The success acknowledgement contains the decision and transaction IDs, both cano
 
 The [wire examples](tests/fixtures/cross_currency_receipt_matching.json) give the GET path and exact `unmatched`, `review`, and `linked` bodies under `wire.get`. Android reads `transaction_id` and `observation`. Observation is null before approval and equals `approve.response.observation` afterward. The approval path is under `wire.approve`. Its request and response bodies are `approve.request` and `approve.response`.
 
+[Issue #143](https://github.com/mostafaads/Talker/issues/143) adds the optional `receipt` object to review candidates. It contains the canonical approved receipt's `merchant`, `invoice_date`, `currency`, `total_minor`, and `minor_unit_exponent`. Merchant and invoice date can be null. An approval filed only against an alias can still supply a candidate ID with its existing debit association and reason. The display object requires a canonical approval. See `wire.review_candidate_examples` for repeat subscriptions, null labels, and a candidate without display metadata.
+
 Run `python -m unittest discover -s tests -p test_cross_currency_evidence.py -v` from the checkout root to exercise the wire fixtures on an authenticated loopback server. For a paired synthetic run, the test module's `seed_debit` and `seed_receipt` helpers accept the server port and a fresh ledger path. Start the test server with the module's `BINDINGS` and a separate disposable receipt database.
 
 ## Observed rate and fees

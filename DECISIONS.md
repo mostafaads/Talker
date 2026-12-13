@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-13 · Receipt comparison details
+
+- Add an optional display object from the canonical approved receipt. Preserve candidate IDs, debit provenance and review reason so older Android clients can still read the response.
+
 ## 2026-12-13 · Cross-currency link implementation
 
 - Require a final posting record and the established bank evidence link before committing an observation. Store the immutable approval in the ledger and verify the informed receipt evidence across the full recovery set. Keep prior link responses replayable after bank-source revocation.
