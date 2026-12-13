@@ -1,0 +1,9 @@
+{
+  "manifest": {
+    "transfer_id": "6e7e361b-3aff-4bdc-9940-9d30aa530772",
+    "evidence_id": "b5286a25-ff4a-4732-bc29-91a3ce720234",
+    "byte_count": 37,
+    "sha256": "4901ec6bbecc6dc2aaa3706ae1e1c788a699ebdb9cc96261299f2bcdf21d287b"
+  },
+  "payload_utf8": "Talker synthetic USB archive payload."
+}
