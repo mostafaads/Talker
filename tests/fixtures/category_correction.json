@@ -1,0 +1,141 @@
+{
+  "scenario": "Two synthetic cash expenses at the same merchant, initially Uncategorized. Read and decide before any change; then undo the change.",
+  "ids": {
+    "tx": "11111111-1111-4111-8111-111111111111",
+    "peer": "22222222-2222-4222-8222-222222222222",
+    "correct": "33333333-3333-4333-8333-333333333333",
+    "undo": "44444444-4444-4444-8444-444444444444",
+    "stale": "55555555-5555-4555-8555-555555555555"
+  },
+  "exchanges": {
+    "initial": {
+      "method": "GET",
+      "path": "/v1/transactions/11111111-1111-4111-8111-111111111111/category-review",
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "11111111-1111-4111-8111-111111111111",
+          "category_id": "uncategorized",
+          "revision": null,
+          "undo_decision_id": null,
+          "suggestion": null
+        }
+      }
+    },
+    "correction": {
+      "method": "PUT",
+      "path": "/v1/category-decisions/33333333-3333-4333-8333-333333333333",
+      "request": {
+        "action": "correct",
+        "transaction_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": null,
+        "category_id": "groceries",
+        "learn": true
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "decision_id": "33333333-3333-4333-8333-333333333333",
+          "transaction_id": "11111111-1111-4111-8111-111111111111",
+          "action": "correct",
+          "previous_category_id": "uncategorized",
+          "category_id": "groceries",
+          "revision": "33333333-3333-4333-8333-333333333333"
+        }
+      }
+    },
+    "peer_suggestion": {
+      "method": "GET",
+      "path": "/v1/transactions/22222222-2222-4222-8222-222222222222/category-review",
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "22222222-2222-4222-8222-222222222222",
+          "category_id": "uncategorized",
+          "revision": null,
+          "undo_decision_id": null,
+          "suggestion": {
+            "category_id": "groceries",
+            "rule_version": "33333333-3333-4333-8333-333333333333",
+            "reason": "confirmed_merchant_correction"
+          }
+        }
+      }
+    },
+    "stale_revision": {
+      "method": "PUT",
+      "path": "/v1/category-decisions/55555555-5555-4555-8555-555555555555",
+      "request": {
+        "action": "correct",
+        "transaction_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": null,
+        "category_id": "dining",
+        "learn": true
+      },
+      "response": {
+        "status": 409,
+        "body": {
+          "error": "category_revision_conflict",
+          "current_revision": "33333333-3333-4333-8333-333333333333"
+        }
+      }
+    },
+    "undo": {
+      "method": "PUT",
+      "path": "/v1/category-decisions/44444444-4444-4444-8444-444444444444",
+      "request": {
+        "action": "undo",
+        "transaction_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": "33333333-3333-4333-8333-333333333333",
+        "undo_decision_id": "33333333-3333-4333-8333-333333333333"
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "decision_id": "44444444-4444-4444-8444-444444444444",
+          "transaction_id": "11111111-1111-4111-8111-111111111111",
+          "action": "undo",
+          "previous_category_id": "groceries",
+          "category_id": "uncategorized",
+          "revision": "44444444-4444-4444-8444-444444444444"
+        }
+      }
+    },
+    "replay_correction": {
+      "method": "PUT",
+      "path": "/v1/category-decisions/33333333-3333-4333-8333-333333333333",
+      "request": {
+        "action": "correct",
+        "transaction_id": "11111111-1111-4111-8111-111111111111",
+        "expected_revision": null,
+        "category_id": "groceries",
+        "learn": true
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "decision_id": "33333333-3333-4333-8333-333333333333",
+          "transaction_id": "11111111-1111-4111-8111-111111111111",
+          "action": "correct",
+          "previous_category_id": "uncategorized",
+          "category_id": "groceries",
+          "revision": "33333333-3333-4333-8333-333333333333"
+        }
+      }
+    },
+    "peer_after_undo": {
+      "method": "GET",
+      "path": "/v1/transactions/22222222-2222-4222-8222-222222222222/category-review",
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "22222222-2222-4222-8222-222222222222",
+          "category_id": "uncategorized",
+          "revision": null,
+          "undo_decision_id": null,
+          "suggestion": null
+        }
+      }
+    }
+  }
+}
