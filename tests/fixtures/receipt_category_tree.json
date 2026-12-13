@@ -1,0 +1,95 @@
+{
+  "approval_and_rename": {
+    "initial_gap": {"status": "category_gap", "suggestion": null, "proposed_label": "Chocolate"},
+    "steps": [
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000011",
+        "request": {"approved": false, "action": "create", "node_id": "10000000-0000-4000-8000-000000000003", "expected_revision": null, "parent_id": null, "legacy_category_id": "groceries", "label": "Chocolate"},
+        "status": 400
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000012",
+        "request": {"approved": true, "action": "create", "node_id": "10000000-0000-4000-8000-000000000001", "expected_revision": null, "parent_id": null, "legacy_category_id": "groceries", "label": "Food"},
+        "status": 201
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000013",
+        "request": {"approved": true, "action": "create", "node_id": "10000000-0000-4000-8000-000000000002", "expected_revision": null, "parent_id": "10000000-0000-4000-8000-000000000001", "label": "Snacks"},
+        "status": 201
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000014",
+        "request": {"approved": true, "action": "create", "node_id": "10000000-0000-4000-8000-000000000003", "expected_revision": null, "parent_id": "10000000-0000-4000-8000-000000000002", "label": "Chocolate"},
+        "status": 201
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000015",
+        "request": {"approved": true, "action": "rename", "node_id": "10000000-0000-4000-8000-000000000002", "expected_revision": "10000000-0000-4000-8000-000000000013", "label": "Treats"},
+        "status": 201
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000015",
+        "request": {"approved": true, "action": "rename", "node_id": "10000000-0000-4000-8000-000000000002", "expected_revision": "10000000-0000-4000-8000-000000000013", "label": "Treats"},
+        "status": 200
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000015",
+        "request": {"approved": true, "action": "rename", "node_id": "10000000-0000-4000-8000-000000000002", "expected_revision": "10000000-0000-4000-8000-000000000013", "label": "Sweets"},
+        "status": 409
+      },
+      {
+        "decision_id": "10000000-0000-4000-8000-000000000016",
+        "request": {"approved": true, "action": "rename", "node_id": "10000000-0000-4000-8000-000000000002", "expected_revision": "10000000-0000-4000-8000-000000000013", "label": "Sweets"},
+        "status": 409
+      }
+    ],
+    "expected_before": ["Food", "Snacks", "Chocolate"],
+    "expected_after": ["Food", "Treats", "Chocolate"],
+    "stable_leaf_id": "10000000-0000-4000-8000-000000000003",
+    "expected_transaction_writes": 0,
+    "expected_learned_rule_writes": 0
+  },
+  "rollup": {
+    "expenses": [
+      {"currency": "EGP", "amount_minor": 1000, "category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000003"},
+      {"currency": "EGP", "amount_minor": 1800, "category_id": "other", "allocations": [
+        {"amount_minor": 500, "category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000003"},
+        {"amount_minor": 300, "category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000002"},
+        {"amount_minor": 1000, "category_id": "shopping"}
+      ]},
+      {"currency": "USD", "amount_minor": 700, "category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000003"},
+      {"currency": "EUR", "amount_minor": 500, "category_id": "groceries"}
+    ],
+    "expected_currency_totals": {"EGP": 2800, "USD": 700, "EUR": 500},
+    "expected_legacy": {"EGP": {"groceries": 1800, "shopping": 1000}, "USD": {"groceries": 700}, "EUR": {"groceries": 500}},
+    "expected_custom_rollups": {
+      "EGP": {"Food": 1800, "Food / Treats": 1800, "Food / Treats / Chocolate": 1500},
+      "USD": {"Food": 700, "Food / Treats": 700, "Food / Treats / Chocolate": 700}
+    },
+    "single_legacy_bucket_split": {
+      "currency": "EGP",
+      "allocations": [
+        {"amount_minor": 400, "category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000002"},
+        {"amount_minor": 600, "category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000003"}
+      ],
+      "legacy_summary": {"groceries": 1000},
+      "legacy_split_read": {"status": 409, "error": "receipt_split_requires_category_tree"}
+    }
+  },
+  "review_and_legacy_sync": {
+    "custom_assignment": {"category_id": "groceries", "category_node_id": "10000000-0000-4000-8000-000000000003"},
+    "legacy_view": {"category_id": "groceries"},
+    "legacy_same_bucket": {"action": "correct", "category_id": "groceries", "outcome": "no_op_preserve_node"},
+    "legacy_different_bucket": {"action": "correct", "category_id": "shopping", "outcome": "clear_node"},
+    "legacy_undo": {"action": "undo", "outcome": "restore_prior_node"},
+    "remembered_after_rename": {"category_node_id": "10000000-0000-4000-8000-000000000003", "path": ["Food", "Treats", "Chocolate"], "rule_version": "10000000-0000-4000-8000-000000000021"},
+    "archived_leaf": {"historical_path": ["Food", "Treats", "Chocolate"], "allow_new_assignment": false, "suggestion": "use_builtin_category_fallback"}
+  },
+  "archive_and_restore": {
+    "legacy_bundle": {"type": "talker.ledger.archive.v1", "add_category_fields": false, "preserves_tree": false},
+    "legacy_export": {"category_id": "groceries", "includes_owner_labels": false},
+    "restore_pre_feature_snapshot": {"start_ledger_schema": 10, "custom_node_count_after_migration": 0, "preserve_legacy_category_ids": true},
+    "restore_full_snapshot": {"category_node_id": "10000000-0000-4000-8000-000000000003", "path": ["Food", "Treats", "Chocolate"], "preserve_category_decisions": true},
+    "missing_ancestor": {"publish_restore": false}
+  }
+}

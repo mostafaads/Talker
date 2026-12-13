@@ -1,0 +1,116 @@
+{
+  "schema": "talker.card_posting_intake.examples.v1",
+  "binding": {
+    "source_id": "43000000-0000-4000-8000-000000000002",
+    "account_id": "43000000-0000-4000-8000-000000000001",
+    "provider": "nbe",
+    "channel": "sms"
+  },
+  "authorization": {
+    "method": "PUT",
+    "path": "/v2/card-posting-evidence/42000000-0000-4000-8000-000000000003",
+    "request": {
+      "schema_version": 2,
+      "source_id": "43000000-0000-4000-8000-000000000002",
+      "account_id": "43000000-0000-4000-8000-000000000001",
+      "provider": "nbe",
+      "channel": "sms",
+      "debit_id": "42000000-0000-4000-8000-000000000002",
+      "stage": "authorized",
+      "currency": "EGP",
+      "amount_minor": 49800,
+      "merchant": "Synthetic Stream",
+      "occurred_at": "2026-12-05T22:30:00Z",
+      "posted_on": null,
+      "reference": null,
+      "fee": null
+    },
+    "response": {
+      "status": 201,
+      "body": {"evidence_id": "42000000-0000-4000-8000-000000000003",
+        "debit_id": "42000000-0000-4000-8000-000000000002", "stage": "authorized", "status": "received"}
+    }
+  },
+  "posting": {
+    "method": "PUT",
+    "path": "/v2/card-posting-evidence/42000000-0000-4000-8000-000000000001",
+    "request": {
+      "schema_version": 2,
+      "source_id": "43000000-0000-4000-8000-000000000002",
+      "account_id": "43000000-0000-4000-8000-000000000001",
+      "provider": "nbe",
+      "channel": "sms",
+      "debit_id": "42000000-0000-4000-8000-000000000002",
+      "stage": "posted",
+      "currency": "EGP",
+      "amount_minor": 50000,
+      "merchant": "Synthetic Stream",
+      "occurred_at": "2026-12-05T22:30:00Z",
+      "posted_on": "2026-12-07",
+      "reference": {"namespace": "synthetic-stream-issuer", "token": "synthetic-equality-token-1"},
+      "fee": null
+    },
+    "response": {
+      "status": 201,
+      "body": {"evidence_id": "42000000-0000-4000-8000-000000000001",
+        "debit_id": "42000000-0000-4000-8000-000000000002", "stage": "posted", "status": "received"}
+    }
+  },
+  "review": {
+    "method": "GET",
+    "path": "/v2/card-postings/42000000-0000-4000-8000-000000000002",
+    "response": {
+      "status": 200,
+      "body": {
+        "debit_id": "42000000-0000-4000-8000-000000000002",
+        "status": "ready_for_review",
+        "revision": "42000000-0000-4000-8000-000000000001",
+        "authorization_evidence_ids": ["42000000-0000-4000-8000-000000000003"],
+        "posted_evidence_ids": ["42000000-0000-4000-8000-000000000001"],
+        "duplicate_debit_ids": [],
+        "transaction_id": null
+      }
+    }
+  },
+  "confirm": {
+    "method": "PUT",
+    "path": "/v2/card-posting-decisions/44000000-0000-4000-8000-000000000010",
+    "request": {
+      "approved": true,
+      "action": "confirm_existing",
+      "debit_id": "42000000-0000-4000-8000-000000000002",
+      "posted_evidence_id": "42000000-0000-4000-8000-000000000001",
+      "transaction_id": "45000000-0000-4000-8000-000000000001",
+      "expected_revision": "42000000-0000-4000-8000-000000000001"
+    },
+    "response": {
+      "status": 201,
+      "body": {"decision_id": "44000000-0000-4000-8000-000000000010",
+        "revision": "44000000-0000-4000-8000-000000000010", "status": "confirmed",
+        "debit_id": "42000000-0000-4000-8000-000000000002",
+        "posted_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "transaction_id": "45000000-0000-4000-8000-000000000001"}
+    }
+  },
+  "cases": [
+    {"case": "posting_arrives_first", "order": ["posting", "authorization", "confirm"],
+      "confirmed_postings": 1, "new_expenses": 0},
+    {"case": "late_authorization_preserves_confirmation", "order": ["posting", "confirm", "authorization"],
+      "confirmed_postings": 1, "new_expenses": 0, "changes_confirmed_posting": false},
+    {"case": "authorization_only", "order": ["authorization"], "confirmed_postings": 0, "new_expenses": 0},
+    {"case": "replay_intake", "status": 200, "same_as": "posting.response.body"},
+    {"case": "replay_confirmation", "status": 200, "same_as": "confirm.response.body"},
+    {"case": "changed_amount_same_evidence_id", "replace": {"amount_minor": 51200},
+      "status": 409, "error": "card_posting_evidence_conflict"},
+    {"case": "wrong_owner_account", "replace": {"account_id": "43000000-0000-4000-8000-000000000009"},
+      "status": 403, "error": "bank_source_not_allowed"},
+    {"case": "unresolved_equal_merchant_amount_date", "alternative_debit_id": "42000000-0000-4000-8000-000000000009",
+      "automatic_merge": false, "confirmation_status": 409, "new_expenses": 0},
+    {"case": "indistinguishable_existing_expenses", "confirmation_status": 409,
+      "error": "card_posting_expense_ambiguous", "new_expenses": 0},
+    {"case": "separately_posted_fee", "replace": {
+        "fee": {"currency": "EGP", "amount_minor": 1000, "treatment": "separate_posting",
+          "fee_evidence_id": "42000000-0000-4000-8000-000000000008"}},
+      "principal_minor": 50000, "automatic_fee_rows": 0}
+  ]
+}
