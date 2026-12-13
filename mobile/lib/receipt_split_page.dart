@@ -215,6 +215,10 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
       if (_saved == null) rethrow;
     }
     if (_pending != null) await _clear(pending);
+    if (pending.version == 2 && (_version != 2 || _treeUnavailable)) {
+      _version = 2;
+      await _refreshCategories();
+    }
   }
 
   String _amount(int minor) => displayAmount(widget.expense.currency, minor);
