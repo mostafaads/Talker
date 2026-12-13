@@ -141,6 +141,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-integration`. Publish the combined service, run the complete desktop suite and smoke-test the synthetic flow over HTTPS with both sidecars.
 - [ ] **Primary laptop** · Follow the [combined verification runbook](DESKTOP_INTEGRATION.md) for the joint S9 HTTPS verification. Record receipt replay, Wi-Fi to mobile-data resume, and each export format separately.
+- [x] **Primary laptop** · Verified the missing physical S9 photo backup restart path over USB HTTPS. Resume kept the transfer ID and committed byte offset, verified one identical backup, and retained the private original. [Results](PROGRESS.md#2026-12-14--galaxy-s9-receipt-backup-resume-after-restart)
 
 ## Synthetic bank alert review handoff
 

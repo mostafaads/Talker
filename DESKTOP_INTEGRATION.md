@@ -47,6 +47,8 @@ The desktop loopback HTTPS result and the S9 HTTPS result are separate acceptanc
 
 The physical [export chooser results](PROGRESS.md#2026-12-13--galaxy-s9-json-and-excel-ledger-exports) cover CSV on the earlier Android draft and JSON and XLSX using the current isolated HTTPS pair. The Wi-Fi to mobile-data transition is tracked separately.
 
+The physical [receipt backup restart result](PROGRESS.md#2026-12-14--galaxy-s9-receipt-backup-resume-after-restart) covers forced shutdown between the committed chunk and explicit Resume over USB HTTPS. It used a loopback-only allowance in the isolated APK because the S9 had no eligible Wi-Fi connection.
+
 ## Verify the bank backend upgrade
 
 Install the same Python dependencies and locate the temporary loopback certificate and key from the synthetic setup. Run this command from the combined bank branch when the baseline commit is present in Git.
