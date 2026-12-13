@@ -381,15 +381,16 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     final token = _token.text.trim();
     final transaction = entry.transactionId;
     if (endpoint == null || transaction == null) return;
+    final api = CrossCurrencyEvidenceApi(endpoint, token, debug: kDebugMode);
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => CrossCurrencyEvidencePage(
           merchant: entry.merchant,
-          load: () async => CrossCurrencyEvidenceApi(
-            endpoint,
-            token,
-            debug: kDebugMode,
-          ).read(transaction),
+          charge: displayAmount(entry.currency, entry.amountMinor),
+          transaction: transaction,
+          origin: endpoint.origin,
+          load: () => api.detail(transaction),
+          approve: api.approve,
         ),
       ),
     );

@@ -6,6 +6,22 @@ import 'sync.dart' show desktopEndpoint;
 
 typedef EvidenceAmount = ({String currency, int minor, int exponent});
 typedef CardFee = ({EvidenceAmount amount, bool included});
+typedef MatchReceipt = ({
+  EvidenceAmount amount,
+  String? merchant,
+  DateTime? date,
+});
+typedef ReceiptMatch = ({
+  String receipt,
+  String debit,
+  String reason,
+  MatchReceipt? details,
+});
+typedef CrossCurrencyDetail = ({
+  CardRateObservation? observation,
+  String? revision,
+  List<ReceiptMatch> candidates,
+});
 
 String _units(BigInt minor, int exponent) {
   final digits = minor.toString().padLeft(exponent + 1, '0');
@@ -167,8 +183,9 @@ class CardRateObservation {
 }
 
 class CrossCurrencyReadError implements Exception {
-  const CrossCurrencyReadError(this.status);
+  const CrossCurrencyReadError(this.status, [this.code]);
   final int status;
+  final String? code;
 }
 
 class CrossCurrencyEvidenceApi {
@@ -182,23 +199,129 @@ class CrossCurrencyEvidenceApi {
   final Uri endpoint;
   final String token;
 
-  Future<CardRateObservation?> read(String transaction) async {
+  Future<CardRateObservation?> read(String transaction) async =>
+      (await _read(transaction))['observation'];
+
+  Future<CrossCurrencyDetail> detail(String transaction) async {
+    final payload = await _read(transaction);
+    final observation = payload['observation'] as CardRateObservation?;
+    final revision = payload['revision'];
+    final status = payload['status'];
+    final candidates = payload['candidates'];
+    const invalid = FormatException('Invalid receipt match details');
+    if (candidates is! List ||
+        (revision != null &&
+            (revision is! String || !ledgerUuid.hasMatch(revision))) ||
+        (observation != null
+            ? status != 'linked' || revision == null || candidates.isNotEmpty
+            : revision != null ||
+                  status != (candidates.isEmpty ? 'unmatched' : 'review'))) {
+      throw invalid;
+    }
+    final parsed = <ReceiptMatch>[];
+    final seen = <(String, String)>{};
+    for (final candidate in candidates) {
+      if (candidate is! Map) throw invalid;
+      final receipt = candidate['receipt_evidence_id'];
+      final debit = candidate['debit_evidence_id'];
+      final reason = candidate['reason'];
+      if (receipt is! String ||
+          !ledgerUuid.hasMatch(receipt) ||
+          debit is! String ||
+          !ledgerUuid.hasMatch(debit) ||
+          (reason != 'strong_reference' && reason != 'owner_review') ||
+          !seen.add((receipt, debit))) {
+        throw invalid;
+      }
+      MatchReceipt? details;
+      if (candidate['receipt'] case final summary?) {
+        if (summary is! Map) throw invalid;
+        final merchant = summary['merchant'];
+        final date = summary['invoice_date'];
+        if (merchant != null &&
+            (merchant is! String ||
+                merchant.trim().isEmpty ||
+                merchant.runes.length > 120)) {
+          throw invalid;
+        }
+        details = (
+          amount: CardRateObservation._readAmount(
+            summary['currency'],
+            summary['total_minor'],
+            summary['minor_unit_exponent'],
+          ),
+          merchant: merchant as String?,
+          date: date == null ? null : CardRateObservation._date(date),
+        );
+      }
+      parsed.add((
+        receipt: receipt,
+        debit: debit,
+        reason: reason as String,
+        details: details,
+      ));
+    }
+    return (
+      observation: observation,
+      revision: revision as String?,
+      candidates: List<ReceiptMatch>.unmodifiable(parsed),
+    );
+  }
+
+  Future<CardRateObservation> approve(String decision, String payload) async {
+    if (!ledgerUuid.hasMatch(decision)) {
+      throw const FormatException('Invalid decision ID');
+    }
+    final submitted = jsonDecode(payload) as Map;
+    final reply = await _exchange(
+      'PUT',
+      '/v2/cross-currency-link-decisions/$decision',
+      payload,
+    );
+    if (reply['decision_id'] != decision ||
+        reply['revision'] != decision ||
+        reply['transaction_id'] != submitted['transaction_id'] ||
+        reply['receipt_evidence_id'] != submitted['receipt_evidence_id'] ||
+        reply['debit_evidence_id'] != submitted['debit_evidence_id']) {
+      throw const FormatException('Invalid receipt approval acknowledgement');
+    }
+    return CardRateObservation.fromResponse(reply['observation']);
+  }
+
+  Future<Map> _read(String transaction) async {
     if (!ledgerUuid.hasMatch(transaction)) {
       throw const FormatException('Invalid transaction ID');
     }
+    final payload = await _exchange(
+      'GET',
+      '/v2/transactions/$transaction/cross-currency-evidence',
+    );
+    if (payload['transaction_id'] != transaction ||
+        !payload.containsKey('observation')) {
+      throw const FormatException('Invalid cross-currency evidence response');
+    }
+    final observation = payload['observation'];
+    return {
+      ...payload,
+      'observation': observation == null
+          ? null
+          : CardRateObservation.fromResponse(observation),
+    };
+  }
+
+  Future<Map> _exchange(String method, String route, [String? body]) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
-    Future<CardRateObservation?> exchange() async {
-      final request = await client.getUrl(
-        endpoint.resolve(
-          '/v2/transactions/$transaction/cross-currency-evidence',
-        ),
-      );
+    Future<Map> exchange() async {
+      final request = await client.openUrl(method, endpoint.resolve(route));
       request.followRedirects = false;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      final response = await request.close();
-      if (response.statusCode != 200) {
-        throw CrossCurrencyReadError(response.statusCode);
+      if (body != null) {
+        final encoded = utf8.encode(body);
+        request.headers.contentType = ContentType.json;
+        request.contentLength = encoded.length;
+        request.add(encoded);
       }
+      final response = await request.close();
       final data = <int>[];
       await for (final chunk in response) {
         if (data.length + chunk.length > 512 * 1024) {
@@ -208,16 +331,24 @@ class CrossCurrencyEvidenceApi {
         }
         data.addAll(chunk);
       }
-      final payload = jsonDecode(utf8.decode(data));
-      if (payload is! Map ||
-          payload['transaction_id'] != transaction ||
-          !payload.containsKey('observation')) {
-        throw const FormatException('Invalid cross-currency evidence response');
+      final status = response.statusCode;
+      if (status != 200 && !(method == 'PUT' && status == 201)) {
+        String? code;
+        try {
+          final error = jsonDecode(utf8.decode(data));
+          if (error is Map && error['error'] is String) {
+            code = error['error'] as String;
+          }
+        } on FormatException {
+          // An older desktop can return an empty or non-JSON 404.
+        }
+        throw CrossCurrencyReadError(status, code);
       }
-      final observation = payload['observation'];
-      return observation == null
-          ? null
-          : CardRateObservation.fromResponse(observation);
+      final payload = jsonDecode(utf8.decode(data));
+      if (payload is! Map) {
+        throw const FormatException('Invalid receipt response');
+      }
+      return payload;
     }
 
     try {

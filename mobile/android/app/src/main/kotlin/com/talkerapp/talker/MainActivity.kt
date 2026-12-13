@@ -759,7 +759,9 @@ class MainActivity : FlutterActivity() {
                         "categoryPending", "categoryStage", "categoryClear" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val transaction = checkNotNull(call.argument<String>("transactionId"))
-                            val key = "$origin|$transaction"
+                            val key = if (call.argument<Boolean>("receiptMatch") == true) {
+                                "receipt-match|$origin|$transaction"
+                            } else "$origin|$transaction"
                             val saved = categoryPreferences.getString(key, null)
                             when (call.method) {
                                 "categoryPending" -> saved

@@ -12,7 +12,8 @@
 - [x] **Second desktop** (@mostafaads) · Published the verified Windows candidate and Android spending fixtures in [draft #134](https://github.com/mostafaads/Talker/pull/134).
 - [x] **Second desktop** (@mostafaads) · Combined the tested Android expense and Windows categories stack in [draft #136](https://github.com/mostafaads/Talker/pull/136).
 - [x] **Second desktop** (@mostafaads) · Published the cross-currency matching contract and synthetic cases in [draft #139](https://github.com/mostafaads/Talker/pull/139).
-- [ ] **Second desktop** (@mostafaads) · [Implement confirmed-debit matching and observed rate storage](https://github.com/mostafaads/Talker/issues/140). Publish the exact v2 read and approval fixtures.
+- [x] **Second desktop** (@mostafaads) · Published confirmed-debit matching and observed rate storage with exact wire fixtures in [draft #142](https://github.com/mostafaads/Talker/pull/142).
+- [ ] **Second desktop** (@mostafaads) · [Include reviewable receipt details in match candidates](https://github.com/mostafaads/Talker/issues/143), with repeat-subscription fixtures.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. [Remember item categories and support Undo](https://github.com/mostafaads/Talker/issues/102) with the [desktop wire contract](RECEIPT_ITEM_LEARNING.md) and Windows loopback tests.
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-receipt-item-learning`. Verify the selected Windows backend and [publish the synthetic Android receipt smoke command](https://github.com/mostafaads/Talker/pull/103#issuecomment-7383663539).
 - [x] **Second desktop** (@mostafaads) · `codex/windows-bank-enrollment-socket-fix`. Reproduce and fix the intermittent Windows abort when a rejected bank-enrollment PUT closes with unread request bytes.
@@ -43,7 +44,8 @@
 - [x] **Primary laptop** (@mostafaads) · `codex/mobile-custom-expense-assignments`. Connect Android cash entry, category correction, Undo and ledger sync to desktop draft #129. Verify queued custom expenses and the exact paired expense API.
 - [x] **Primary laptop** (@mostafaads) · `codex/mobile-custom-spending-totals`. Connect the Android Spending screen to draft #131 and verify period requests, split rollups, category paths and currency separation.
 - [x] **Primary laptop** (@mostafaads) · `codex/mobile-cross-currency-evidence`. Add Android transaction details for the receipt amount, posted charge, observed rate, and dates, using the [published fixture](https://github.com/mostafaads/Talker/pull/139).
-- [ ] **Primary laptop** (@mostafaads) · Pair the Android detail with the runtime in [issue #140](https://github.com/mostafaads/Talker/issues/140), then wire candidate selection and explicit approval into review against the verified contract.
+- [x] **Primary laptop** (@mostafaads) · `codex/mobile-cross-currency-approval`. Paired Android's read and approval client with Windows #142. Added candidate selection and explicit approval with exact local retry.
+- [ ] **Primary laptop** (@mostafaads) · Verify the Android approval screen on an isolated device once the desktop provides the human-readable candidates in [issue #143](https://github.com/mostafaads/Talker/issues/143).
 - [ ] **Primary laptop**: [Build private receipt capture sessions](https://github.com/mostafaads/Talker/issues/89). Follow the Android capture acceptance checks.
 - [x] Save regular camera captures in a private session folder, preserve their order, and show an active or stopped indicator in Review.
 - [x] Label wide and close views, exclude and restore photos, and split a second receipt within the local session review.

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker/cross_currency_evidence.dart';
 import 'package:talker/cross_currency_evidence_page.dart';
+import 'package:talker/sync.dart' show AndroidOutbox;
 
 const transaction = '45000000-0000-4000-8000-000000000001';
 const token = 'synthetic-card-rate-token-aaaaaaaaaaaa';
@@ -27,6 +28,90 @@ const observation = <String, Object?>{
 class _LoopbackHttp extends HttpOverrides {}
 
 void main() {
+  testWidgets(
+    'requires a reviewable selection and retries an approval with the same payload',
+    (tester) async {
+      const ReceiptMatch candidate = (
+        receipt: transaction,
+        debit: transaction,
+        reason: 'owner_review',
+        details: (
+          amount: (currency: 'USD', minor: 1000, exponent: 2),
+          merchant: 'Reviewable receipt',
+          date: null,
+        ),
+      );
+      const ReceiptMatch older = (
+        receipt: transaction,
+        debit: transaction,
+        reason: 'owner_review',
+        details: null,
+      );
+      var stages = 0;
+      String? staged;
+      final attempts = <(String, String)>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(AndroidOutbox.channel, (call) async {
+        expect(call.arguments['receiptMatch'], true);
+        switch (call.method) {
+          case 'categoryPending':
+            return staged;
+          case 'categoryStage':
+            stages++;
+            return staged = jsonEncode({
+              'id': transaction,
+              'payload': call.arguments['payload'],
+            });
+          case 'categoryClear':
+            staged = null;
+            return null;
+        }
+        throw StateError('Unexpected call');
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(AndroidOutbox.channel, null),
+      );
+      Future<void> show(List<ReceiptMatch> candidates) => tester.pumpWidget(
+        MaterialApp(
+          home: CrossCurrencyEvidencePage(
+            key: ValueKey(candidates),
+            merchant: 'Synthetic Stream',
+            transaction: transaction,
+            origin: 'https://example.test',
+            load: () async =>
+                (observation: null, revision: null, candidates: candidates),
+            approve: (id, body) async {
+              attempts.add((id, body));
+              if (attempts.length == 1) throw const CrossCurrencyReadError(503);
+              return CardRateObservation.fromResponse(observation);
+            },
+          ),
+        ),
+      );
+      await show([older, candidate]);
+      await tester.pumpAndSettle();
+      expect(find.text('Approve receipt link'), findsNothing);
+      await show([candidate]);
+      await tester.pumpAndSettle();
+      final approval = find.widgetWithText(
+        FilledButton,
+        'Approve receipt link',
+      );
+      expect(tester.widget<FilledButton>(approval).onPressed, isNull);
+      await tester.tap(find.text('Reviewable receipt'));
+      await tester.pumpAndSettle();
+      await tester.tap(approval);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry saved approval'));
+      await tester.pumpAndSettle();
+      expect(stages, 1);
+      expect(attempts[0], attempts[1]);
+      expect(staged, isNull);
+      expect(find.text('50 EGP per USD'), findsOneWidget);
+    },
+  );
+
   test('validates exact amount ratios, exponents, fees and Cairo day', () {
     final matched = CardRateObservation.fromResponse(observation);
     expect(formatEvidenceAmount(matched.receipt), 'USD 10.00');
@@ -138,7 +223,11 @@ void main() {
         MaterialApp(
           home: CrossCurrencyEvidencePage(
             merchant: 'Synthetic Stream',
-            load: () async => CardRateObservation.fromResponse(observation),
+            load: () async => (
+              observation: CardRateObservation.fromResponse(observation),
+              revision: transaction,
+              candidates: const <ReceiptMatch>[],
+            ),
           ),
         ),
       );
