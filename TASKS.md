@@ -135,7 +135,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-ledger-exports`. Publish the shared [ledger export schema](LEDGER_EXPORT.md) and synthetic output.
 - [x] **Second desktop** (@mostafaads) · Implement authenticated exports and read back all three formats.
-- [ ] **Primary laptop** · Use the [authenticated ledger export handoff](https://github.com/mostafaads/Talker/pull/21) for the Android range, format and explicit save or share workflow.
+- [x] **Primary laptop** · Verified the [authenticated ledger export handoff](https://github.com/mostafaads/Talker/pull/21) on the Galaxy S9. Combined the earlier CSV evidence with selected Cairo dates, JSON and XLSX saves, and cancellation cleanup. [Results](PROGRESS.md#2026-12-13--galaxy-s9-json-and-excel-ledger-exports)
 
 ## Combined desktop verification handoff
 

@@ -45,6 +45,8 @@ The primary laptop coordinates the physical phone and the owner-approved test HT
 
 The desktop loopback HTTPS result and the S9 HTTPS result are separate acceptance checks. Record the phone result after running the steps on the device.
 
+The physical [export chooser results](PROGRESS.md#2026-12-13--galaxy-s9-json-and-excel-ledger-exports) cover CSV on the earlier Android draft and JSON and XLSX using the current isolated HTTPS pair. The Wi-Fi to mobile-data transition is tracked separately.
+
 ## Verify the bank backend upgrade
 
 Install the same Python dependencies and locate the temporary loopback certificate and key from the synthetic setup. Run this command from the combined bank branch when the baseline commit is present in Git.
