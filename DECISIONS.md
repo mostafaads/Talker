@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-13 · Final card posting intake proposal
+
+- Keep authorization and final posting evidence in one logical debit lifecycle when a verified source supplies a stable identity. Confirm final posting against the existing settlement expense in one ledger write, with separate review for unresolved duplicates.
+
 ## 2026-12-13 · Receipt comparison details
 
 - Add an optional display object from the canonical approved receipt. Preserve candidate IDs, debit provenance and review reason so older Android clients can still read the response.

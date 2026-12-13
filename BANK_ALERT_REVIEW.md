@@ -27,3 +27,5 @@ Neither submission nor review creates or changes transactions. A confirmed purch
 Malformed input returns `400 invalid_bank_alert` or `400 invalid_bank_decision`. A valid candidate that does not match its configured source binding returns `403 bank_source_not_allowed`. Missing evidence returns `404 bank_alert_not_found`. A nonexistent or inconsistent link target returns `409 bank_match_not_confirmed`. A non-purchase cannot be linked through this endpoint and returns `409 bank_reconciliation_required`.
 
 [Wire fixtures](tests/fixtures/bank_alert_review.json) include synthetic configurations and request/response pairs for submission, replay, source rejection, match suggestion and explicit linkage. The [synthetic bank parser fixtures](tests/fixtures/synthetic_bank_alerts.json) are for local normalization.
+
+The proposed [v2 final card posting intake](CARD_POSTING_INTAKE.md) covers authorization and final evidence, verified account binding and explicit confirmation against an existing expense.

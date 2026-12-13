@@ -597,3 +597,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Issue #143 adds optional receipt comparison details to the v2 candidates from `666a3dd`. The paired fixture includes exact review responses, distinct subscription totals, null labels, and canonical IDs without display details when only an alias has been approved.
 - All five cross-currency loopback tests passed. They verify the field allowlist, canonical display casing despite an approved alias, preserved ambiguity, the existing approval response, exact replay, and restore.
+
+## 2026-12-13 · Final card posting intake proposal
+
+- Issue #146 defines v2 intake and confirmation for verified sources, including one debit identity, authorization and final posting, exact replay, duplicate review and separate fees.
+- Cross-checked the [synthetic exchanges](tests/fixtures/card_posting_intake.json) against the existing cross-currency example for identity, original amount, Cairo date, posting date and the canonical transaction. The contract prepares a separate implementation task.
