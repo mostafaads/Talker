@@ -115,7 +115,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 ## Desktop cash-flow handoff
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-cashflow-assets`. Serve the authenticated v2 feed and reusable income sources. Desktop loopback tests verified expense-only v1, independent checkpoint reset, and the published EGP and USD totals.
-- [ ] **Primary laptop** · Integrate the Android reader and income-source queue against the live desktop routes, then verify restart and resumed paging on the S9.
+- [x] **Primary laptop** · Verified the Android income-source queue and resumed paging on the Galaxy S9 against the authenticated Windows service using disposable synthetic data. The offline entry and new source survived restart, synced once, and the statement resumed from the saved 100-row checkpoint. [Android draft #149](https://github.com/mostafaads/Talker/pull/149)
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-cashflow-assets`. Serve asset metadata and immutable valuation snapshots with replay, revision checks and paged history. The live desktop routes are ready for the Android Safety net integration.
 
 ## Desktop category correction handoff
