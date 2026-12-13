@@ -185,3 +185,8 @@
 ## Final card posting review
 
 - The initial Android posting flow uses only the synthetic fixture in a debug build on loopback. An authorization cannot confirm a debit. A final posting attaches to one existing confirmed expense after explicit review. Save its decision separately from category and receipt approvals so retry uses the same request. Live bank capture and creation of a new expense are separate work.
+
+## Android receipt split approval
+
+- Start a split from a synced receipt linked to a confirmed expense. Use the expense's currency and exact amount. Android's first editor uses the built-in categories supported by the v1 split contract. Require explicit approval only when the allocations balance. A missing split route shows an unavailable message.
+- After the owner approves the allocation, replay the identical approved receipt candidate to obtain its canonical evidence ID. This supports receipts saved before the editor and receipts with an existing canonical alias. Stage the split decision and complete request separately from other approvals before sending. Reopen through the authenticated split lookup, which also resolves a saved decision when its acknowledgement was lost.
