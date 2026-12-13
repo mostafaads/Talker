@@ -1,0 +1,41 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/receipt_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:background="@drawable/receipt_widget_background">
+
+    <TextView
+        android:id="@+id/receipt_widget_open"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:drawableTop="@drawable/receipt_widget_app"
+        android:paddingTop="4dp"
+        android:singleLine="true"
+        android:text="@string/receipt_widget_open"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp"
+        android:contentDescription="@string/receipt_widget_open_description" />
+
+    <TextView
+        android:layout_width="1dp"
+        android:layout_height="24dp"
+        android:background="#55FFFFFF" />
+
+    <TextView
+        android:id="@+id/receipt_widget_camera"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:drawableTop="@drawable/receipt_widget_camera"
+        android:paddingTop="4dp"
+        android:singleLine="true"
+        android:text="@string/receipt_widget_camera"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp"
+        android:contentDescription="@string/receipt_widget_camera_description" />
+</LinearLayout>
