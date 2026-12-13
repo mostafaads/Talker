@@ -8,6 +8,14 @@ import 'sync.dart' show desktopEndpoint;
 typedef BankAlertState = ({String status, List<String> matches});
 
 typedef BankEnrollment = ({String status, String? sourceId, String? accountId});
+typedef CardPostingReview = ({
+  String status,
+  String? revision,
+  String? transaction,
+  List<String> authorizations,
+  List<String> postings,
+  List<String> duplicates,
+});
 
 class BankAlertError implements Exception {
   const BankAlertError(this.message, {this.reviewAgain = false});
@@ -24,6 +32,71 @@ class BankAlertApi {
   }
   final Uri endpoint;
   final String token;
+
+  Future<void> submitCardEvidence(String id, Map<String, Object?> body) async {
+    if (!_isUuid(id)) throw const FormatException('Invalid card evidence ID');
+    final reply = await _request('PUT', '/v2/card-posting-evidence/$id', body);
+    if (reply['evidence_id'] != id ||
+        reply['debit_id'] != body['debit_id'] ||
+        reply['stage'] != body['stage'] ||
+        reply['status'] != 'received') {
+      throw const FormatException('Invalid card evidence acknowledgement');
+    }
+  }
+
+  Future<CardPostingReview> loadCardPosting(String id) async {
+    if (!_isUuid(id)) throw const FormatException('Invalid debit ID');
+    final reply = await _request('GET', '/v2/card-postings/$id');
+    final status = reply['status'];
+    final revision = reply['revision'];
+    final transaction = reply['transaction_id'];
+    if (reply['debit_id'] != id ||
+        status is! String ||
+        status.isEmpty ||
+        (revision != null && !_isUuid(revision)) ||
+        (transaction != null && !_isUuid(transaction)) ||
+        (status == 'confirmed' && (revision == null || transaction == null)) ||
+        (status == 'ready_for_review' &&
+            (revision == null || transaction != null))) {
+      throw const FormatException('Invalid card posting review');
+    }
+    List<String> ids(String field) {
+      final list = reply[field];
+      if (list is! List ||
+          list.any((value) => !_isUuid(value)) ||
+          list.toSet().length != list.length) {
+        throw const FormatException('Invalid card posting evidence list');
+      }
+      return List<String>.unmodifiable(list.cast<String>());
+    }
+
+    final authorizations = ids('authorization_evidence_ids');
+    final postings = ids('posted_evidence_ids');
+    if (authorizations.any(postings.contains)) {
+      throw const FormatException('Conflicting evidence stages');
+    }
+    return (
+      status: status,
+      revision: revision as String?,
+      transaction: transaction as String?,
+      authorizations: authorizations,
+      postings: postings,
+      duplicates: ids('duplicate_debit_ids'),
+    );
+  }
+
+  Future<void> confirmCardPosting(String id, Map<String, Object?> body) async {
+    if (!_isUuid(id)) throw const FormatException('Invalid decision ID');
+    final reply = await _request('PUT', '/v2/card-posting-decisions/$id', body);
+    if (reply['decision_id'] != id ||
+        reply['revision'] != id ||
+        reply['status'] != 'confirmed' ||
+        reply['debit_id'] != body['debit_id'] ||
+        reply['posted_evidence_id'] != body['posted_evidence_id'] ||
+        reply['transaction_id'] != body['transaction_id']) {
+      throw const FormatException('Invalid card posting confirmation');
+    }
+  }
 
   Future<void> submit(String id, Map candidate) async {
     final reply = await _request('PUT', '/v1/bank-alerts/$id', candidate);
@@ -136,7 +209,13 @@ class BankAlertApi {
         }
         bytes.addAll(chunk);
       }
-      final record = jsonDecode(utf8.decode(bytes));
+      Object? record;
+      try {
+        record = jsonDecode(utf8.decode(bytes));
+      } on FormatException {
+        if (response.statusCode != 404) rethrow;
+        record = const <String, Object?>{};
+      }
       if (record is! Map) {
         throw const FormatException('Invalid bank alert reply');
       }
@@ -149,6 +228,14 @@ class BankAlertApi {
         ),
         (403, 'bank_source_not_allowed') => const BankAlertError(
           'This synthetic source is unavailable on the configured desktop.',
+        ),
+        (409, _) when path.startsWith('/v2/card-posting-decisions/') =>
+          const BankAlertError(
+            'The posting or expense changed. Reload and review it again.',
+            reviewAgain: true,
+          ),
+        (404, _) when path.startsWith('/v2/card-posting') => const BankAlertError(
+          'This card posting or its review route is unavailable on the desktop.',
         ),
         (
           409,

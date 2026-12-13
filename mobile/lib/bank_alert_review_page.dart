@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'bank_alert_api.dart';
+import 'card_posting_review_page.dart';
 import 'ledger.dart';
 import 'sync.dart' show AndroidOutbox;
 
@@ -436,7 +437,24 @@ class _BankAlertReviewPageState extends State<BankAlertReviewPage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Synthetic bank alerts')),
+        appBar: AppBar(
+          title: const Text('Synthetic bank alerts'),
+          actions: [
+            if (kDebugMode && widget.endpoint?.host == '127.0.0.1')
+              IconButton(
+                tooltip: 'Synthetic card posting',
+                icon: const Icon(Icons.credit_card_outlined),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => CardPostingReviewPage(
+                      endpoint: widget.endpoint!,
+                      token: widget.token,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.all(20),
           children: [
