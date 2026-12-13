@@ -129,7 +129,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-category-correction`. Publish the authenticated [category review and correction contract](CATEGORY_CORRECTION.md) with synthetic responses for correction, undo, replay and review-only suggestions.
 - [x] **Second desktop** (@mostafaads) · Implement and verify the category review routes, append-only decisions and checkpoint updates. This branch builds on PR #7.
-- [ ] **Primary laptop** · Review the [category correction handoff](https://github.com/mostafaads/Talker/pull/19) and validate queued decisions and transaction upserts against the desktop routes. Keep category suggestions in the review flow until the owner applies one.
+- [x] **Primary laptop** · Verified the [category correction handoff](https://github.com/mostafaads/Talker/pull/19) on the S9. The suggestion alone staged no change, and the earlier physical retry preserved the decision and canonical expense across restart. [Results](PROGRESS.md#2026-12-14--galaxy-s9-category-suggestion-and-queued-correction)
 
 ## Desktop ledger exports handoff
 
