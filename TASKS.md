@@ -152,7 +152,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 
 - [x] **Second desktop** (@mostafaads) · `feature/desktop-bank-reconciliation`. Publish the [bank reconciliation contract](BANK_RECONCILIATION.md) and synthetic wire examples.
 - [x] **Second desktop** (@mostafaads) · Verify explicit reconciliation, exact retry, ownership and amount constraints, and ledger contributions.
-- [ ] **Primary laptop** · Integrate the [bank reconciliation contract](https://github.com/mostafaads/Talker/pull/25) after the synthetic alert review flow. Verify pending candidates, reviewed refunds and paired transfers with the shared fixture.
+- [x] **Primary laptop** · Verified the [bank reconciliation contract](https://github.com/mostafaads/Talker/pull/25) with synthetic candidates, reviewed refunds and paired transfers. The physical S9 reopened one confirmed transfer after restart with unchanged income and spending. [Results](PROGRESS.md#2026-12-13--galaxy-s9-paired-transfer-after-restart)
 
 ## Synthetic source enrollment handoff
 
