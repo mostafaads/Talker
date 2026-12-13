@@ -635,6 +635,7 @@ class _ReceiptTile extends StatelessWidget {
                                   channel: receiptChannel,
                                   evidenceId: id,
                                   endpoint: backupEndpoint,
+                                  token: backupToken,
                                   expenses: expenses,
                                   onSaved: syncApprovals ?? () async {},
                                 ),

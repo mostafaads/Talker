@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ledger.dart';
+import 'receipt_approval_sync.dart';
+import 'receipt_split_page.dart';
 import 'sync.dart' show parseDecimalAmount;
 
 class ReceiptApprovalPage extends StatefulWidget {
@@ -12,6 +15,7 @@ class ReceiptApprovalPage extends StatefulWidget {
     required this.channel,
     required this.evidenceId,
     required this.endpoint,
+    required this.token,
     required this.expenses,
     required this.onSaved,
   });
@@ -19,6 +23,7 @@ class ReceiptApprovalPage extends StatefulWidget {
   final MethodChannel channel;
   final String evidenceId;
   final Uri? endpoint;
+  final String token;
   final List<LedgerEntry> expenses;
   final Future<void> Function() onSaved;
 
@@ -34,16 +39,19 @@ class _ReceiptApprovalPageState extends State<ReceiptApprovalPage> {
   DateTime? _date;
   String? _error;
   bool _saving = false;
-  late Future<String?> _state = _load();
+  late Future<Map<Object?, Object?>?> _state = _load();
 
   Map<String, Object> get _key => {
     'id': widget.evidenceId,
     'origin': widget.endpoint!.origin,
   };
 
-  Future<String?> _load() async => widget.endpoint == null
+  Future<Map<Object?, Object?>?> _load() async => widget.endpoint == null
       ? null
-      : widget.channel.invokeMethod<String>('approvalState', _key);
+      : widget.channel.invokeMapMethod<Object?, Object?>(
+          'approvalDetails',
+          _key,
+        );
 
   void _reload() {
     final next = _load();
@@ -145,8 +153,19 @@ class _ReceiptApprovalPageState extends State<ReceiptApprovalPage> {
               ),
             );
           }
-          final state = snapshot.data;
+          final details = snapshot.data;
+          final state = details?['state'];
           if (endpoint == null || state != null) {
+            final candidate = details?['candidate'] as String?;
+            final saved = candidate == null
+                ? null
+                : jsonDecode(candidate) as Map;
+            final extraction = saved?['candidate']?['extraction'] as Map?;
+            final decision = details?['decision'] as String?;
+            final link = decision == null ? null : jsonDecode(decision) as Map;
+            final expense = confirmed
+                .where((row) => row.transactionId == link?['transaction_id'])
+                .firstOrNull;
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -159,6 +178,51 @@ class _ReceiptApprovalPageState extends State<ReceiptApprovalPage> {
                   _ =>
                     'Enter an HTTPS desktop URL in Sync to save an approval for that desktop.',
                 }),
+                if (extraction?['merchant'] case final String merchant)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Merchant'),
+                    subtitle: Text(merchant),
+                  ),
+                if (extraction?['receipt_date'] case final String date)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Receipt date'),
+                    subtitle: Text(date),
+                  ),
+                if (extraction?['currency'] case final String currency)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Receipt total'),
+                    subtitle: Text(switch (extraction?['total_minor']) {
+                      final int total => displayAmount(currency, total),
+                      _ => currency,
+                    }),
+                  ),
+                if (state == 'sent' &&
+                    endpoint != null &&
+                    expense != null &&
+                    candidate != null)
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => ReceiptSplitPage(
+                          expense: expense,
+                          endpoint: endpoint,
+                          token: widget.token,
+                          resolveEvidence: () =>
+                              ReceiptApprovalSync(
+                                widget.channel,
+                              ).canonicalEvidence(
+                                endpoint,
+                                widget.token,
+                                candidate,
+                              ),
+                        ),
+                      ),
+                    ),
+                    child: const Text('Review spending split'),
+                  ),
                 if (state == 'queued')
                   TextButton(
                     onPressed: _reload,

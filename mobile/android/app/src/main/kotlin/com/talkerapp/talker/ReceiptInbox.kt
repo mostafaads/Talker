@@ -129,6 +129,15 @@ internal class ReceiptInbox(private val context: Context) :
         "SELECT state FROM receipt_approval WHERE id = ? AND origin = ?", arrayOf(id, origin),
     ).use { rows -> if (rows.moveToFirst()) rows.getString(0) else null }
 
+    fun approvalDetails(id: String, origin: String): Map<String, String?>? = readableDatabase.rawQuery(
+        "SELECT state, candidate, decision FROM receipt_approval WHERE id = ? AND origin = ?",
+        arrayOf(id, origin),
+    ).use { rows ->
+        if (!rows.moveToFirst()) null else mapOf(
+            "state" to rows.getString(0), "candidate" to rows.getString(1), "decision" to rows.getString(2),
+        )
+    }
+
     fun dueApprovals(origin: String): List<Map<String, Any?>> = readableDatabase.rawQuery(
         "SELECT id, candidate, decision, candidate_sent FROM receipt_approval " +
             "WHERE origin = ? AND state = 'queued' AND retry_at <= ? ORDER BY retry_at, id LIMIT 10",

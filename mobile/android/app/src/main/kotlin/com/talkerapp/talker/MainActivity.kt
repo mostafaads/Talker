@@ -441,7 +441,7 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("RECEIPTS", "Could not access receipt analysis retry", null) }
                         }
                     }
-                    "approveEvidence", "approvalState", "dueApprovals", "updateApproval" -> receiptWorker.execute {
+                    "approveEvidence", "approvalState", "approvalDetails", "dueApprovals", "updateApproval" -> receiptWorker.execute {
                         try {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val id = call.argument<String>("id")
@@ -456,6 +456,7 @@ class MainActivity : FlutterActivity() {
                                     call.argument<String>("transactionId"),
                                 )
                                 "approvalState" -> receipts.approvalState(checkNotNull(id), origin)
+                                "approvalDetails" -> receipts.approvalDetails(checkNotNull(id), origin)
                                 "dueApprovals" -> receipts.dueApprovals(origin)
                                 else -> receipts.updateApproval(
                                     checkNotNull(id), origin,
@@ -762,6 +763,7 @@ class MainActivity : FlutterActivity() {
                             val key = when {
                                 call.argument<Boolean>("receiptMatch") == true -> "receipt-match|$origin|$transaction"
                                 call.argument<Boolean>("cardPosting") == true -> "card-posting|$origin|$transaction"
+                                call.argument<Boolean>("receiptSplit") == true -> "receipt-split|$origin|$transaction"
                                 else -> "$origin|$transaction"
                             }
                             val saved = categoryPreferences.getString(key, null)

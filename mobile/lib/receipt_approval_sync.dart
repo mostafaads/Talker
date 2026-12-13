@@ -11,6 +11,47 @@ class ReceiptApprovalSync {
   const ReceiptApprovalSync(this.channel);
   final MethodChannel channel;
 
+  Future<String> canonicalEvidence(
+    Uri endpoint,
+    String token,
+    String approvedCandidate,
+  ) async {
+    if (desktopEndpoint(endpoint.toString(), debug: false) == null ||
+        !RegExp(r'^[!-~]{32,}$').hasMatch(token)) {
+      throw const FormatException('Set the desktop URL and sync token.');
+    }
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+    try {
+      return await _approveCandidate(
+        client,
+        endpoint,
+        token,
+        approvedCandidate,
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<String> _approveCandidate(
+    HttpClient client,
+    Uri endpoint,
+    String token,
+    String payload,
+  ) async {
+    final result = await _post(
+      client,
+      endpoint.resolve('/v1/receipt-candidates'),
+      token,
+      payload,
+    );
+    final evidence = result['evidence_id'];
+    if (evidence is! String || !ledgerUuid.hasMatch(evidence)) {
+      throw const FormatException('Missing receipt evidence acknowledgement');
+    }
+    return evidence;
+  }
+
   Future<void> run(
     Uri endpoint,
     String token, {
@@ -45,18 +86,12 @@ class ReceiptApprovalSync {
             });
         try {
           if (!sent) {
-            final approval = await _post(
+            await _approveCandidate(
               client,
-              endpoint.resolve('/v1/receipt-candidates'),
+              endpoint,
               token,
               row['candidate'] as String,
             );
-            final canonical = approval['evidence_id'];
-            if (canonical is! String || !ledgerUuid.hasMatch(canonical)) {
-              throw const FormatException(
-                'Missing receipt evidence acknowledgement',
-              );
-            }
             sent = true;
             if (decision != null) await save(postpone: false);
           }

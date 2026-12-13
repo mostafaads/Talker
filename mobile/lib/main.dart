@@ -15,6 +15,7 @@ import 'cross_currency_evidence_page.dart';
 import 'ledger.dart';
 import 'ledger_export_page.dart';
 import 'receipt_approval_sync.dart';
+import 'receipt_split_page.dart';
 import 'receipt_view.dart';
 import 'safety_net.dart';
 import 'spending_view.dart';
@@ -396,6 +397,20 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
     );
   }
 
+  void _openReceiptSplit(LedgerEntry entry) {
+    final endpoint = desktopEndpoint(_desktop.text, debug: kDebugMode);
+    if (endpoint == null || entry.transactionId == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReceiptSplitPage(
+          expense: entry,
+          endpoint: endpoint,
+          token: _token.text.trim(),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -522,6 +537,9 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               onReviewCrossCurrency: spendingQuery == null
                   ? null
                   : _openCrossCurrency,
+              onReviewReceiptSplit: spendingQuery == null
+                  ? null
+                  : _openReceiptSplit,
               onOpenCashFlow: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => CashFlowPage(

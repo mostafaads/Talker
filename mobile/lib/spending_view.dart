@@ -19,6 +19,7 @@ class SpendingView extends StatelessWidget {
     required this.onOpenCashFlow,
     required this.onReviewCategory,
     this.onReviewCrossCurrency,
+    this.onReviewReceiptSplit,
     this.expenseNodes = const {},
     this.desktopTotals,
     this.totalsNotice,
@@ -36,6 +37,7 @@ class SpendingView extends StatelessWidget {
   final VoidCallback onOpenCashFlow;
   final ValueChanged<LedgerEntry> onReviewCategory;
   final ValueChanged<LedgerEntry>? onReviewCrossCurrency;
+  final ValueChanged<LedgerEntry>? onReviewReceiptSplit;
   final Map<String, CategoryNode> expenseNodes;
   final SpendingTotals? desktopTotals;
   final String? totalsNotice;
@@ -261,6 +263,7 @@ class SpendingView extends StatelessWidget {
                     entry: row,
                     onReviewCategory: onReviewCategory,
                     onReviewCrossCurrency: onReviewCrossCurrency,
+                    onReviewReceiptSplit: onReviewReceiptSplit,
                     category: expenseCategoryLabel((
                       fallback: row.categoryId,
                       node: row.categoryNodeId,
@@ -707,11 +710,13 @@ class _LedgerRow extends StatelessWidget {
     required this.entry,
     required this.onReviewCategory,
     this.onReviewCrossCurrency,
+    this.onReviewReceiptSplit,
     required this.category,
   });
   final LedgerEntry entry;
   final ValueChanged<LedgerEntry> onReviewCategory;
   final ValueChanged<LedgerEntry>? onReviewCrossCurrency;
+  final ValueChanged<LedgerEntry>? onReviewReceiptSplit;
   final String category;
 
   String get _statusLabel => switch (entry.status) {
@@ -797,6 +802,16 @@ class _LedgerRow extends StatelessWidget {
                             onReviewCrossCurrency!(entry);
                           },
                           child: const Text('Receipt and exchange rate'),
+                        ),
+                      if (entry.status == 'confirmed' &&
+                          entry.transactionId != null &&
+                          onReviewReceiptSplit != null)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onReviewReceiptSplit!(entry);
+                          },
+                          child: const Text('Receipt split'),
                         ),
                     ],
                   ),
