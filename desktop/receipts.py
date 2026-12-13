@@ -339,6 +339,6 @@ class ReceiptStore:
             ).fetchone() is None:
                 raise ReceiptTargetMissing("Unknown approved evidence ID")
             if verify_target is not None:
-                verify_target(transaction_id)
+                verify_target(transaction_id, target[0])
             db.execute("INSERT INTO receipt_link VALUES (?, ?, ?, ?)", (decision_id, *payload))
             return True

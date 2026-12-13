@@ -64,6 +64,46 @@
     {"order": ["final_debit"], "transactions": 1, "observations": 0},
     {"order": ["receipt", "authorization"], "transactions": 0, "observations": 0}
   ],
+  "wire": {
+    "get": {
+      "method": "GET",
+      "path": "/v2/transactions/45000000-0000-4000-8000-000000000001/cross-currency-evidence",
+      "unmatched": {
+        "transaction_id": "45000000-0000-4000-8000-000000000001",
+        "observation": null, "revision": null, "status": "unmatched", "candidates": []
+      },
+      "review": {
+        "transaction_id": "45000000-0000-4000-8000-000000000001",
+        "observation": null, "revision": null, "status": "review",
+        "candidates": [{
+          "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
+          "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+          "reason": "strong_reference"
+        }]
+      },
+      "linked": {
+        "transaction_id": "45000000-0000-4000-8000-000000000001",
+        "observation": {
+          "rate_kind": "effective_card_rate",
+          "base_currency": "USD", "base_amount_minor": 1000, "base_minor_unit_exponent": 2,
+          "quote_currency": "EGP", "debit_amount_minor": 50000, "rate_quote_minor": 50000, "quote_minor_unit_exponent": 2,
+          "quote_per_base": {"numerator": "50", "denominator": "1"},
+          "fee": null,
+          "occurred_at": "2026-12-05T22:30:00Z", "cairo_day": "2026-12-06", "posted_on": "2026-12-07"
+        },
+        "revision": "44000000-0000-4000-8000-000000000001", "status": "linked", "candidates": []
+      },
+      "android_fields": ["transaction_id", "observation"]
+    },
+    "approve": {
+      "method": "PUT",
+      "path": "/v2/cross-currency-link-decisions/44000000-0000-4000-8000-000000000001",
+      "request_at": "approve.request",
+      "response_at": "approve.response",
+      "status": 201,
+      "replay_status": 200
+    }
+  },
   "comparison_cases": [
     {"case": "same_reference_unique", "same_issuer": true, "shared_reference": true, "candidate_count": 1,
       "proposal": "strong_reference", "automatic_write": false},

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from contextlib import closing
+from contextlib import closing, nullcontext
 from datetime import date, datetime, timezone
 import desktop.assets as assets
 import desktop.bank_alert_review as bank_review
@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfoNotFoundError
 from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
 from . import category_tree
+from . import cross_currency_evidence
 from .category_review import CATEGORIES, UNCATEGORIZED
 from .ledger_archive import CanonicalRecordsMissing, canonical_records
 from .ledger_archive_http import install_ledger_archive_routes
@@ -491,14 +492,18 @@ def create_server(
     expected_auth = f"Bearer {token}".encode("ascii")
     receipts = ReceiptStore(receipt_database) if receipt_database is not None else None
 
-    def verify_target(transaction_id: str) -> None:
-        with closing(connect(database)) as db:
-            if db.execute(
-                """SELECT 1 FROM transactions
-                   WHERE transaction_id = ? AND status = 'confirmed' AND source = 'manual_cash'""",
-                (transaction_id,),
-            ).fetchone() is None:
-                raise ReceiptTargetMissing("Unknown confirmed expense")
+    def verify_target(db: sqlite3.Connection, transaction_id: str, evidence_id: str) -> None:
+        if db.execute(
+            """SELECT 1 FROM transactions
+               WHERE transaction_id = ? AND status = 'confirmed' AND source = 'manual_cash'""",
+            (transaction_id,),
+        ).fetchone() is None:
+            raise ReceiptTargetMissing("Unknown confirmed expense")
+        if db.execute("PRAGMA user_version").fetchone()[0] >= 15 and db.execute(
+            "SELECT 1 FROM cross_currency_links WHERE evidence_id = ? AND transaction_id <> ?",
+            (evidence_id, transaction_id),
+        ).fetchone():
+            raise ReceiptConflict("Evidence already linked to a different debit")
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self) -> None:
@@ -995,7 +1000,47 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
+        def cross_currency(self, identifier: str, *, write: bool = False) -> None:
+            if not self.authorized():
+                return
+            if write:
+                accepted, body = self.read_bounded_json(MAX_BODY, "cross_currency_too_large",
+                                                        "cross_currency_invalid")
+                if not accepted:
+                    return
+            try:
+                key = validate_id(identifier)
+                if write:
+                    cross_currency_evidence.validate_link(body)
+            except ValueError:
+                self.respond(400, {"error": "cross_currency_invalid"})
+                return
+            try:
+                with closing(connect(database)) as db, db:
+                    db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                    bindings = self.bank_bindings(db)
+                    receipt_connection = closing(receipts.connect()) if receipts is not None else nullcontext()
+                    with receipt_connection as evidence:
+                        if evidence is not None:
+                            evidence.execute("BEGIN")
+                        if write:
+                            result, created = cross_currency_evidence.commit(db, evidence, key, body, bindings)
+                        else:
+                            result = cross_currency_evidence.read(db, evidence, key, bindings)
+                            created = False
+            except bank_review.ReviewError as error:
+                self.respond(error.status, {"error": error.code})
+                return
+            except (sqlite3.Error, OSError, ValueError, ZoneInfoNotFoundError, OverflowError):
+                self.respond(503, {"error": "cross_currency_storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def do_PUT(self) -> None:
+            cross = re.fullmatch(r"/v2/cross-currency-link-decisions/([^/?]+)", self.path)
+            if cross:
+                self.cross_currency(cross[1], write=True)
+                return
             tree = re.fullmatch(r"/v1/category-tree-decisions/([^/?]+)", self.path)
             if tree:
                 self.write_category_tree(tree[1])
@@ -1070,6 +1115,7 @@ def create_server(
                     records = ledger_export.ledger_records(db, start, end)
                     ledger_export.add_evidence_links(db, records, "bank_alert_decisions")
                     ledger_export.add_evidence_links(db, records, "bank_reconciliation_links")
+                    ledger_export.add_evidence_links(db, records, "cross_currency_links")
                 if receipts is not None and records:
                     with closing(receipts.connect()) as db:
                         db.execute("BEGIN")
@@ -1118,6 +1164,10 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
+            cross = re.fullmatch(r"/v2/transactions/([^/?]+)/cross-currency-evidence", self.path)
+            if cross:
+                self.cross_currency(cross[1])
+                return
             split = re.fullmatch(r"/v([12])/receipt-spending-splits/([^/?]+)", self.path)
             if split:
                 self.receipt_split(split[2], category_aware=split[1] == "2")
@@ -1191,10 +1241,13 @@ def create_server(
                         "action", "decision_id", "evidence_id", "transaction_id", "decided_at",
                     } or payload["action"] != "link_existing":
                         raise ValueError("Invalid receipt decision")
-                    created = receipts.link_existing(
-                        payload["decision_id"], payload["evidence_id"], payload["transaction_id"],
-                        payload["decided_at"], require_approval=True, verify_target=verify_target,
-                    )
+                    with closing(connect(database)) as db, db:
+                        db.execute("BEGIN IMMEDIATE")
+                        created = receipts.link_existing(
+                            payload["decision_id"], payload["evidence_id"], payload["transaction_id"],
+                            payload["decided_at"], require_approval=True,
+                            verify_target=lambda tx, evidence: verify_target(db, tx, evidence),
+                        )
                     response = {
                         "decision_id": payload["decision_id"], "transaction_id": payload["transaction_id"],
                     }

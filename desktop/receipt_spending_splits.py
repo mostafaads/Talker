@@ -134,7 +134,11 @@ def store_split(db: sqlite3.Connection, receipt_db: Path, decision_id: str, body
            WHERE transaction_id = ? AND kind = 'expense' AND status = 'confirmed'""",
         (transaction_id,),
     ).fetchone()
-    if expense is None or not approved_link(receipt_db, transaction_id, evidence_id):
+    cross_currency_link = db.execute(
+        "SELECT 1 FROM cross_currency_links WHERE transaction_id = ? AND evidence_id = ?",
+        (transaction_id, evidence_id),
+    ).fetchone()
+    if expense is None or (cross_currency_link is None and not approved_link(receipt_db, transaction_id, evidence_id)):
         raise SplitError(404, "receipt_split_target_missing")
     if currency != expense[1]:
         raise SplitError(422, "receipt_split_currency_mismatch")

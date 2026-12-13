@@ -2,6 +2,7 @@
 
 ## Current desktop assignment
 
+- [x] **Second desktop** (@mostafaads) · `codex/desktop-cross-currency-linking`. Implemented [cross-currency linking and Android wire fixtures](CROSS_CURRENCY_RECEIPT_MATCHING.md#desktop-implementation-and-android-handoff) for [issue #140](https://github.com/mostafaads/Talker/issues/140).
 - [x] **Second desktop** (@mostafaads) · `codex/cross-currency-evidence-contract`. Published the [cross-currency receipt and posted debit contract](CROSS_CURRENCY_RECEIPT_MATCHING.md) and synthetic cases for [issue #137](https://github.com/mostafaads/Talker/issues/137).
 - [x] **Second desktop** (@mostafaads) · `codex/combined-category-review`. Prepared and verified the [combined Android and Windows category review](https://github.com/mostafaads/Talker/issues/135).
 - [x] **Second desktop** (@mostafaads) · `codex/desktop-custom-category-release-verification`. Verified the [combined Windows category release candidate](https://github.com/mostafaads/Talker/issues/132) and published the [Android spending fixture and dependencies](CATEGORY_EXPENSE_ROLLUPS.md#android-spending-verification).

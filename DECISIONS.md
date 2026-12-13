@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-13 · Cross-currency link implementation
+
+- Require a final posting record and the established bank evidence link before committing an observation. Store the immutable approval in the ledger and verify the informed receipt evidence across the full recovery set. Keep prior link responses replayable after bank-source revocation.
+
 ## 2026-12-06 · Cross-currency card evidence
 
 - Use the confirmed settlement debit as the canonical purchase. Keep the receipt amount, posting date and immutable observed ratio on its evidence association. Assign one rate per confirmed match and reuse bank reconciliation for later credits.

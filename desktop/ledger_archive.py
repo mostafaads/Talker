@@ -104,14 +104,20 @@ def canonical_records(
             raise CanonicalRecordsMissing("Ledger bundle contains a missing or unconfirmed record")
         for table in ("bank_alert_decisions", "bank_reconciliation_links", "receipt_store.receipt_link"):
             add_evidence_links(db, canonical, table)
+        has_cross_currency = db.execute("PRAGMA user_version").fetchone()[0] >= 15
+        if has_cross_currency:
+            add_evidence_links(db, canonical, "cross_currency_links")
         canonical.sort(key=lambda record: record["transaction_id"])
         receipt_hashes = {}
         if include_receipt_hashes:
             for start in range(0, len(ids), 500):
                 batch = ids[start:start + 500]
                 placeholders = ",".join("?" for _ in batch)
+                receipt_links = "SELECT transaction_id, evidence_id FROM receipt_store.receipt_link"
+                if has_cross_currency:
+                    receipt_links += " UNION SELECT transaction_id, evidence_id FROM cross_currency_links"
                 rows = db.execute(
-                    f"""SELECT DISTINCT evidence_id, sha256 FROM receipt_store.receipt_link
+                    f"""SELECT DISTINCT evidence_id, sha256 FROM ({receipt_links})
                         LEFT JOIN receipt_store.receipt_evidence USING (evidence_id)
                         WHERE transaction_id IN ({placeholders})""",
                     batch,

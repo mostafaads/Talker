@@ -14,6 +14,8 @@ from tempfile import TemporaryDirectory
 from .archive import EvidenceArchive, Manifest
 from .category_review import verify_assignments
 from .category_tree import verify as verify_category_tree
+from .bank_alert_review import ReviewError
+from .cross_currency_evidence import verify_links
 from .receipt_item_learning import verify_category_references
 from .receipt_spending_splits import verify_splits
 
@@ -155,6 +157,16 @@ def verify_snapshot(snapshot: Path) -> None:
         if fingerprint(path) != entries[filename]:
             raise SnapshotError(f"Size or SHA-256 mismatch for {role}")
         check_database(path, role)
+    check_cross_currency(snapshot)
+
+
+def check_cross_currency(directory: Path) -> None:
+    try:
+        with (closing(readonly(directory / "ledger.sqlite3", immutable=True)) as ledger,
+              closing(readonly(directory / "receipts.sqlite3", immutable=True)) as receipts):
+            verify_links(ledger, receipts)
+    except (ReviewError, sqlite3.Error, ValueError, KeyError, TypeError, OverflowError) as error:
+        raise SnapshotError("Cannot verify cross-currency evidence") from error
 
 
 def require_destination(destination: Path) -> None:
@@ -200,6 +212,7 @@ def create_snapshot(
             json.dumps({"format": version, "files": entries}, indent=2) + "\n", encoding="utf-8",
         )
         manifest_files(staged)
+        check_cross_currency(staged)
         publish(staged, destination)
 
 
