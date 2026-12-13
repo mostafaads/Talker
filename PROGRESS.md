@@ -602,3 +602,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Issue #146 defines v2 intake and confirmation for verified sources, including one debit identity, authorization and final posting, exact replay, duplicate review and separate fees.
 - Cross-checked the [synthetic exchanges](tests/fixtures/card_posting_intake.json) against the existing cross-currency example for identity, original amount, Cairo date, posting date and the canonical transaction. The contract prepares a separate implementation task.
+
+## 2026-12-13 · Verified card posting runtime
+
+- Issue #148 adds schema 16 and authenticated intake, review and confirmation. The [paired fixture](tests/fixtures/card_posting_intake.json) follows the same EGP 500.00 expense through authorization, posting, approval and cross-currency review. The service persists final posting metadata without synthetic database writes.
+- Four focused loopback tests passed for the exact v2 wire shapes, posting-first and late authorization, account revocation, ambiguity, fee treatment, legacy bank link reuse and replay after restore. Recovery rejected a changed fee with a refreshed manifest hash. The Windows schema 5-to-16 upgrade and rollback, archive TLS and USB archive smokes passed.

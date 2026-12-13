@@ -208,6 +208,14 @@ def decide(db: sqlite3.Connection, decision_id: str, body: dict, bindings: dict)
             cairo = ZoneInfo("Africa/Cairo") if candidate["occurred_on"] is not None else None
             if row is None or not is_match(row, candidate, cairo):
                 raise ReviewError(409, "bank_match_not_confirmed")
+            if db.execute("PRAGMA user_version").fetchone()[0] >= 16:
+                posted = db.execute(
+                    """SELECT c.payload FROM posted_card_debits AS p
+                       JOIN bank_alert_candidates AS c USING (evidence_id) WHERE p.transaction_id = ?""",
+                    (transaction_id,),
+                ).fetchone()
+                if posted is not None and json.loads(posted[0])["account_id"] != candidate["account_id"]:
+                    raise ReviewError(409, "bank_match_not_confirmed")
         db.execute(
             """INSERT INTO bank_alert_decisions (decision_id, evidence_id, action, transaction_id, recorded_at)
                VALUES (?, ?, ?, ?, ?)""",

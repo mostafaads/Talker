@@ -1,5 +1,9 @@
 # Implementation decisions
 
+## 2026-12-13 · Verified card posting runtime
+
+- Store v2 candidate history separately from v1 alerts. Confirmation promotes one final event into the existing bank evidence and posting records atomically, with authorization, duplicate-review and replay checks.
+
 ## 2026-12-13 · Final card posting intake proposal
 
 - Keep authorization and final posting evidence in one logical debit lifecycle when a verified source supplies a stable identity. Confirm final posting against the existing settlement expense in one ledger write, with separate review for unresolved duplicates.

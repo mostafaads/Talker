@@ -106,6 +106,8 @@
       "status": 403, "error": "bank_source_not_allowed"},
     {"case": "unresolved_equal_merchant_amount_date", "alternative_debit_id": "42000000-0000-4000-8000-000000000009",
       "automatic_merge": false, "confirmation_status": 409, "new_expenses": 0},
+    {"case": "indistinguishable_existing_expenses", "confirmation_status": 409,
+      "error": "card_posting_expense_ambiguous", "new_expenses": 0},
     {"case": "separately_posted_fee", "replace": {
         "fee": {"currency": "EGP", "amount_minor": 1000, "treatment": "separate_posting",
           "fee_evidence_id": "42000000-0000-4000-8000-000000000008"}},

@@ -15,6 +15,7 @@ from .archive import EvidenceArchive, Manifest
 from .category_review import verify_assignments
 from .category_tree import verify as verify_category_tree
 from .bank_alert_review import ReviewError
+from .card_posting import verify as verify_card_posting
 from .cross_currency_evidence import verify_links
 from .receipt_item_learning import verify_category_references
 from .receipt_spending_splits import verify_splits
@@ -82,9 +83,10 @@ def check_database(path: Path, role: str) -> None:
                 verify_category_references(db)
                 verify_assignments(db)
                 verify_splits(db)
+                verify_card_posting(db)
             elif role == "ledger archive":
                 check_ledger_archive(db)
-    except (sqlite3.Error, ValueError) as error:
+    except (sqlite3.Error, ReviewError, ValueError, KeyError, TypeError, OverflowError) as error:
         raise SnapshotError(f"Cannot verify {role} database") from error
 
 

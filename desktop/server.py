@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfoNotFoundError
 from .archive import EvidenceArchive
 from .archive_http import install_archive_routes
 from . import category_tree
+from . import card_posting
 from . import cross_currency_evidence
 from .category_review import CATEGORIES, UNCATEGORIZED
 from .ledger_archive import CanonicalRecordsMissing, canonical_records
@@ -1036,7 +1037,49 @@ def create_server(
                 return
             self.respond(201 if created else 200, result)
 
+        def handle_card_posting(self, route: str, identifier: str) -> None:
+            if bank_sources is None and not enable_bank_enrollment:
+                self.respond(404, {"error": "not_found"})
+                return
+            if not self.authorized():
+                return
+            write = route != "card-postings"
+            invalid = "invalid_card_posting_evidence" if route == "card-posting-evidence" else "invalid_card_posting_decision"
+            if write:
+                accepted, body = self.read_bounded_json(MAX_BODY, "card_posting_too_large", invalid)
+                if not accepted:
+                    return
+            try:
+                key = validate_id(identifier)
+                if route == "card-posting-evidence":
+                    card_posting.validate_evidence(body, key)
+                elif write:
+                    card_posting.validate_decision(body)
+                with closing(connect(database)) as db, db:
+                    db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                    bindings = self.bank_bindings(db)
+                    if route == "card-posting-evidence":
+                        result, created = card_posting.intake(db, key, body, bindings)
+                    elif write:
+                        result, created = card_posting.confirm(db, key, body, bindings)
+                    else:
+                        result, created = card_posting.review(db, key, bindings), False
+            except bank_review.ReviewError as error:
+                self.respond(error.status, {"error": error.code})
+                return
+            except ValueError:
+                self.respond(400, {"error": invalid if write else "invalid_card_posting_id"})
+                return
+            except (sqlite3.Error, ZoneInfoNotFoundError, OverflowError):
+                self.respond(503, {"error": "storage_unavailable"})
+                return
+            self.respond(201 if created else 200, result)
+
         def do_PUT(self) -> None:
+            posting = re.fullmatch(r"/v2/(card-posting-evidence|card-posting-decisions)/([^/?]+)", self.path)
+            if posting:
+                self.handle_card_posting(posting[1], posting[2])
+                return
             cross = re.fullmatch(r"/v2/cross-currency-link-decisions/([^/?]+)", self.path)
             if cross:
                 self.cross_currency(cross[1], write=True)
@@ -1164,6 +1207,10 @@ def create_server(
 
         def do_GET(self) -> None:
             path, _, query = self.path.partition("?")
+            posting = re.fullmatch(r"/v2/card-postings/([^/?]+)", path)
+            if posting:
+                self.handle_card_posting("card-postings", posting[1])
+                return
             cross = re.fullmatch(r"/v2/transactions/([^/?]+)/cross-currency-evidence", self.path)
             if cross:
                 self.cross_currency(cross[1])

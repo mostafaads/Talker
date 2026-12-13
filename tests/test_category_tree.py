@@ -155,7 +155,7 @@ class CategoryTreeTest(unittest.TestCase):
             tree = collect(port)[1]
             self.assertEqual(collect(port, TREE + f"?after={tree['next_cursor']}")[1]["changes"], [])
         with closing(connect(self.ledger)) as db:
-            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (15,))
+            self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (16,))
             self.assertEqual(db.execute("SELECT count(*) FROM receipt_item_decisions").fetchone(), (0,))
         receipts, archive = self.root / "receipt.sqlite3", self.root / "archive.sqlite3"
         ReceiptStore(receipts)
