@@ -607,3 +607,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Issue #148 adds schema 16 and authenticated intake, review and confirmation. The [paired fixture](tests/fixtures/card_posting_intake.json) follows the same EGP 500.00 expense through authorization, posting, approval and cross-currency review. The service persists final posting metadata without synthetic database writes.
 - Four focused loopback tests passed for the exact v2 wire shapes, posting-first and late authorization, account revocation, ambiguity, fee treatment, legacy bank link reuse and replay after restore. Recovery rejected a changed fee with a refreshed manifest hash. The Windows schema 5-to-16 upgrade and rollback, archive TLS and USB archive smokes passed.
+
+## 2026-12-13 · Ledger export evidence without the receipt database
+
+- On Windows at `916f64d45eb5a4dfe0c430ab6b4e5052bfc24b8e`, used synthetic loopback requests to export the same ledger with and without `--receipt-db`. CSV, JSON and XLSX all retained the confirmed card alert ID and the canonical cross-currency receipt ID on the expense, plus the bank reconciliation evidence ID on a separate refund. The separately approved receipt link appeared in all three formats when the receipt database was configured.
+- The regression exercises the actual export route. It passed along with the three existing ledger export tests. The [export contract](LEDGER_EXPORT.md#desktop-setup-and-verification) now explains the receipt database requirement for metadata and the verified archive requirement for recovering original bytes.
+- The desktop follow-up is ready for review after draft #150. Android device verification stays with the laptop. No additional backend implementation is required for this export behavior.

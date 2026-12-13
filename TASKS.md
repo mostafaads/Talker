@@ -2,6 +2,7 @@
 
 ## Current desktop assignment
 
+- [x] **Second desktop** (@mostafaads) · `codex/ledger-export-evidence-contract`. Verified [ledger export evidence IDs without the receipt database](LEDGER_EXPORT.md#desktop-setup-and-verification) against the synthetic Windows stack from [draft #150](https://github.com/mostafaads/Talker/pull/150).
 - [x] **Second desktop** (@mostafaads) · `codex/verified-card-posting-intake`. Implemented [verified final posting intake and confirmation](https://github.com/mostafaads/Talker/issues/148) and the paired Windows fixtures.
 - [x] **Second desktop** (@mostafaads) · `codex/card-posting-intake-contract`. Published the [versioned card posting intake proposal](CARD_POSTING_INTAKE.md) and synthetic exchanges for [issue #146](https://github.com/mostafaads/Talker/issues/146).
 - [x] **Second desktop** (@mostafaads) · `codex/cross-currency-candidate-details`. Added [approved receipt details to cross-currency candidates](https://github.com/mostafaads/Talker/issues/143) and updated the paired Android fixtures.

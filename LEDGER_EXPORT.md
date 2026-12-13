@@ -24,6 +24,10 @@ An empty range returns an empty JSON array or spreadsheet headers. Invalid forma
 
 ## Desktop setup and verification
 
-Install the export packages with `python -m pip install -r requirements.txt`. The existing server loads the XLSX writer only for XLSX downloads. On Windows the timezone package supplies the IANA rules for Cairo. Launch the development server as usual. Include `--receipt-db` with the existing receipt store to include its confirmed evidence links. Without that store every evidence list is empty.
+Install the export packages with `python -m pip install -r requirements.txt`. The server loads the XLSX writer only for XLSX downloads. On Windows the timezone package supplies the IANA rules for Cairo.
+
+All three formats include evidence IDs stored in the ledger, including confirmed bank alerts, bank reconciliation evidence, and canonical receipt IDs from confirmed cross-currency links. Launch with `--receipt-db` to also include receipt links stored only in the receipt database. With that database omitted, those sidecar-only links are absent from the export.
+
+An exported receipt ID identifies the evidence associated with a transaction. Looking up the stored receipt metadata and hash requires the matching receipt database. Recovering the original receipt bytes requires a separately transferred and verified archive copy. See the [receipt evidence contract](RECEIPT_CONTRACT.md) and the [recovery runbook](RECOVERY_SNAPSHOT.md).
 
 Run `python -m unittest discover -s tests -v` after installing the dependencies. Export tests read all formats from the actual loopback route with synthetic records and linked receipts. All local export files are ignored by Git.

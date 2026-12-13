@@ -1,10 +1,14 @@
 from contextlib import closing
+import csv
+from io import BytesIO, StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from uuid import UUID, uuid4
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 from desktop.archive import EvidenceArchive
 from desktop.card_posting import projected_bank_evidence
@@ -15,6 +19,7 @@ from test_category_tree import collect
 from test_cross_currency_evidence import BODY as LINK_BODY, GET as LINK_GET, RESPONSE as LINK_RESPONSE
 from test_cross_currency_evidence import seed_receipt, approve
 from test_expense_category_assignments import write
+from test_ledger_export import NS, request_export
 from test_receipt_http import FIXTURES, running
 
 
@@ -71,6 +76,56 @@ class CardPostingTest(unittest.TestCase):
             self.assertEqual(len(collect(port, "/v3/transactions")[1]["records"]), 1)
         rows, _ = canonical_records([TX], self.ledger, self.receipts)
         self.assertEqual(set(rows[0]["evidence_ids"]), {LINK_BODY["receipt_evidence_id"], LINK_BODY["debit_evidence_id"]})
+
+    def test_exports_omit_only_sidecar_evidence_when_receipts_are_unconfigured(self):
+        sidecar_id, refund_id = str(uuid4()), str(uuid4())
+        with running(self.ledger, self.receipts, bank_sources=BINDINGS) as port:
+            seed_expense(port)
+            seed_receipt(port, self.ledger)
+            self.assertEqual(send_exchange(port, POSTED), expected(POSTED))
+            self.assertEqual(send_exchange(port, CONFIRM), expected(CONFIRM))
+            self.assertEqual(approve(port, LINK_BODY), (201, LINK_RESPONSE))
+            seed_receipt(port, self.ledger, evidence_id=sidecar_id, digest="9" * 64, reference=False)
+            self.assertEqual(write(port, "POST", "/v1/receipt-decisions", {
+                "action": "link_existing", "transaction_id": TX, "evidence_id": sidecar_id,
+                "decision_id": str(uuid4()), "decided_at": "2026-12-06T10:00:00Z",
+            })[0], 201)
+            refund = projected_bank_evidence(POSTED["request"]) | {"kind": "refund", "amount_minor": 7500}
+            self.assertEqual(write(port, "PUT", f"/v1/bank-alerts/{refund_id}", refund)[0], 201)
+            status, result = write(port, "PUT", f"/v1/bank-reconciliation/{uuid4()}", {
+                "action": "confirm_refund", "evidence_id": refund_id, "original_transaction_id": TX,
+                "occurred_at": "2026-12-06T10:00:00Z",
+            })
+            self.assertEqual(status, 201, result)
+            refund_transaction = result["transaction_id"]
+            ledger_links = [(TX, evidence_id) for evidence_id in sorted(
+                (LINK_BODY["receipt_evidence_id"], LINK_BODY["debit_evidence_id"])
+            )] + [(refund_transaction, refund_id)]
+            attached_links = sorted(ledger_links[:2] + [(TX, sidecar_id)]) + ledger_links[2:]
+            self.assert_export_links(port, attached_links)
+        with running(self.ledger, bank_sources=BINDINGS) as port:
+            self.assert_export_links(port, ledger_links)
+
+    def assert_export_links(self, port, expected_links):
+        query = f"start={DAY}&end={DAY}&format="
+        for extension in ("json", "csv", "xlsx"):
+            with self.subTest(format=extension):
+                status, _, payload = request_export(port, query + extension)
+                self.assertEqual(status, 200)
+                if extension == "json":
+                    links = [(row["transaction_id"], evidence) for row in json.loads(payload)["records"]
+                             for evidence in row["evidence_ids"]]
+                elif extension == "csv":
+                    rows = csv.DictReader(StringIO(payload.decode("utf-8-sig")))
+                    links = [(row["transaction_id"], evidence) for row in rows
+                             for evidence in json.loads(row["evidence_ids"])]
+                else:
+                    with ZipFile(BytesIO(payload)) as book:
+                        strings = ["".join(item.itertext()) for item in ET.fromstring(book.read("xl/sharedStrings.xml"))]
+                        sheet = ET.fromstring(book.read("xl/worksheets/sheet2.xml"))
+                        links = [tuple(strings[int(value.text)] for value in row.findall("s:c/s:v", NS))
+                                 for row in sheet.findall(".//s:row", NS)[1:]]
+                self.assertEqual(links, expected_links)
 
     def test_authorization_conflicts_duplicate_state_and_wrong_binding(self):
         with running(self.ledger, self.receipts, bank_sources=BINDINGS) as port:
