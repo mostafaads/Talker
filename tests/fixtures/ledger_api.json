@@ -1,0 +1,126 @@
+{
+  "legacy": {
+    "method": "POST",
+    "path": "/v1/events",
+    "request": {
+      "event_id": "3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790",
+      "type": "manual_cash",
+      "occurred_at": "2026-11-30T08:14:00.000Z",
+      "time_zone": "Africa/Cairo",
+      "merchant": "متجر تجريبي",
+      "amount_minor": 29705,
+      "currency": "EGP"
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "event_id": "3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790",
+        "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870"
+      }
+    }
+  },
+  "categorized": {
+    "method": "POST",
+    "path": "/v1/events",
+    "request": {
+      "event_id": "31ddb537-13b4-4a38-8f9c-91c55d9d347c",
+      "type": "manual_cash",
+      "occurred_at": "2026-11-29T22:05:00Z",
+      "time_zone": "Africa/Cairo",
+      "merchant": "Synthetic groceries",
+      "amount_minor": 5200,
+      "currency": "EGP",
+      "category_id": "groceries"
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "event_id": "31ddb537-13b4-4a38-8f9c-91c55d9d347c",
+        "transaction_id": "704bc546-b133-4419-b32c-79665dd44d71"
+      }
+    }
+  },
+  "replay": {
+    "method": "POST",
+    "path": "/v1/events",
+    "request": {
+      "event_id": "31ddb537-13b4-4a38-8f9c-91c55d9d347c",
+      "type": "manual_cash",
+      "occurred_at": "2026-11-29T22:05:00Z",
+      "time_zone": "Africa/Cairo",
+      "merchant": "Synthetic groceries",
+      "amount_minor": 5200,
+      "currency": "EGP",
+      "category_id": "groceries"
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "event_id": "31ddb537-13b4-4a38-8f9c-91c55d9d347c",
+        "transaction_id": "704bc546-b133-4419-b32c-79665dd44d71"
+      }
+    }
+  },
+  "first_page": {
+    "method": "GET",
+    "path": "/v1/transactions?limit=1",
+    "response": {
+      "status": 200,
+      "body": {
+        "records": [
+          {
+            "transaction_id": "14719a9e-66a4-49be-ba79-b7b7496c0870",
+            "event_id": "3f2410b1-0a65-47dd-8ccf-e0ed8f0b8790",
+            "occurred_at": "2026-11-30T08:14:00.000Z",
+            "time_zone": "Africa/Cairo",
+            "merchant": "متجر تجريبي",
+            "amount_minor": 29705,
+            "currency": "EGP",
+            "category_id": "uncategorized",
+            "source": "manual_cash",
+            "status": "confirmed"
+          }
+        ],
+        "next_cursor": "MS5hOGZiNjA4MDExZjU0ZDE3OGM2NjBiMDBkNzRiZWYwNS4xLjE0NzE5YTllLTY2YTQtNDliZS1iYTc5LWI3Yjc0OTZjMDg3MA",
+        "has_more": true
+      }
+    }
+  },
+  "second_page": {
+    "method": "GET",
+    "path": "/v1/transactions?limit=1&after=MS5hOGZiNjA4MDExZjU0ZDE3OGM2NjBiMDBkNzRiZWYwNS4xLjE0NzE5YTllLTY2YTQtNDliZS1iYTc5LWI3Yjc0OTZjMDg3MA",
+    "response": {
+      "status": 200,
+      "body": {
+        "records": [
+          {
+            "transaction_id": "704bc546-b133-4419-b32c-79665dd44d71",
+            "event_id": "31ddb537-13b4-4a38-8f9c-91c55d9d347c",
+            "occurred_at": "2026-11-29T22:05:00Z",
+            "time_zone": "Africa/Cairo",
+            "merchant": "Synthetic groceries",
+            "amount_minor": 5200,
+            "currency": "EGP",
+            "category_id": "groceries",
+            "source": "manual_cash",
+            "status": "confirmed"
+          }
+        ],
+        "next_cursor": "MS5hOGZiNjA4MDExZjU0ZDE3OGM2NjBiMDBkNzRiZWYwNS4yLjcwNGJjNTQ2LWIxMzMtNDQxOS1iMzJjLTc5NjY1ZGQ0NGQ3MQ",
+        "has_more": false
+      }
+    }
+  },
+  "caught_up": {
+    "method": "GET",
+    "path": "/v1/transactions?after=MS5hOGZiNjA4MDExZjU0ZDE3OGM2NjBiMDBkNzRiZWYwNS4yLjcwNGJjNTQ2LWIxMzMtNDQxOS1iMzJjLTc5NjY1ZGQ0NGQ3MQ",
+    "response": {
+      "status": 200,
+      "body": {
+        "records": [],
+        "next_cursor": "MS5hOGZiNjA4MDExZjU0ZDE3OGM2NjBiMDBkNzRiZWYwNS4yLjcwNGJjNTQ2LWIxMzMtNDQxOS1iMzJjLTc5NjY1ZGQ0NGQ3MQ",
+        "has_more": false
+      }
+    }
+  }
+}
