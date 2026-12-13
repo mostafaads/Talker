@@ -47,6 +47,78 @@ final saved = {
 
 void main() {
   test(
+    'keeps distinct custom nodes in the same built-in bucket on v2',
+    () async {
+      const first = '31000000-0000-4000-8000-000000000002';
+      const second = '31000000-0000-4000-8000-000000000003';
+      final custom = [
+        for (final (node, amount) in [(first, 2600), (second, 1646)])
+          {
+            'category_id': 'groceries',
+            'category_node_id': node,
+            'subcategory_id': null,
+            'amount_minor': amount,
+          },
+      ];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final paths = <String>[];
+      var oldDesktop = true;
+      var savedSplit = false;
+      final payload = jsonEncode({...approval, 'allocations': custom});
+      server.listen((request) async {
+        paths.add(request.uri.path);
+        final response = request.response;
+        if (request.method == 'PUT') {
+          expect(request.uri.path, '/v2/receipt-split-decisions/$decision');
+          expect(await utf8.decoder.bind(request).join(), payload);
+          savedSplit = true;
+          response.statusCode = 201;
+          response.write(jsonEncode({...saved, 'allocations': custom}));
+        } else if (oldDesktop && request.uri.path.startsWith('/v2/')) {
+          response.statusCode = 404;
+          response.write('{"error":"not_found"}');
+        } else if (savedSplit) {
+          response.write(jsonEncode({...saved, 'allocations': custom}));
+        } else {
+          response.statusCode = 404;
+          response.write('{"error":"receipt_split_not_found"}');
+        }
+        await response.close();
+      });
+      final api = ReceiptSplitApi(
+        Uri.parse('http://127.0.0.1:${server.port}'),
+        token,
+        debug: true,
+      );
+      expect(await api.lookup(expense), (version: 1, split: null));
+      expect(paths, [
+        '/v2/receipt-spending-splits/$transaction',
+        '/v1/receipt-spending-splits/$transaction',
+      ]);
+      paths.clear();
+      oldDesktop = false;
+      expect(await api.lookup(expense), (version: 2, split: null));
+      final approved = await api.approve(
+        expense,
+        decision,
+        payload,
+        version: 2,
+      );
+      expect(approved.allocations.map((row) => row.node), [first, second]);
+      expect(
+        (await api.lookup(expense)).split?.allocations,
+        approved.allocations,
+      );
+      expect(paths, [
+        '/v2/receipt-spending-splits/$transaction',
+        '/v2/receipt-split-decisions/$decision',
+        '/v2/receipt-spending-splits/$transaction',
+      ]);
+    },
+  );
+
+  test(
     'approves only the explicit allocation and can reopen or replay it',
     () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

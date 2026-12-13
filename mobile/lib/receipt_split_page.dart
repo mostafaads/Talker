@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'category_tree_api.dart';
 import 'ledger.dart';
 import 'receipt_split_api.dart';
 import 'sync.dart' show AndroidOutbox, parseDecimalAmount;
 
-typedef _PendingSplit = ({String id, String payload});
+typedef _PendingSplit = ({String id, String payload, int version});
 
 class ReceiptSplitPage extends StatefulWidget {
   const ReceiptSplitPage({
@@ -28,7 +29,7 @@ class ReceiptSplitPage extends StatefulWidget {
 }
 
 class _SplitInput {
-  String? category;
+  LedgerCategory? category;
   final amount = TextEditingController();
 }
 
@@ -42,7 +43,11 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
   );
   ReceiptSplit? _saved;
   _PendingSplit? _pending;
-  bool _loaded = false;
+  int? _version;
+  Map<String, CategoryNode> _nodes = const {};
+  List<LedgerCategory> _choices = expenseCategoryChoices(const {});
+  bool _treeUnavailable = false;
+  int _treeRefresh = 0;
   bool _busy = false;
   String? _error;
 
@@ -63,17 +68,23 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
 
   List<ReceiptAllocation>? get _allocations {
     final parsed = <ReceiptAllocation>[];
-    final chosen = <String>{};
+    final chosen = <LedgerCategory>{};
     for (final input in _inputs) {
       final category = input.category;
       final amount = _parse(input.amount.text);
       if (category == null ||
+          !_choices.contains(category) ||
           amount == null ||
           amount <= 0 ||
           !chosen.add(category)) {
         return null;
       }
-      parsed.add((category: category, subcategory: null, minor: amount));
+      parsed.add((
+        category: category.fallback,
+        node: category.node,
+        subcategory: null,
+        minor: amount,
+      ));
     }
     return _allocated == widget.expense.amountMinor ? parsed : null;
   }
@@ -111,7 +122,11 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
 
   _PendingSplit _decode(String value) {
     final data = jsonDecode(value) as Map;
-    return (id: data['id'] as String, payload: data['payload'] as String);
+    return (
+      id: data['id'] as String,
+      payload: data['payload'] as String,
+      version: data['version'] as int? ?? 1,
+    );
   }
 
   Future<void> _clear(_PendingSplit pending) async {
@@ -125,22 +140,56 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
   Future<void> _load() async {
     final raw = await _channel.invokeMethod<String>('categoryPending', _key);
     _pending = raw == null ? null : _decode(raw);
-    _saved = await _api.read(widget.expense);
-    _loaded = true;
+    final result = await _api.lookup(widget.expense);
+    _saved = result.split;
+    _version = result.version;
     final pending = _pending;
     if (_saved != null && pending != null) await _clear(pending);
+    await _refreshCategories();
+  }
+
+  Future<void> _refreshCategories() async {
+    var available = <String, CategoryNode>{};
+    _treeUnavailable = false;
+    if (_version == 2) {
+      try {
+        final nodes = await CategoryTreeApi(
+          widget.endpoint,
+          widget.token,
+          debug: kDebugMode,
+        ).load();
+        available = {for (final node in nodes) node.id: node};
+      } on Exception {
+        _treeUnavailable = true;
+      }
+    }
+    _choices = expenseCategoryChoices(available);
+    _nodes = _treeUnavailable && _saved != null
+        ? await CategoryTreeApi.readExpenseCache(widget.endpoint)
+        : available;
+    for (final input in _inputs) {
+      if (!_choices.contains(input.category)) input.category = null;
+    }
+    _treeRefresh++;
   }
 
   Future<void> _approve(List<ReceiptAllocation> allocations) async {
+    final version = _version!;
     final evidence = await widget.resolveEvidence!();
     final raw = await _channel.invokeMethod<String>('categoryStage', {
       ..._key,
+      'version': version,
       'payload': jsonEncode({
         'approved': true,
         'transaction_id': widget.expense.transactionId,
         'evidence_id': evidence,
         'currency': widget.expense.currency,
-        'allocations': allocations.map(receiptAllocationJson).toList(),
+        'allocations': allocations
+            .map(
+              (allocation) =>
+                  receiptAllocationJson(allocation, version: version),
+            )
+            .toList(),
       }),
     });
     _pending = _decode(raw!);
@@ -150,8 +199,18 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
   Future<void> _sendPending() async {
     final pending = _pending!;
     try {
-      _saved = await _api.approve(widget.expense, pending.id, pending.payload);
+      _saved = await _api.approve(
+        widget.expense,
+        pending.id,
+        pending.payload,
+        version: pending.version,
+      );
     } on ReceiptSplitError catch (error) {
+      if (error.categoryChanged) {
+        await _clear(pending);
+        await _refreshCategories();
+        rethrow;
+      }
       if (error.conflict) await _load();
       if (_saved == null) rethrow;
     }
@@ -159,6 +218,18 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
   }
 
   String _amount(int minor) => displayAmount(widget.expense.currency, minor);
+
+  String? _allocationNote(ReceiptAllocation allocation) {
+    if (allocation.subcategory case final subcategory?) {
+      return subcategory.replaceAll('_', ' ');
+    }
+    if (allocation.node == null) return null;
+    final node = _nodes[allocation.node];
+    if (node == null || node.fallback != allocation.category) {
+      return 'Custom category label unavailable';
+    }
+    return node.archived ? 'Archived category' : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -185,10 +256,16 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
             for (final allocation in saved.allocations)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(categoryLabel(allocation.category)),
-                subtitle: allocation.subcategory == null
-                    ? null
-                    : Text(allocation.subcategory!.replaceAll('_', ' ')),
+                title: Text(
+                  expenseCategoryLabel((
+                    fallback: allocation.category,
+                    node: allocation.node,
+                  ), _nodes),
+                ),
+                subtitle: switch (_allocationNote(allocation)) {
+                  final note? => Text(note),
+                  null => null,
+                },
                 trailing: Text(_amount(allocation.minor)),
               ),
           ] else if (_pending != null) ...[
@@ -199,23 +276,31 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
               onPressed: _busy ? null : () => _run(_sendPending),
               child: const Text('Retry split approval'),
             ),
-          ] else if (_loaded && widget.resolveEvidence != null) ...[
+          ] else if (_version != null && widget.resolveEvidence != null) ...[
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
                 'Assign the full expense to at least two categories.',
               ),
             ),
+            if (_treeUnavailable)
+              const Text(
+                'Custom categories are unavailable. Built-in categories are still available.',
+              ),
             for (final (index, input) in _inputs.indexed) ...[
-              DropdownButtonFormField<String>(
-                key: ObjectKey(input),
+              DropdownButtonFormField<LedgerCategory>(
+                key: ValueKey((input, _treeRefresh)),
                 initialValue: input.category,
                 decoration: InputDecoration(labelText: 'Category ${index + 1}'),
+                isExpanded: true,
                 items: [
-                  for (final category in categories.entries)
+                  for (final category in _choices)
                     DropdownMenuItem(
-                      value: category.key,
-                      child: Text(category.value),
+                      value: category,
+                      child: Text(
+                        expenseCategoryLabel(category, _nodes),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: _busy
@@ -248,7 +333,7 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
                 ),
               const SizedBox(height: 12),
             ],
-            if (_inputs.length < categories.length)
+            if (_inputs.length < _choices.length && _inputs.length < 100)
               TextButton(
                 onPressed: _busy
                     ? null
@@ -264,7 +349,7 @@ class _ReceiptSplitPageState extends State<ReceiptSplitPage> {
                   : () => _run(() => _approve(allocations)),
               child: const Text('Approve split'),
             ),
-          ] else if (_loaded)
+          ] else if (_version != null)
             const Text(
               'No approved split. Open the linked receipt to assign categories.',
             )

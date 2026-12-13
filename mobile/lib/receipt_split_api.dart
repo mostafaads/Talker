@@ -5,12 +5,22 @@ import 'dart:io';
 import 'ledger.dart';
 import 'sync.dart' show desktopEndpoint;
 
-typedef ReceiptAllocation = ({String category, String? subcategory, int minor});
+typedef ReceiptAllocation = ({
+  String category,
+  String? node,
+  String? subcategory,
+  int minor,
+});
+typedef ReceiptSplitLookup = ({int version, ReceiptSplit? split});
 
-Map<String, Object?> receiptAllocationJson(ReceiptAllocation allocation) => {
+Map<String, Object?> receiptAllocationJson(
+  ReceiptAllocation allocation, {
+  int version = 1,
+}) => {
   'category_id': allocation.category,
   'subcategory_id': allocation.subcategory,
   'amount_minor': allocation.minor,
+  if (version == 2) 'category_node_id': allocation.node,
 };
 
 class ReceiptSplit {
@@ -18,8 +28,9 @@ class ReceiptSplit {
 
   factory ReceiptSplit.fromResponse(
     Map<String, dynamic> value,
-    LedgerEntry expense,
-  ) {
+    LedgerEntry expense, {
+    int version = 1,
+  }) {
     final decision = value['decision_id'];
     final evidence = value['evidence_id'];
     final rows = value['allocations'];
@@ -36,10 +47,10 @@ class ReceiptSplit {
       throw const FormatException('Invalid receipt split');
     }
     final allocations = List<ReceiptAllocation>.unmodifiable(
-      rows.map(_readAllocation),
+      rows.map((row) => _readAllocation(row, version)),
     );
     if (allocations
-                .map((row) => (row.category, row.subcategory))
+                .map((row) => row.node ?? (row.category, row.subcategory))
                 .toSet()
                 .length !=
             allocations.length ||
@@ -54,12 +65,13 @@ class ReceiptSplit {
   final String evidence;
   final List<ReceiptAllocation> allocations;
 
-  static ReceiptAllocation _readAllocation(Object? value) {
+  static ReceiptAllocation _readAllocation(Object? value, int version) {
     if (value is! Map) {
       throw const FormatException('Invalid receipt allocation');
     }
     final category = value['category_id'];
     final subcategory = value['subcategory_id'];
+    final node = value['category_node_id'];
     final amount = value['amount_minor'];
     if (category is! String ||
         !categories.containsKey(category) ||
@@ -69,12 +81,19 @@ class ReceiptSplit {
                 !RegExp(
                   r'^[a-z0-9]+(?:_[a-z0-9]+)*$',
                 ).hasMatch(subcategory))) ||
+        (version == 2 && !value.containsKey('category_node_id')) ||
+        (node != null &&
+            (version != 2 ||
+                node is! String ||
+                !ledgerUuid.hasMatch(node) ||
+                subcategory != null)) ||
         amount is! int ||
         amount <= 0) {
       throw const FormatException('Invalid receipt allocation');
     }
     return (
       category: category,
+      node: node as String?,
       subcategory: subcategory as String?,
       minor: amount,
     );
@@ -82,9 +101,16 @@ class ReceiptSplit {
 }
 
 class ReceiptSplitError implements Exception {
-  const ReceiptSplitError(this.message, {this.conflict = false});
+  const ReceiptSplitError(
+    this.message, {
+    this.conflict = false,
+    this.unavailable = false,
+    this.categoryChanged = false,
+  });
   final String message;
   final bool conflict;
+  final bool unavailable;
+  final bool categoryChanged;
 }
 
 class ReceiptSplitApi {
@@ -98,29 +124,39 @@ class ReceiptSplitApi {
   final Uri endpoint;
   final String token;
 
-  Future<ReceiptSplit?> read(LedgerEntry expense) async {
+  Future<ReceiptSplitLookup> lookup(LedgerEntry expense) async {
+    try {
+      return (version: 2, split: await read(expense, version: 2));
+    } on ReceiptSplitError catch (error) {
+      if (!error.unavailable) rethrow;
+      return (version: 1, split: await read(expense));
+    }
+  }
+
+  Future<ReceiptSplit?> read(LedgerEntry expense, {int version = 1}) async {
     final result = await _request(
       'GET',
-      '/v1/receipt-spending-splits/${expense.transactionId}',
+      '/v$version/receipt-spending-splits/${expense.transactionId}',
     );
     if (result == null) return null;
-    return ReceiptSplit.fromResponse(result, expense);
+    return ReceiptSplit.fromResponse(result, expense, version: version);
   }
 
   Future<ReceiptSplit> approve(
     LedgerEntry expense,
     String decision,
-    String payload,
-  ) async {
+    String payload, {
+    int version = 1,
+  }) async {
     final body = jsonDecode(payload) as Map;
     final result = await _request(
       'PUT',
-      '/v1/receipt-split-decisions/$decision',
+      '/v$version/receipt-split-decisions/$decision',
       payload: payload,
     );
-    final split = ReceiptSplit.fromResponse(result!, expense);
+    final split = ReceiptSplit.fromResponse(result!, expense, version: version);
     final requested = (body['allocations'] as List)
-        .map(ReceiptSplit._readAllocation)
+        .map((row) => ReceiptSplit._readAllocation(row, version))
         .toList();
     if (split.decision != decision ||
         split.evidence != body['evidence_id'] ||
@@ -176,12 +212,23 @@ class ReceiptSplitApi {
       }
       throw switch (response.statusCode) {
         401 => const ReceiptSplitError('The desktop rejected the sync token.'),
+        404 || 409
+            when const {
+              'category_node_not_found',
+              'category_node_archived',
+              'category_node_fallback_mismatch',
+            }.contains(error) =>
+          const ReceiptSplitError(
+            'A selected custom category changed. Choose an available category.',
+            categoryChanged: true,
+          ),
         404 when error == 'receipt_split_target_missing' =>
           const ReceiptSplitError(
             'The desktop could not find the linked receipt for this expense.',
           ),
         404 || 405 || 501 => const ReceiptSplitError(
           'This desktop does not support receipt splits.',
+          unavailable: true,
         ),
         409 when error == 'receipt_split_requires_category_tree' =>
           const ReceiptSplitError(
