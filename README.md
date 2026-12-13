@@ -83,3 +83,16 @@ Pop-Location
 The ingestion contract uses `POST /v1/events` with a bearer token and JSON. See [the synthetic fixture](tests/fixtures/manual_cash.json) for the current event shape. Amounts use integer piastres. Response `201` means a durable new commit, `200` means an identical replay, and `409` means the same UUID was submitted with different data. The outbox retains rejected records and shows them as blocked.
 
 Sync runs while Talker is open and on resume. Reenter the token after an app process restart. Use synthetic data for this milestone. Bank captures, screenshot review, exports, scheduled transfers and physical-device validation are subsequent work.
+
+## Desktop ledger API
+
+Manual cash accepts an optional `category_id`. Stable IDs are `groceries`, `dining`, `transport`, `bills`, `shopping`, `health`, `entertainment`, `other` and `uncategorized`. Omitting the field is equivalent to sending `uncategorized`. The ingestion acknowledgement stays the same. Version-1 transactions acquire the default category on upgrade, with their identifiers, amounts, timestamps and original source payloads preserved. Category corrections require a separate write contract.
+
+Call `GET /v1/transactions` with the same bearer authorization as ingestion. It accepts an optional opaque `after` cursor and optional `limit` (default 100, range 1–200). Omit `after` to start at the beginning of the current ledger.
+
+- The response contains `records`, `next_cursor` and `has_more`. Each record contains `transaction_id`, `event_id`, the original UTC `occurred_at`, `time_zone`, `merchant`, integer `amount_minor`, `currency`, `category_id`, `source` and `status`.
+- Pages follow durable insertion order, including expenses with backdated capture times. Apply each page and persist its opaque `next_cursor` in one local transaction. Use `transaction_id` to upsert ledger records and `event_id` to reconcile records with the phone outbox.
+- Continue immediately while `has_more` is true. Keep the last `next_cursor` for the next poll when caught up. An empty page returns a checkpoint too, and repeats the supplied checkpoint when one was sent.
+- After `409` with `cursor_reset_required`, reset the downloaded desktop ledger and checkpoint, then start without `after`. Keep unsent phone events and other local state. Malformed cursors or query options return `400`. Transient storage errors return `503`.
+
+See the [synthetic request and response fixtures](tests/fixtures/ledger_api.json) for legacy and categorized ingestion, replay, two pages and a caught-up poll.
