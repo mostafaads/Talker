@@ -29,6 +29,12 @@ class MainActivity : FlutterActivity() {
     private val desktopPreferences by lazy { getSharedPreferences("desktop-connection", MODE_PRIVATE) }
     private val categoryPreferences by lazy { getSharedPreferences("category-decisions", MODE_PRIVATE) }
     private val backupPreferences by lazy { getSharedPreferences("receipt-backup", MODE_PRIVATE) }
+    private val ledgerArchivePlatform by lazy {
+        LedgerArchivePlatform(
+            desktopPreferences, backupPreferences, ledgerArchive,
+            { cashFlow.statement(it) }, ::pendingCategoryCorrections, ::backupNetwork,
+        )
+    }
     private val receipts by lazy { ReceiptInbox(applicationContext) }
     private val receiptReader by lazy { ReceiptTextReader(applicationContext) }
     private val analysisRetries by lazy { ReceiptAnalysisRetries(noBackupFilesDir) }
@@ -758,41 +764,7 @@ class MainActivity : FlutterActivity() {
                             check(desktopPreferences.edit().putString("origin", origin).commit())
                         }
                         "ledgerArchiveExecutionState", "ledgerArchiveAutomatic", "setLedgerArchiveAutomatic",
-                        "pendingLedgerWirelessUpload", "saveLedgerWirelessReceipt" -> {
-                            val origin = checkNotNull(call.argument<String>("origin"))
-                            if (desktopPreferences.getString("origin", null) != origin) {
-                                null
-                            } else {
-                                val key = "ledger-automatic|$origin"
-                                val prefs = backupPreferences.all
-                                val automatic = prefs[key] == true
-                                when (call.method) {
-                                    "ledgerArchiveAutomatic" -> automatic
-                                    "ledgerArchiveExecutionState" -> mapOf(
-                                        "automatic" to automatic,
-                                        "startMinute" to prefs["archiveStartMinute"],
-                                        "endMinute" to prefs["archiveEndMinute"],
-                                        "mobileData" to (prefs["mobileData"] == true),
-                                        "network" to backupNetwork(),
-                                        "statement" to if (automatic) cashFlow.statement(origin) else null,
-                                        "pendingCorrections" to if (automatic) pendingCategoryCorrections(origin) else null,
-                                    )
-                                    "setLedgerArchiveAutomatic" -> backupPreferences.edit()
-                                        .putBoolean(key, checkNotNull(call.argument<Boolean>("enabled"))).commit()
-                                    "pendingLedgerWirelessUpload" -> ledgerArchive.pendingWirelessUpload(origin)
-                                    else -> {
-                                        if (!automatic) false else {
-                                            ledgerArchive.saveWirelessReceipt(
-                                                origin,
-                                                checkNotNull(call.argument<String>("manifest")),
-                                                checkNotNull(call.argument<String>("verifiedAt")),
-                                            )
-                                            true
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        "pendingLedgerWirelessUpload", "saveLedgerWirelessReceipt" -> ledgerArchivePlatform.handle(call)
                         "expenseCategoryTree" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val key = "expense-category-tree|$origin"
