@@ -23,6 +23,7 @@ class ReceiptInboxView extends StatefulWidget {
     this.backupToken = '',
     this.expenses = const [],
     this.syncApprovals,
+    this.onSpendingHints,
   });
 
   final Uri? analysisEndpoint;
@@ -30,6 +31,7 @@ class ReceiptInboxView extends StatefulWidget {
   final String backupToken;
   final List<LedgerEntry> expenses;
   final Future<void> Function()? syncApprovals;
+  final VoidCallback? onSpendingHints;
 
   @override
   State<ReceiptInboxView> createState() => _ReceiptInboxViewState();
@@ -274,6 +276,12 @@ class _ReceiptInboxViewState extends State<ReceiptInboxView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Receipt review', style: text.headlineMedium),
+                    if (widget.onSpendingHints case final open?)
+                      TextButton.icon(
+                        onPressed: open,
+                        icon: const Icon(Icons.insights_outlined),
+                        label: const Text('Spending hints'),
+                      ),
                     if (captureActive != null)
                       Align(
                         alignment: Alignment.centerLeft,

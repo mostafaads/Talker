@@ -14,6 +14,8 @@ import 'cross_currency_evidence.dart';
 import 'cross_currency_evidence_page.dart';
 import 'ledger.dart';
 import 'ledger_export_page.dart';
+import 'purchase_anomaly_api.dart';
+import 'purchase_anomaly_review_page.dart';
 import 'receipt_approval_sync.dart';
 import 'receipt_split_page.dart';
 import 'receipt_view.dart';
@@ -495,6 +497,22 @@ class _DashboardState extends State<Dashboard> with WidgetsBindingObserver {
               backupToken: _token.text.trim(),
               expenses: _entries ?? const [],
               syncApprovals: _check,
+              onSpendingHints:
+                  spendingQuery != null && widget.outbox is AndroidOutbox
+                  ? () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => PurchaseAnomalyReviewPage(
+                          api: PurchaseAnomalyApi(
+                            spendingQuery.desktop,
+                            spendingQuery.token,
+                            debug: kDebugMode,
+                          ),
+                          loadLedger: () => (widget.outbox as AndroidOutbox)
+                              .ledgerForDesktop(spendingQuery.desktop.origin),
+                        ),
+                      ),
+                    )
+                  : null,
             ),
             _ when entries == null => Center(
               child: _localError
