@@ -117,6 +117,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [x] Prepare older confirmed ledger rows with complete desktop evidence, preserve a protected bundle and make a copy in a user-selected USB folder. `feature/mobile-ledger-archive-staging`
 - [x] Exclude older confirmed expenses with pending local category corrections from new ledger archives. The physical S9 verified exclusion after restart and eligibility after a successful retry. [Android draft #161](https://github.com/mostafaads/Talker/pull/161)
 - [x] Implement and verify the Android decision for an opted-in Cairo window, an allowed network, and an eligible frozen ledger bundle. [Policy verification](PROGRESS.md#2026-12-14--cairo-ledger-archive-scheduler-decision)
+- [x] Verify one scheduled ledger backup attempt and resume with the existing upload client and a disposable loopback transport. [Execution verification](PROGRESS.md#2026-12-14--scheduled-ledger-archive-execution)
 - [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
 - [x] Verify and retain the returned ledger-specific signature on the phone. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
 - [ ] Define which protected ledger copies may be cleared after confirmation. Keep ledger history and evidence references readable on the phone.
