@@ -120,6 +120,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [x] Verify one scheduled ledger backup attempt and resume with the existing upload client and a disposable loopback transport. [Execution verification](PROGRESS.md#2026-12-14--scheduled-ledger-archive-execution)
 - [x] Persist per-desktop automatic ledger backup consent and the matching wireless receipt. Verify origin-scoped private storage through Android process restart. [Storage verification](PROGRESS.md#2026-12-14--scheduled-ledger-archive-storage)
 - [x] Expose per-desktop scheduled ledger backup consent in Archive settings. Verify default-off, switching, restart, and source preservation on a disposable emulator. [Settings verification](PROGRESS.md#2026-12-14--scheduled-ledger-backup-opt-in-in-archive-settings)
+- [x] Rehearse the Android background callback in a separate emulator-only APK against a synthetic endpoint. [Callback verification](PROGRESS.md#2026-12-14--isolated-android-ledger-backup-job)
 - [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
 - [x] Verify and retain the returned ledger-specific signature on the phone. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
 - [ ] Define which protected ledger copies may be cleared after confirmation. Keep ledger history and evidence references readable on the phone.
