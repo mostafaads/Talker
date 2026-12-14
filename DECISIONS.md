@@ -191,3 +191,8 @@
 - Start a split from a synced receipt linked to a confirmed expense. Use the expense's currency and exact amount. Android's first editor uses the built-in categories supported by the v1 split contract. Require explicit approval only when the allocations balance. A missing split route shows an unavailable message.
 - After the owner approves the allocation, replay the identical approved receipt candidate to obtain its canonical evidence ID. This supports receipts saved before the editor and receipts with an existing canonical alias. Stage the split decision and complete request separately from other approvals before sending. Reopen through the authenticated split lookup, which also resolves a saved decision when its acknowledgement was lost.
 - Use the existing v2 split lookup when available and retain the original write version with a pending decision. The editor offers active custom nodes only after a fresh category tree load. Reopen saved allocations by stable node ID, including archived paths. Fall back to the built-in v1 editor if the v2 route is absent. An unavailable tree leaves built-in choices available and permits cached labels for display only.
+
+## Scheduled ledger archive eligibility
+
+- Require explicit automatic-transfer opt-in and a configured Cairo window. The start minute is inclusive and the end is exclusive, including across midnight. Wi-Fi is allowed within that window, while mobile data requires its own opt-in.
+- Select an existing verified staging snapshot for the same desktop. Recheck every member against the complete confirmed statement, the Cairo cutoff, and the persisted category correction queue. A blocked member defers the whole bundle. Carry the original membership and manifest into any later #70 retry.
