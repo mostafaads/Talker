@@ -54,6 +54,24 @@ class MainActivity : FlutterActivity() {
 
     private fun categoryCorrectionKey(origin: String, transaction: String) = "$origin|$transaction"
 
+    private fun pendingCategoryCorrections(origin: String): List<String> {
+        val prefix = categoryCorrectionKey(origin, "")
+        return categoryPreferences.all.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
+    }
+
+    private fun backupNetwork(): String {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
+        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+        val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        return when {
+            wifi && !cellular && !vpn -> "wifi"
+            wifi || cellular -> "mobileData"
+            else -> "offline"
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
         captureSession = savedInstanceState?.getString(CAPTURE_SESSION)
@@ -661,13 +679,9 @@ class MainActivity : FlutterActivity() {
                         backupPreferences.edit().putBoolean("mobileData", call.argument<Boolean>("allow") == true).commit(),
                     )
                     "backupNetworkAllowed" -> {
-                        val manager = getSystemService(ConnectivityManager::class.java)
-                        val caps = manager.getNetworkCapabilities(manager.activeNetwork)
-                        val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-                        val cellular = caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
-                        val vpn = caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
-                        val allowData = backupPreferences.getBoolean("mobileData", false)
-                        result.success(if (allowData) wifi || cellular else wifi && !cellular && !vpn)
+                        val network = backupNetwork()
+                        result.success(network == "wifi" ||
+                            (network == "mobileData" && backupPreferences.getBoolean("mobileData", false)))
                     }
                     "backupStatus", "backupPrepare", "backupVerified" -> receiptWorker.execute {
                         try {
@@ -743,6 +757,41 @@ class MainActivity : FlutterActivity() {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             check(desktopPreferences.edit().putString("origin", origin).commit())
                         }
+                        "ledgerArchiveExecutionState", "setLedgerArchiveAutomatic",
+                        "pendingLedgerWirelessUpload", "saveLedgerWirelessReceipt" -> {
+                            val origin = checkNotNull(call.argument<String>("origin"))
+                            if (desktopPreferences.getString("origin", null) != origin) {
+                                null
+                            } else {
+                                val key = "ledger-automatic|$origin"
+                                val prefs = backupPreferences.all
+                                val automatic = prefs[key] == true
+                                when (call.method) {
+                                    "ledgerArchiveExecutionState" -> mapOf(
+                                        "automatic" to automatic,
+                                        "startMinute" to prefs["archiveStartMinute"],
+                                        "endMinute" to prefs["archiveEndMinute"],
+                                        "mobileData" to (prefs["mobileData"] == true),
+                                        "network" to backupNetwork(),
+                                        "statement" to if (automatic) cashFlow.statement(origin) else null,
+                                        "pendingCorrections" to if (automatic) pendingCategoryCorrections(origin) else null,
+                                    )
+                                    "setLedgerArchiveAutomatic" -> backupPreferences.edit()
+                                        .putBoolean(key, checkNotNull(call.argument<Boolean>("enabled"))).commit()
+                                    "pendingLedgerWirelessUpload" -> ledgerArchive.pendingWirelessUpload(origin)
+                                    else -> {
+                                        if (!automatic) false else {
+                                            ledgerArchive.saveWirelessReceipt(
+                                                origin,
+                                                checkNotNull(call.argument<String>("manifest")),
+                                                checkNotNull(call.argument<String>("verifiedAt")),
+                                            )
+                                            true
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         "expenseCategoryTree" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val key = "expense-category-tree|$origin"
@@ -765,10 +814,7 @@ class MainActivity : FlutterActivity() {
                             require(row.length <= 8192)
                             check(bankPreferences.edit().putString("$origin|$id", row).commit())
                         }
-                        "pendingCategoryCorrections" -> {
-                            val prefix = categoryCorrectionKey(checkNotNull(call.argument<String>("origin")), "")
-                            categoryPreferences.all.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
-                        }
+                        "pendingCategoryCorrections" -> pendingCategoryCorrections(checkNotNull(call.argument<String>("origin")))
                         "categoryPending", "categoryStage", "categoryClear" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val transaction = checkNotNull(call.argument<String>("transactionId"))
