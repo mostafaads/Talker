@@ -11,3 +11,16 @@ The query reads the canonical confirmed expense rows once. An exact retry or ext
 The rules return review hints. Ledger balances, exports, rows and evidence links remain unchanged. This draft adds a callable Windows rule and fixtures. Review UI and delivery are outside this slice.
 
 Run `python -m unittest discover -s tests -p test_purchase_anomalies.py -v` for the synthetic boundary and reconciliation fixtures.
+
+
+## Proposed Review read
+
+`GET /v1/transactions/{transaction_id}/purchase-anomaly-review` follows the transaction-scoped [category Review](CATEGORY_CORRECTION.md#read-before-reviewing) convention. Use the paired desktop bearer token. The route takes a canonical confirmed expense UUIDv4 and no query parameters. Its success body contains exactly `transaction_id` and `anomalies`.
+
+Each entry contains `reason` (`repeated_amount` or `high_frequency`) and `transaction_ids`, an ordered list of distinct canonical purchase UUIDs. The requested ID is last. A hint belongs to its closing purchase even when other records contributed to it. If both reasons apply, repeated amount appears first. These are advisory references to rows already in the ledger. Resolve any display details from the paired ledger cache or feed.
+
+A valid expense returns HTTP 200 with an empty `anomalies` array when there is no matching hint or any part of the local policy is unset. Missing policy does not infer a threshold. Policy is owned by the desktop. Android consumes the result without calculating its own thresholds. On an older server without the route, anomaly review stays unavailable.
+
+A future handler uses the existing `401 unauthorized` and `404 transaction_not_found` conventions. Invalid request IDs or query fields return `400 invalid_purchase_anomaly_review`. It serves the validated expense and findings from the same ledger snapshot. This draft shares the response builder and [wire fixtures](tests/fixtures/purchase_anomaly_review.json). The HTTP handler remains unregistered.
+
+The fixtures include separate repeated-amount and burst responses, a matching purchase with policy unset, and a configured purchase without a match. The same synthetic ledger supplies every response. Run `python -m unittest discover -s tests -p test_purchase_anomaly_review.py -v` to compare the fixture bodies with the Windows response builder.

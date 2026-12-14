@@ -226,3 +226,5 @@
 ## Confirmed purchase anomaly review
 
 - Evaluate canonical confirmed expenses on an inclusive elapsed-time window. Group repeated amounts by currency and minor units. Count high-frequency purchases across currencies. Keep thresholds explicit and report canonical IDs as advisory findings.
+
+- Expose an advisory hint on its closing purchase in the proposed read-only Review response. An incomplete desktop policy supplies an empty list. Keep policy values and calculation on the desktop.

@@ -1,0 +1,121 @@
+{
+  "synthetic_policy": {
+    "window_minutes": 30,
+    "repeated_count": 3,
+    "frequency_count": 5
+  },
+  "purchases": [
+    {
+      "transaction_id": "18000000-0000-4000-8000-000000000001",
+      "occurred_at": "2026-12-14T08:00:00Z",
+      "amount_minor": 1200,
+      "currency": "EGP"
+    },
+    {
+      "transaction_id": "18000000-0000-4000-8000-000000000002",
+      "occurred_at": "2026-12-14T08:05:00Z",
+      "amount_minor": 1200,
+      "currency": "EGP"
+    },
+    {
+      "transaction_id": "18000000-0000-4000-8000-000000000003",
+      "occurred_at": "2026-12-14T08:10:00Z",
+      "amount_minor": 1200,
+      "currency": "EGP"
+    },
+    {
+      "transaction_id": "18000000-0000-4000-8000-000000000004",
+      "occurred_at": "2026-12-14T08:20:00Z",
+      "amount_minor": 700,
+      "currency": "EGP"
+    },
+    {
+      "transaction_id": "18000000-0000-4000-8000-000000000005",
+      "occurred_at": "2026-12-14T08:30:00Z",
+      "amount_minor": 800,
+      "currency": "EGP"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "repeated_amount",
+      "fixture_policy": true,
+      "request": {
+        "method": "GET",
+        "path": "/v1/transactions/18000000-0000-4000-8000-000000000003/purchase-anomaly-review"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "18000000-0000-4000-8000-000000000003",
+          "anomalies": [
+            {
+              "reason": "repeated_amount",
+              "transaction_ids": [
+                "18000000-0000-4000-8000-000000000001",
+                "18000000-0000-4000-8000-000000000002",
+                "18000000-0000-4000-8000-000000000003"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "high_frequency",
+      "fixture_policy": true,
+      "request": {
+        "method": "GET",
+        "path": "/v1/transactions/18000000-0000-4000-8000-000000000005/purchase-anomaly-review"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "18000000-0000-4000-8000-000000000005",
+          "anomalies": [
+            {
+              "reason": "high_frequency",
+              "transaction_ids": [
+                "18000000-0000-4000-8000-000000000001",
+                "18000000-0000-4000-8000-000000000002",
+                "18000000-0000-4000-8000-000000000003",
+                "18000000-0000-4000-8000-000000000004",
+                "18000000-0000-4000-8000-000000000005"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "unconfigured",
+      "fixture_policy": false,
+      "request": {
+        "method": "GET",
+        "path": "/v1/transactions/18000000-0000-4000-8000-000000000003/purchase-anomaly-review"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "18000000-0000-4000-8000-000000000003",
+          "anomalies": []
+        }
+      }
+    },
+    {
+      "name": "configured_without_match",
+      "fixture_policy": true,
+      "request": {
+        "method": "GET",
+        "path": "/v1/transactions/18000000-0000-4000-8000-000000000002/purchase-anomaly-review"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "transaction_id": "18000000-0000-4000-8000-000000000002",
+          "anomalies": []
+        }
+      }
+    }
+  ]
+}

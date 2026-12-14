@@ -619,3 +619,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - The existing repeated-purchase receipt fixture deals with OCR rows and preserves distinct purchases. Windows #151 did not have a ledger rule for short bursts of equal amounts or high-frequency confirmed purchases.
 - Added a read-only advisory rule that takes an explicit time window and two counts. The original proposal of three identical amounts or five purchases in 30 minutes appears only in synthetic fixtures. The inclusive boundary, currency separation, distinct purchases, exact retry, declines, pending alerts, transfers and reversals passed. Export rows and sums were unchanged by evaluation.
 - The Windows suite ran 159 tests with 158 passes and one opt-in TLS skip. Threshold approval and any review surface remain separate.
+
+## 2026-12-14 · Purchase anomaly Review contract
+
+- Proposed a transaction-scoped authenticated Review read with reason codes and ordered canonical purchase IDs. Shared synthetic responses cover repeated amount, burst, missing policy and a configured purchase without a hint. The response builder leaves the list empty if any required threshold is missing. The HTTP route remains unregistered.
+- Four focused anomaly tests passed. The default Windows rerun passed 159 tests with one opt-in archive TLS skip. An existing archive HTTP test hit a Windows connection abort on the first run, then passed alone and in the full rerun.

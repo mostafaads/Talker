@@ -37,3 +37,22 @@ def purchase_anomalies(
         if len(recent) == frequency_count and occurred_at - recent[0][0] <= window:
             findings.append(PurchaseAnomaly("high_frequency", tuple(row[1] for row in recent)))
     return findings
+
+
+def purchase_anomaly_review(
+    db: sqlite3.Connection, transaction_id: str, *, window: timedelta | None = None,
+    repeated_count: int | None = None, frequency_count: int | None = None,
+) -> dict:
+    """Build the advisory response for a caller-validated confirmed expense."""
+    if window is None or repeated_count is None or frequency_count is None:
+        return {"transaction_id": transaction_id, "anomalies": []}
+
+    findings = purchase_anomalies(db, window=window, repeated_count=repeated_count,
+                                  frequency_count=frequency_count)
+    return {
+        "transaction_id": transaction_id,
+        "anomalies": [
+            {"reason": hint.kind, "transaction_ids": list(hint.transaction_ids)}
+            for hint in findings if hint.transaction_ids[-1] == transaction_id
+        ],
+    }
