@@ -159,6 +159,16 @@ internal class ReceiptInbox(private val context: Context) :
         timeZone = TimeZone.getTimeZone("UTC")
     }.format(Date(millis))
 
+    fun receiveSelectedMailReceipt(
+        uri: Uri,
+        ownerSelected: Boolean,
+        sender: String?,
+        allowedSenders: Set<String>,
+        recognizedReceipt: Boolean,
+    ): MailReceiptIntakeResult = stageSelectedMailReceipt(
+        ownerSelected, sender, allowedSenders, recognizedReceipt,
+    ) { receive(uri) }
+
     fun receive(uri: Uri, captureKind: String = "manual_share", captureSession: String? = null): Boolean {
         require(uri.scheme == ContentResolver.SCHEME_CONTENT)
         val pendingFile = File.createTempFile("incoming-", ".part", directory)

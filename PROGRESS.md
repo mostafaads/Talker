@@ -613,3 +613,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - On Windows at `916f64d45eb5a4dfe0c430ab6b4e5052bfc24b8e`, used synthetic loopback requests to export the same ledger with and without `--receipt-db`. CSV, JSON and XLSX all retained the confirmed card alert ID and the canonical cross-currency receipt ID on the expense, plus the bank reconciliation evidence ID on a separate refund. The separately approved receipt link appeared in all three formats when the receipt database was configured.
 - The regression exercises the actual export route. It passed along with the three existing ledger export tests. The [export contract](LEDGER_EXPORT.md#desktop-setup-and-verification) now explains the receipt database requirement for metadata and the verified archive requirement for recovering original bytes.
 - The desktop follow-up is ready for review after draft #150. Android device verification stays with the laptop. No additional backend implementation is required for this export behavior.
+
+## 2026-12-14 · Offline selected mail receipt draft
+
+- Added an unregistered Android bridge for one explicitly selected and independently classified receipt image from an exact allowlisted sender. Accepted images use existing private Share staging and byte-hash deduplication. The bridge leaves evidence approval and foreign-currency linking in their existing review paths.
+- Kotlin 2.2.20 JVM fixtures passed for unrelated mail, absent selection, wrong sender, valid selection and duplicate bytes under the same or a different synthetic mail ID. The fixture uses a substitute pending sink. Flutter analysis found no issues, all 58 Flutter tests passed, and the debug APK built. Both receipt HTTP tests and all five cross-currency evidence tests passed on the Windows baseline.
+- The bridge has no registered caller. A device-level synthetic intake rehearsal and any live mail provider integration remain separate.

@@ -98,6 +98,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
+- [x] **Second desktop** (@mostafaads) · `codex/offline-selected-mail-receipts`. Draft the [offline selected-mail bridge](SELECTED_MAIL_RECEIPT.md) into the existing receipt Review inbox with synthetic fixtures.
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.

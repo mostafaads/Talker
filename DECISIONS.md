@@ -222,3 +222,7 @@
 
 - Cache category paths by paired desktop origin for offline entry. Freeze the custom node and built-in fallback in the queued v2 payload and bind the row to its original origin. A legacy desktop only receives eligible v1 expenses. Rebuild the remote part of the Android expense cache when switching transaction-feed versions or when the desktop resets the cursor. Preserve phone-authored rows and the outbox.
 - Use v2 for custom category corrections, clearing a custom category within its existing built-in bucket, and Undo. Keep the v1 merchant-learning action available for supported built-in changes. Store the selected route version alongside the exact pending decision. Spending breakdowns continue to use their existing flat reads until the custom spending endpoint is integrated.
+
+## Offline selected mail receipt intake
+
+- Gate one explicitly selected local image on an exact allowlisted sender and a separate receipt classification. Reuse Share staging and its original-byte hash for pending evidence identity. Keep mail provenance out of the existing evidence envelope. Production sender verification and any live intake require separate review.
