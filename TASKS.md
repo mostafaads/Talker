@@ -109,6 +109,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 
 - [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
+- [x] **Primary laptop** (@mostafaads) · Show desktop advisory purchase hints in Android Review and verify configured, unset, and unavailable responses on the isolated emulator. [Verification](PROGRESS.md#2026-12-14--advisory-spending-hints-in-android-review)
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`

@@ -199,3 +199,7 @@
 - Before each network request, recheck the active origin and archive policy. If policy changes, let the desktop's last committed checkpoint govern the next eligible attempt with that same manifest. Report completion only after the client validates the durable receipt and policy still allows reporting it. A later eligible registration can recover a receipt that arrived after policy changed.
 - Store consent separately for each desktop origin. Serialize storage commands with desktop switching. Match a wireless receipt against all four frozen manifest fields and keep it in a separate atomic file beside the private bundle. An invalid or mismatching receipt leaves the bundle available for retry.
 - Show scheduled ledger consent beside the archive window and network settings, with the receiving desktop’s address. Reload consent for each selected desktop. Turning the switch off only updates that desktop’s consent flag.
+
+## Advisory purchase review
+
+- Open spending hints from Review and read the selected confirmed purchase from its current desktop. Resolve linked purchase labels, original amounts and Cairo times from that desktop’s local ledger. Use the desktop’s reason and cohort as supplied. An empty response shows no hints, while an unavailable read stays within the optional hints screen.
