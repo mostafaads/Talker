@@ -115,7 +115,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
 - [x] Support the dedicated ledger archive upload route in the Android transfer client. [Desktop wire contract](https://github.com/mostafaads/Talker/blob/8556949/LEDGER_ARCHIVE_WIRELESS.md)
 - [x] Prepare older confirmed ledger rows with complete desktop evidence, preserve a protected bundle and make a copy in a user-selected USB folder. `feature/mobile-ledger-archive-staging`
-- [ ] Exclude confirmed expenses with unresolved local review decisions when staging ledger archives. The physical S9 reproduced inclusion of a confirmed older expense with a queued category correction. [Results](PROGRESS.md#2026-12-14--galaxy-s9-ledger-archive-cutoff)
+- [x] Exclude older confirmed expenses with pending local category corrections from new ledger archives. The physical S9 verified exclusion after restart and eligibility after a successful retry. [Android draft #161](https://github.com/mostafaads/Talker/pull/161)
 - [ ] Run resumable ledger transfers during the configured Cairo window on an allowed network. [Desktop endpoint](https://github.com/mostafaads/Talker/pull/70)
 - [x] Verify and retain the returned ledger-specific signature on the phone. [Desktop signing contract](https://github.com/mostafaads/Talker/pull/65)
 - [ ] Define which protected ledger copies may be cleared after confirmation. Keep ledger history and evidence references readable on the phone.
