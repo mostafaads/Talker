@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'archive_client.dart';
 import 'archive_retention.dart';
+import 'ledger_archive_storage.dart';
 import 'sync.dart' show AndroidCashFlow, AndroidOutbox;
 import 'usb_archive_receipt.dart';
 import 'usb_desktop_identity.dart';
@@ -602,6 +603,10 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                     ],
                   ),
                 ),
+              _ScheduledLedgerOptIn(
+                key: ValueKey(widget.origin),
+                origin: widget.origin,
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Allow mobile data for backups'),
@@ -626,6 +631,88 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _ScheduledLedgerOptIn extends StatefulWidget {
+  const _ScheduledLedgerOptIn({super.key, required this.origin});
+
+  final String? origin;
+
+  @override
+  State<_ScheduledLedgerOptIn> createState() => _ScheduledLedgerOptInState();
+}
+
+class _ScheduledLedgerOptInState extends State<_ScheduledLedgerOptIn> {
+  static const _storage = LedgerArchiveStorage();
+  late Future<bool?> _automatic = _load();
+  bool _saving = false;
+
+  Future<bool?> _load() async {
+    final origin = widget.origin;
+    return origin == null ? null : _storage.readAutomatic(origin);
+  }
+
+  Future<void> _save(bool enabled) async {
+    final origin = widget.origin;
+    if (origin == null || _saving) return;
+    setState(() => _saving = true);
+    try {
+      if (!await _storage.setAutomatic(origin, enabled: enabled)) {
+        throw PlatformException(code: 'ARCHIVE_CONSENT');
+      }
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not save the backup preference.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _automatic = _load();
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final origin = widget.origin;
+    return FutureBuilder<bool?>(
+      future: _automatic,
+      builder: (context, snapshot) {
+        final loaded = snapshot.connectionState == ConnectionState.done;
+        final selected = snapshot.data;
+        final destination = origin == null
+            ? 'Choose a desktop in Sync.'
+            : 'Backup desktop · $origin';
+        final status = !loaded
+            ? 'Checking this desktop’s preference…'
+            : snapshot.hasError
+            ? 'Could not read this desktop’s preference.'
+            : origin != null && selected == null
+            ? 'Save this desktop in Sync to change this preference.'
+            : null;
+        return SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Scheduled ledger backups'),
+          subtitle: Text(
+            [
+              destination,
+              'Allow backups of prepared copies of synced transactions older than three months during the Cairo window on an allowed network.',
+              'Scheduled transfers aren’t available yet.',
+              if (status != null) status,
+            ].join('\n'),
+          ),
+          value: selected ?? false,
+          onChanged: loaded && selected != null && !_saving ? _save : null,
+        );
+      },
     );
   }
 }

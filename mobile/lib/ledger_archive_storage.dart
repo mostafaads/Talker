@@ -17,6 +17,9 @@ class LedgerArchiveStorage {
 
   final MethodChannel channel;
 
+  Future<bool?> readAutomatic(String origin) =>
+      channel.invokeMethod<bool>('ledgerArchiveAutomatic', {'origin': origin});
+
   Future<bool> setAutomatic(String origin, {required bool enabled}) async =>
       await channel.invokeMethod<bool>('setLedgerArchiveAutomatic', {
         'origin': origin,
