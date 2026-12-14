@@ -99,6 +99,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [x] **Second desktop** (@mostafaads) · `codex/offline-selected-mail-receipts`. Draft the [offline selected-mail bridge](SELECTED_MAIL_RECEIPT.md) into the existing receipt Review inbox with synthetic fixtures.
+- [x] **Primary laptop** (@mostafaads) · Verify #169 against the actual private Review inbox on an isolated Android emulator, including deduplication and restart with no outgoing writes. [Device verification](PROGRESS.md#2026-12-14--offline-selected-mail-receipt-emulator-verification)
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`
 - [ ] Add protected retention, archive manifests, resumable transfer and verified cleanup.
