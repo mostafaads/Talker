@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import socket
 import subprocess
 import threading
@@ -7,6 +8,8 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from sys import argv
+from uuid import uuid4
+from xml.etree import ElementTree
 
 
 SERIAL = argv[1]
@@ -29,12 +32,13 @@ def text(*args):
 
 
 def await_log(marker):
+    scenario = marker.split()[1]
     deadline = time.monotonic() + 50
     while time.monotonic() < deadline:
         logs = text('logcat', '-d', '-s', 'TalkerLedgerJobSmoke:I')
         if marker in logs:
-            return
-        if 'FAILED ' in logs:
+            return logs
+        if f'FAILED {scenario}' in logs:
             raise AssertionError(logs)
         time.sleep(.4)
     raise AssertionError(f'Missing {marker}: {logs}')
@@ -61,6 +65,19 @@ def run(scenario, result, **options):
 
 def private(path):
     return adb('exec-out', 'run-as', PACKAGE, 'cat', path)
+
+
+def queued(scenario):
+    logs = await_log(f'QUEUED {scenario} ')
+    return tuple(map(int, re.search(rf'QUEUED {scenario} earliest=(\d+) deadline=(\d+)', logs).groups()))
+
+
+def wait_for_os_dispatch(scenario, expected):
+    earliest, _ = queued(scenario)
+    logs = await_log(f'RESULT {scenario} {expected}')
+    started = int(re.search(rf'START {scenario} at=(\d+)', logs)[1])
+    assert started >= earliest, (scenario, earliest, started)
+    print(f'{scenario}: {expected} (Android dispatched {started - earliest} ms after earliest)', flush=True)
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -112,6 +129,53 @@ class Fixture(BaseHTTPRequestHandler):
     do_PATCH = exchange
 
 
+def verify_os_dispatch():
+    Fixture.pause_after_registration = False
+    Fixture.lose_chunk_response = False
+    run_id = uuid4().hex[:8]
+    revoked = f'os-revoked-{run_id}'
+    eligible = f'os-eligible-{run_id}'
+    canceled_job = f'os-cancel-{run_id}'
+
+    configure(revoked, osDispatch=True)
+    configure(f'os-switch-{run_id}', policy_only=True, otherDesktop=True)
+    # The first job must still be queued when the fixture changes the active desktop.
+    pending = text('shell', 'cmd', 'jobscheduler', 'get-job-state', PACKAGE, '165')
+    assert 'waiting' in pending or 'pending' in pending, pending
+    assert f'START {revoked} at=' not in text('logcat', '-d', '-s', 'TalkerLedgerJobSmoke:I')
+    wait_for_os_dispatch(revoked, 'deferred')
+    assert Fixture.requests == []
+
+    [path] = text('shell', 'run-as', PACKAGE, 'find', 'no_backup/ledger-archives',
+                  '-name', 'ledger-bundle.json').splitlines()
+    folder = path.rsplit('/', 1)[0]
+    source = private(path)
+    manifest = private(f'{folder}/manifest.json')
+    configure(eligible, osDispatch=True)
+    wait_for_os_dispatch(eligible, 'completed')
+    assert Fixture.requests == ['register', 'chunk', 'finish'] and Fixture.payload == source
+    proof = private(f'{folder}/wireless-receipt.json')
+    assert json.loads(proof) == {'manifest': json.loads(manifest), 'verified_at': RECEIPT_TIME}
+
+    configure(canceled_job, osDispatch=True)
+    earliest, deadline = queued(canceled_job)
+    configure(f'os-disable-{run_id}', enabled=False, cancelPending=True)
+    logs = await_log(f'CANCELED {canceled_job} ')
+    canceled = int(re.search(rf'CANCELED {canceled_job} at=(\d+)', logs)[1])
+    assert canceled < earliest, (canceled, earliest)
+    time.sleep((deadline - canceled) / 1000 + 2)
+    assert float(text('shell', 'cat', '/proc/uptime').split()[0]) * 1000 >= deadline
+    assert f'START {canceled_job} at=' not in text('logcat', '-d', '-s', 'TalkerLedgerJobSmoke:I')
+    assert Fixture.requests == ['register', 'chunk', 'finish']
+    preferences = ElementTree.fromstring(private('shared_prefs/receipt-backup.xml'))
+    opt_in = preferences.find("boolean[@name='ledger-automatic|http://127.0.0.1:18774']")
+    assert opt_in is not None and opt_in.get('value') == 'false'
+    assert private(path) == source and private(f'{folder}/manifest.json') == manifest
+    assert private(f'{folder}/wireless-receipt.json') == proof
+    print('Disabled and canceled before dispatch; no callback through the original deadline, '
+          'with the frozen bundle and verified receipt byte-identical.', flush=True)
+
+
 def main():
     assert SERIAL.startswith('emulator-') and text('shell', 'getprop', 'ro.kernel.qemu') == '1'
     assert PORT not in {int(port.removeprefix('tcp:')) for line in text('reverse', '--list').splitlines()
@@ -126,6 +190,9 @@ def main():
             installed = True
             adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
             reversed_port = True
+            if '--os-dispatch' in argv[3:]:
+                verify_os_dispatch()
+                return
             run('default-off', 'deferred', enabled=False)
             run('other-desktop', 'deferred', otherDesktop=True)
             run('missing-pairing-token', 'deferred', noToken=True)
