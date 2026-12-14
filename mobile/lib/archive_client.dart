@@ -40,6 +40,11 @@ class ArchiveException implements Exception {
   final String message;
 }
 
+class ArchiveTransferDeferred extends ArchiveException {
+  const ArchiveTransferDeferred()
+    : super('Backup is waiting for an allowed connection.');
+}
+
 enum ArchivePayload {
   receipt('/v1/archive/transfers', 15 * 1024 * 1024),
   ledgerBundle('/v1/ledger-archive/transfers', 4 * 1024 * 1024);
@@ -56,7 +61,8 @@ class ArchiveClient {
     required this.token,
     required this.canTransfer,
     bool syntheticLoopback = false,
-  }) {
+    HttpClient Function()? createHttpClient,
+  }) : _createHttpClient = createHttpClient ?? HttpClient.new {
     if (desktopEndpoint(endpoint.toString(), debug: syntheticLoopback) ==
             null ||
         !RegExp(r'^[!-~]{32,}$').hasMatch(token)) {
@@ -67,6 +73,7 @@ class ArchiveClient {
   final Uri endpoint;
   final String token;
   final Future<bool> Function() canTransfer;
+  final HttpClient Function() _createHttpClient;
 
   static const _chunkSize = 1024 * 1024;
   static const ledgerCandidateLimit = 128;
@@ -79,7 +86,8 @@ class ArchiveClient {
       throw const ArchiveException('Choose a valid group of ledger records.');
     }
     final ids = records.keys.toList()..sort();
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    final client = _createHttpClient()
+      ..connectionTimeout = const Duration(seconds: 5);
     try {
       final status = await _send(
         client,
@@ -154,7 +162,8 @@ class ArchiveClient {
         'This archive exceeds the desktop upload limit.',
       );
     }
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    final client = _createHttpClient()
+      ..connectionTimeout = const Duration(seconds: 5);
     try {
       final fileHandle = await file.open();
       try {
@@ -272,13 +281,15 @@ class ArchiveClient {
     bool allowOffsetConflict = false,
     int responseLimit = 8192,
   }) async {
-    if (!await canTransfer()) {
-      throw const ArchiveException(
-        'Backup is waiting for an allowed connection.',
-      );
-    }
+    if (!await canTransfer()) throw const ArchiveTransferDeferred();
     Future<Map<String, dynamic>> exchange() async {
       final request = await client.openUrl(method, uri);
+      // Establishing the connection can outlast the allowed window.
+      request.done.ignore();
+      if (!await canTransfer()) {
+        request.abort();
+        throw const ArchiveTransferDeferred();
+      }
       request.followRedirects = false;
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       if (body != null) {
