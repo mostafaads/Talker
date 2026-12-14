@@ -613,3 +613,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - On Windows at `916f64d45eb5a4dfe0c430ab6b4e5052bfc24b8e`, used synthetic loopback requests to export the same ledger with and without `--receipt-db`. CSV, JSON and XLSX all retained the confirmed card alert ID and the canonical cross-currency receipt ID on the expense, plus the bank reconciliation evidence ID on a separate refund. The separately approved receipt link appeared in all three formats when the receipt database was configured.
 - The regression exercises the actual export route. It passed along with the three existing ledger export tests. The [export contract](LEDGER_EXPORT.md#desktop-setup-and-verification) now explains the receipt database requirement for metadata and the verified archive requirement for recovering original bytes.
 - The desktop follow-up is ready for review after draft #150. Android device verification stays with the laptop. No additional backend implementation is required for this export behavior.
+
+## 2026-12-14 · Instalment reconciliation contract draft
+
+- Drafted explicit links from an existing confirmed payment to one purchase or plan, with stable exact retry, identity-based deduplication and retention of ambiguous evidence. The fixture separates actual Cairo-day outflow from two proposed timings for purchase principal in Spending. Fee treatment and principal timing await an owner decision.
+- Both instalment fixture checks and six existing bank-reconciliation and export tests passed. Two Windows full-suite attempts hit WinError 10053 in existing loopback tests. The category-tree, archive HTTP and first-seen receipt modules each passed in isolation. No production code was changed.
