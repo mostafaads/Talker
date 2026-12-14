@@ -17,4 +17,12 @@ Use a disposable Android emulator. Replace `emulator-5566` with its emulator ser
 python tool/ledger_archive_job_smoke/verify.py emulator-5566 build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-The runner forces the one-shot callback through Android `JobScheduler` to exercise the callback independently of OS timing. It supplies a synthetic clock and network classification. The real archive policy, private staging store, upload client, and receipt store are used. The loopback fixture delays or drops responses to verify that the exact frozen bundle resumes without duplicate chunks. Production scheduling and OS-managed timing are separate work.
+The default mode forces the callback through Android `JobScheduler` for the interruption and resume rehearsal. It supplies a synthetic clock and network classification. The real archive policy, private staging store, upload client, and receipt store are used. The loopback fixture delays or drops responses to verify that the exact frozen bundle resumes without duplicate chunks.
+
+For OS dispatch, select the separate timing mode. This mode waits for one-shot jobs with a 12-second minimum latency and a 24-second deadline. It uses `get-job-state` only to observe a pending job, and checks that Android calls the service after the earliest elapsed-realtime timestamp. It switches the paired desktop while one job is pending, verifies an eligible upload and receipt, then disables consent and cancels another pending job before its earliest run time. It checks for requests and preserved files through the original cancellation deadline.
+
+```powershell
+python tool/ledger_archive_job_smoke/verify.py emulator-5566 build/app/outputs/flutter-apk/app-debug.apk --os-dispatch
+```
+
+The test clock and network values remain synthetic in both modes. Production job registration remains separate.

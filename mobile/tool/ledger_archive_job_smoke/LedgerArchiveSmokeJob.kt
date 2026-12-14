@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
+import android.os.SystemClock
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -25,6 +26,8 @@ private const val JOB_ID = 165
 private const val PACKAGE = "com.talkerapp.talker.ledgerjobsmoke"
 private const val ORIGIN = "http://127.0.0.1:18774"
 private const val TOKEN = "synthetic-ledger-job-token-aaaaaaaaaa"
+private const val OS_TEST_DELAY_MS = 12_000L
+private const val OS_TEST_DEADLINE_MS = 24_000L
 private val fixtureWorker = Executors.newSingleThreadExecutor()
 
 /** Staged only into the separately named emulator APK. */
@@ -38,6 +41,8 @@ class LedgerArchiveSmokeActivity : Activity() {
         val selected = if (intent.getBooleanExtra("otherDesktop", false)) "https://other.example.test" else ORIGIN
         val enabled = intent.getBooleanExtra("enabled", false)
         val noToken = intent.getBooleanExtra("noToken", false)
+        val osDispatch = intent.getBooleanExtra("osDispatch", false)
+        val cancelPending = intent.getBooleanExtra("cancelPending", false)
         fixtureWorker.execute {
             try {
                 val context = applicationContext
@@ -46,7 +51,13 @@ class LedgerArchiveSmokeActivity : Activity() {
                 check(context.getSharedPreferences("receipt-backup", MODE_PRIVATE).edit()
                     .putBoolean("ledger-automatic|$ORIGIN", enabled)
                     .putInt("archiveStartMinute", 540).putInt("archiveEndMinute", 600).commit())
-                if (!intent.getBooleanExtra("policyOnly", false)) {
+                val scheduler = getSystemService(JobScheduler::class.java)
+                if (cancelPending) {
+                    val pending = checkNotNull(scheduler.getPendingJob(JOB_ID))
+                    scheduler.cancel(JOB_ID)
+                    check(scheduler.getPendingJob(JOB_ID) == null)
+                    Log.i(TAG, "CANCELED ${pending.extras.getString("scenario")} at=${SystemClock.elapsedRealtime()}")
+                } else if (!intent.getBooleanExtra("policyOnly", false)) {
                     seed(context)
                     val extras = PersistableBundle().apply {
                         putString("scenario", scenario)
@@ -54,9 +65,17 @@ class LedgerArchiveSmokeActivity : Activity() {
                         putString("now", now)
                         putBoolean("noToken", noToken)
                     }
-                    val job = JobInfo.Builder(JOB_ID, ComponentName(context, LedgerArchiveSmokeJob::class.java))
-                        .setMinimumLatency(60_000).setExtras(extras).build()
-                    check(getSystemService(JobScheduler::class.java).schedule(job) == JobScheduler.RESULT_SUCCESS)
+                    val builder = JobInfo.Builder(JOB_ID, ComponentName(context, LedgerArchiveSmokeJob::class.java))
+                        .setMinimumLatency(if (osDispatch) OS_TEST_DELAY_MS else 60_000)
+                        .setExtras(extras)
+                    if (osDispatch) builder.setOverrideDeadline(OS_TEST_DEADLINE_MS)
+                    val scheduledAt = SystemClock.elapsedRealtime()
+                    check(scheduler.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS)
+                    check(scheduler.getPendingJob(JOB_ID) != null)
+                    if (osDispatch) {
+                        Log.i(TAG, "QUEUED $scenario earliest=${scheduledAt + OS_TEST_DELAY_MS} " +
+                            "deadline=${scheduledAt + OS_TEST_DEADLINE_MS}")
+                    }
                 }
                 Log.i(TAG, "READY $scenario")
             } catch (error: Exception) {
@@ -92,6 +111,7 @@ class LedgerArchiveSmokeJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         check(packageName == PACKAGE)
         val scenario = params.extras.getString("scenario")
+        Log.i(TAG, "START $scenario at=${SystemClock.elapsedRealtime()}")
         val context = applicationContext
         val started = FlutterEngine(context)
         engine = started
@@ -136,7 +156,6 @@ class LedgerArchiveSmokeJob : JobService() {
                     }
                 }
             }
-        Log.i(TAG, "START $scenario")
         started.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         return true
     }
