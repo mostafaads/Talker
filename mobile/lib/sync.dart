@@ -283,14 +283,16 @@ class AndroidCashFlow implements CashFlowStore, IncomeStore {
       'cashFlowStatement',
       {'endpoint': endpoint},
     ))!;
-    return (
-      entries: (data['records'] as List<Object?>)
-          .cast<String>()
-          .map((row) => CashFlowRecord.fromMap(jsonDecode(row) as Map))
-          .toList(),
-      complete: data['complete'] as bool,
-    );
+    return decodeStatement(data);
   }
+
+  static CashFlowStatement decodeStatement(Map<Object?, Object?> data) => (
+    entries: (data['records'] as List<Object?>)
+        .cast<String>()
+        .map((row) => CashFlowRecord.fromMap(jsonDecode(row) as Map))
+        .toList(),
+    complete: data['complete'] as bool,
+  );
 
   @override
   Future<void> applyPage(

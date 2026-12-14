@@ -2,12 +2,15 @@ package com.talkerapp.talker
 
 import android.util.AtomicFile
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.FileNotFoundException
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
 import java.util.UUID
 
 internal class LedgerArchiveStaging(private val directory: File) {
@@ -114,6 +117,60 @@ internal class LedgerArchiveStaging(private val directory: File) {
         return verify(origin, envelope, lookupKey)
     }
 
+    fun pendingWirelessUpload(origin: String): Map<String, Any>? {
+        val prepared = load(origin) ?: return null
+        if (wirelessVerifiedAt(origin, prepared) != null) return null
+        return mapOf(
+            "origin" to origin,
+            "path" to File(destination(origin), "ledger-bundle.json").absolutePath,
+            "manifest" to prepared.manifest.toString(Charsets.UTF_8),
+            "transactionIds" to prepared.transactionIds,
+        )
+    }
+
+    fun saveWirelessReceipt(origin: String, manifest: String, verifiedAt: String) {
+        val prepared = checkNotNull(load(origin))
+        val expected = JSONObject(prepared.manifest.toString(Charsets.UTF_8))
+        check(matchesManifest(expected, JSONObject(manifest)))
+        val stamp = checkNotNull(utcInstant(verifiedAt))
+        val existing = wirelessVerifiedAt(origin, prepared)
+        if (existing != null) {
+            check(existing == stamp)
+            return
+        }
+        val receipt = JSONObject().put("manifest", expected).put("verified_at", stamp)
+        writeAtomic(File(destination(origin), WIRELESS_RECEIPT), receipt.toString())
+        check(wirelessVerifiedAt(origin, prepared) == stamp)
+    }
+
+    private fun wirelessVerifiedAt(origin: String, prepared: Prepared): String? {
+        val proof = AtomicFile(File(destination(origin), WIRELESS_RECEIPT))
+        return try {
+            val receipt = proof.openRead().use {
+                if (proof.baseFile.length() !in 1..2048L) return null
+                JSONObject(it.bufferedReader(Charsets.UTF_8).readText())
+            }
+            val expected = JSONObject(prepared.manifest.toString(Charsets.UTF_8))
+            if (receipt.length() == 2 && matchesManifest(expected, receipt.getJSONObject("manifest"))) {
+                utcInstant(receipt.getString("verified_at"))
+            } else null
+        } catch (_: FileNotFoundException) {
+            null
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
+    private fun matchesManifest(expected: JSONObject, received: JSONObject): Boolean =
+        received.length() == expected.length() && expected.keys().asSequence().all { expected.get(it) == received.opt(it) }
+
+    private fun utcInstant(value: String): String? = try {
+        val stamp = OffsetDateTime.parse(value)
+        if (stamp.offset.totalSeconds == 0) stamp.toInstant().toString() else null
+    } catch (_: DateTimeParseException) {
+        null
+    }
+
     private fun verify(origin: String, envelope: String, lookupKey: (String) -> String?): String {
         val prepared = checkNotNull(load(origin))
         val signer = File(destination(origin), SIGNER_FILE)
@@ -150,5 +207,6 @@ internal class LedgerArchiveStaging(private val directory: File) {
     companion object {
         private const val MAX_BYTES = 4 * 1024 * 1024
         private const val SIGNER_FILE = "desktop-key-id"
+        private const val WIRELESS_RECEIPT = "wireless-receipt.json"
     }
 }
