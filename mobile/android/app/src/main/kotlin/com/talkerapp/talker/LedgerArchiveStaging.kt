@@ -44,10 +44,21 @@ internal class LedgerArchiveStaging(private val directory: File) {
         return Prepared(id, ids, bytes, manifestBytes)
     }
 
-    fun freeze(origin: String, canonicalRecords: String, keyId: String?): Int {
+    fun freeze(
+        origin: String,
+        canonicalRecords: String,
+        keyId: String?,
+        hasPendingCorrection: (String) -> Boolean,
+    ): Int {
         load(origin)?.let { return it.count }
-        val records = JSONArray(canonicalRecords)
-        check(records.length() in 1..128)
+        val candidates = JSONArray(canonicalRecords)
+        check(candidates.length() in 1..128)
+        val records = JSONArray()
+        for (index in 0 until candidates.length()) {
+            val record = candidates.getJSONObject(index)
+            if (!hasPendingCorrection(record.getString("transaction_id"))) records.put(record)
+        }
+        check(records.length() > 0)
         val bundleId = UUID.randomUUID().toString()
         val payload = JSONObject()
             .put("type", "talker.ledger.archive.v1")

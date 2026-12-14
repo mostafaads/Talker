@@ -52,6 +52,8 @@ class MainActivity : FlutterActivity() {
     private var gallerySession: String? = null
     private var importingPhoto = false
 
+    private fun categoryCorrectionKey(origin: String, transaction: String) = "$origin|$transaction"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         takingPhoto = savedInstanceState?.getBoolean(CAMERA_ACTIVE) ?: false
         captureSession = savedInstanceState?.getString(CAPTURE_SESSION)
@@ -614,21 +616,27 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.error("ARCHIVE_CANDIDATES", "Could not read eligible receipts", null) }
                         }
                     }
-                    "stagedLedgerArchive", "freezeLedgerArchive", "verifiedLedgerReturn" -> receiptWorker.execute {
-                        try {
-                            val origin = checkNotNull(call.argument<String>("origin"))
-                            val value = when (call.method) {
-                                "stagedLedgerArchive" -> ledgerArchive.load(origin)?.count
-                                "verifiedLedgerReturn" -> ledgerArchive.verifiedReturn(origin) { usbSigner(origin, it) }
-                                else -> ledgerArchive.freeze(
-                                    origin,
-                                    checkNotNull(call.argument<String>("records")),
-                                    activeUsbSigner(origin),
-                                )
+                    "stagedLedgerArchive", "freezeLedgerArchive", "verifiedLedgerReturn" -> {
+                        // Freeze on the category queue's worker so a correction cannot be staged mid-freeze.
+                        val executor = if (call.method == "freezeLedgerArchive") worker else receiptWorker
+                        executor.execute {
+                            try {
+                                val origin = checkNotNull(call.argument<String>("origin"))
+                                val value = when (call.method) {
+                                    "stagedLedgerArchive" -> ledgerArchive.load(origin)?.count
+                                    "verifiedLedgerReturn" -> ledgerArchive.verifiedReturn(origin) { usbSigner(origin, it) }
+                                    else -> ledgerArchive.freeze(
+                                        origin,
+                                        checkNotNull(call.argument<String>("records")),
+                                        activeUsbSigner(origin),
+                                    ) { transaction ->
+                                        categoryPreferences.contains(categoryCorrectionKey(origin, transaction))
+                                    }
+                                }
+                                runOnUiThread { result.success(value) }
+                            } catch (_: Exception) {
+                                runOnUiThread { result.error("LEDGER_ARCHIVE", "Could not prepare the ledger archive", null) }
                             }
-                            runOnUiThread { result.success(value) }
-                        } catch (_: Exception) {
-                            runOnUiThread { result.error("LEDGER_ARCHIVE", "Could not prepare the ledger archive", null) }
                         }
                     }
                     "archivePreferences" -> result.success(mapOf(
@@ -757,6 +765,10 @@ class MainActivity : FlutterActivity() {
                             require(row.length <= 8192)
                             check(bankPreferences.edit().putString("$origin|$id", row).commit())
                         }
+                        "pendingCategoryCorrections" -> {
+                            val prefix = categoryCorrectionKey(checkNotNull(call.argument<String>("origin")), "")
+                            categoryPreferences.all.keys.filter { it.startsWith(prefix) }.map { it.removePrefix(prefix) }
+                        }
                         "categoryPending", "categoryStage", "categoryClear" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             val transaction = checkNotNull(call.argument<String>("transactionId"))
@@ -764,7 +776,7 @@ class MainActivity : FlutterActivity() {
                                 call.argument<Boolean>("receiptMatch") == true -> "receipt-match|$origin|$transaction"
                                 call.argument<Boolean>("cardPosting") == true -> "card-posting|$origin|$transaction"
                                 call.argument<Boolean>("receiptSplit") == true -> "receipt-split|$origin|$transaction"
-                                else -> "$origin|$transaction"
+                                else -> categoryCorrectionKey(origin, transaction)
                             }
                             val saved = categoryPreferences.getString(key, null)
                             when (call.method) {

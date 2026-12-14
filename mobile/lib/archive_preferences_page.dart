@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'archive_client.dart';
 import 'archive_retention.dart';
-import 'sync.dart' show AndroidCashFlow;
+import 'sync.dart' show AndroidCashFlow, AndroidOutbox;
 import 'usb_archive_receipt.dart';
 import 'usb_desktop_identity.dart';
 
@@ -78,6 +78,11 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
           'Sync the ledger before preparing an archive.',
         );
       }
+      final pendingCorrections =
+          (await AndroidOutbox.channel.invokeListMethod<String>(
+            'pendingCategoryCorrections',
+            {'origin': origin},
+          ))!.toSet();
       final now = DateTime.now();
       final eligible =
           statement.entries
@@ -86,7 +91,9 @@ class _ArchivePreferencesPageState extends State<ArchivePreferencesPage> {
                   recordedAt: row.occurredAt,
                   now: now,
                   fullySynced: true,
-                  reviewResolved: true,
+                  reviewResolved: !pendingCorrections.contains(
+                    row.transactionId,
+                  ),
                 ),
               )
               .toList()
