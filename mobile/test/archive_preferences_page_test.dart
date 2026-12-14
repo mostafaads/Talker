@@ -6,8 +6,81 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:talker/archive_preferences_page.dart';
 import 'package:talker/archive_retention.dart';
+import 'package:talker/sync.dart' show AndroidOutbox;
 
 void main() {
+  testWidgets(
+    'preparing a ledger archive skips an older expense under correction',
+    (tester) async {
+      const channel = MethodChannel('test.talker/archive-review');
+      const origin = 'https://fixture.example.test';
+      const transaction = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        return switch (call.method) {
+          'archivePreferences' => {'startMinute': -1, 'endMinute': -1},
+          'approvedArchiveCandidates' => [],
+          'stagedLedgerArchive' ||
+          'verifiedLedgerReturn' ||
+          'usbDesktopFingerprint' ||
+          'loadUsbSavedReturn' => null,
+          _ => throw StateError(call.method),
+        };
+      });
+      messenger.setMockMethodCallHandler(AndroidOutbox.channel, (call) async {
+        switch (call.method) {
+          case 'cashFlowStatement':
+            expectSync(call.arguments, {'endpoint': origin});
+            return {
+              'complete': true,
+              'records': [
+                jsonEncode({
+                  'transaction_id': transaction,
+                  'event_id': 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+                  'kind': 'expense',
+                  'label': 'Synthetic expense',
+                  'occurred_at': '2020-01-01T12:00:00Z',
+                  'currency': 'EGP',
+                  'amount_minor': 4200,
+                  'time_zone': 'Africa/Cairo',
+                  'status': 'confirmed',
+                  'category_id': 'uncategorized',
+                }),
+              ],
+            };
+          case 'pendingCategoryCorrections':
+            expectSync(call.arguments, {'origin': origin});
+            return [transaction];
+          default:
+            throw StateError(call.method);
+        }
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(AndroidOutbox.channel, null);
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ArchivePreferencesPage(
+            channel: channel,
+            origin: origin,
+            desktopToken: '',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final prepare = find.text('Prepare');
+      await tester.ensureVisible(prepare);
+      await tester.tap(prepare);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('There are no older ledger transactions ready to archive.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets(
     'a ledger return reports confirmation only after native verification',
     (tester) async {
