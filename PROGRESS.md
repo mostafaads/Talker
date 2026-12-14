@@ -613,3 +613,9 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - On Windows at `916f64d45eb5a4dfe0c430ab6b4e5052bfc24b8e`, used synthetic loopback requests to export the same ledger with and without `--receipt-db`. CSV, JSON and XLSX all retained the confirmed card alert ID and the canonical cross-currency receipt ID on the expense, plus the bank reconciliation evidence ID on a separate refund. The separately approved receipt link appeared in all three formats when the receipt database was configured.
 - The regression exercises the actual export route. It passed along with the three existing ledger export tests. The [export contract](LEDGER_EXPORT.md#desktop-setup-and-verification) now explains the receipt database requirement for metadata and the verified archive requirement for recovering original bytes.
 - The desktop follow-up is ready for review after draft #150. Android device verification stays with the laptop. No additional backend implementation is required for this export behavior.
+
+## 2026-12-14 · Confirmed purchase anomaly rules
+
+- The existing repeated-purchase receipt fixture deals with OCR rows and preserves distinct purchases. Windows #151 did not have a ledger rule for short bursts of equal amounts or high-frequency confirmed purchases.
+- Added a read-only advisory rule that takes an explicit time window and two counts. The original proposal of three identical amounts or five purchases in 30 minutes appears only in synthetic fixtures. The inclusive boundary, currency separation, distinct purchases, exact retry, declines, pending alerts, transfers and reversals passed. Export rows and sums were unchanged by evaluation.
+- The Windows suite ran 159 tests with 158 passes and one opt-in TLS skip. Threshold approval and any review surface remain separate.
