@@ -99,6 +99,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [x] **Second desktop** (@mostafaads) · Draft [read-only confirmed purchase anomaly rules](PURCHASE_ANOMALIES.md) with configurable thresholds and synthetic boundary fixtures.
 - [x] **Second desktop** (@mostafaads) · Draft the [transaction-scoped anomaly Review response](PURCHASE_ANOMALIES.md#proposed-review-read) and shared Android fixtures.
+- [x] **Second desktop** (@mostafaads) · Verify the anomaly Review wire fixtures over a [disposable authenticated loopback](PURCHASE_ANOMALIES.md#disposable-android-handoff).
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`

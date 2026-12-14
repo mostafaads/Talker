@@ -24,3 +24,15 @@ A valid expense returns HTTP 200 with an empty `anomalies` array when there is n
 A future handler uses the existing `401 unauthorized` and `404 transaction_not_found` conventions. Invalid request IDs or query fields return `400 invalid_purchase_anomaly_review`. It serves the validated expense and findings from the same ledger snapshot. This draft shares the response builder and [wire fixtures](tests/fixtures/purchase_anomaly_review.json). The HTTP handler remains unregistered.
 
 The fixtures include separate repeated-amount and burst responses, a matching purchase with policy unset, and a configured purchase without a match. The same synthetic ledger supplies every response. Run `python -m unittest discover -s tests -p test_purchase_anomaly_review.py -v` to compare the fixture bodies with the Windows response builder.
+
+## Disposable Android handoff
+
+From this draft, run the fixture-only Windows server from the repository root.
+
+```powershell
+python -m tools.purchase_anomaly_review_harness --port 18765 --fixture-policy
+```
+
+Use base URL `http://127.0.0.1:18765` via the Android debug loopback connection and bearer token `synthetic-purchase-anomaly-fixture-token`. The server seeds the five purchases and uses the policy in the [shared fixture](tests/fixtures/purchase_anomaly_review.json). The canonical ID ending in `0003` returns the repeated-amount hint, and the ID ending in `0005` returns the high-frequency hint. Restart the harness without `--fixture-policy` for empty hints with the same purchase IDs. Stop with Ctrl+C to remove the temporary ledger.
+
+The ordinary desktop entry point does not register this fixture route. No settings file or existing ledger is read by the harness. Run `python -m unittest discover -s tests -p test_purchase_anomaly_loopback.py -v` to repeat the authenticated responses and before-and-after checks on the ledger and JSON export.

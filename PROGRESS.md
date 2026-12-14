@@ -624,3 +624,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Proposed a transaction-scoped authenticated Review read with reason codes and ordered canonical purchase IDs. Shared synthetic responses cover repeated amount, burst, missing policy and a configured purchase without a hint. The response builder leaves the list empty if any required threshold is missing. The HTTP route remains unregistered.
 - Four focused anomaly tests passed. The default Windows rerun passed 159 tests with one opt-in archive TLS skip. An existing archive HTTP test hit a Windows connection abort on the first run, then passed alone and in the full rerun.
+
+## 2026-12-14 · Disposable anomaly Review loopback
+
+- Ran the #172 shared synthetic fixtures through an authenticated Windows loopback server that registers the Review GET only inside the harness. Configured repeated-amount and burst responses preserved the exact reason codes and ordered canonical IDs. Omitting the fixture policy returned an empty list. Missing or wrong credentials and invalid or missing purchases returned the documented errors.
+- Compared all SQLite rows and the JSON ledger export before and after the reads. Both views stayed identical. The default Windows suite ran 162 tests with 161 passes and one opt-in archive TLS skip. The Android handoff includes commands for both policy modes.
