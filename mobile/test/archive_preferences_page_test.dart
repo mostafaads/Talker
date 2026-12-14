@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,151 @@ import 'package:talker/archive_retention.dart';
 import 'package:talker/sync.dart' show AndroidOutbox;
 
 void main() {
+  testWidgets('scheduled backup consent stays separate for each desktop', (
+    tester,
+  ) async {
+    const channel = MethodChannel('test.talker/automatic-ledger-backup');
+    const first = 'https://first.example.test';
+    const second = 'https://second.example.test';
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var active = first;
+    final stored = <String, bool>{};
+    final writes = <(String, bool)>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return switch (call.method) {
+        'archivePreferences' => {'startMinute': 540, 'endMinute': 600},
+        'approvedArchiveCandidates' => [],
+        'stagedLedgerArchive' => 1,
+        'verifiedLedgerReturn' ||
+        'usbDesktopFingerprint' ||
+        'loadUsbSavedReturn' => null,
+        _ => throw StateError(call.method),
+      };
+    });
+    messenger.setMockMethodCallHandler(AndroidOutbox.channel, (call) async {
+      final origin = call.arguments['origin'] as String;
+      if (origin != active) return null;
+      switch (call.method) {
+        case 'ledgerArchiveAutomatic':
+          return stored[origin] ?? false;
+        case 'setLedgerArchiveAutomatic':
+          final enabled = call.arguments['enabled'] as bool;
+          stored[origin] = enabled;
+          writes.add((origin, enabled));
+          return true;
+        default:
+          throw StateError(call.method);
+      }
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      messenger.setMockMethodCallHandler(AndroidOutbox.channel, null);
+    });
+
+    final option = find.widgetWithText(
+      SwitchListTile,
+      'Scheduled ledger backups',
+    );
+    Future<void> open(String origin) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ArchivePreferencesPage(
+            channel: channel,
+            origin: origin,
+            desktopToken: '',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(option, 120);
+      await tester.pumpAndSettle();
+    }
+
+    SwitchListTile control() => tester.widget<SwitchListTile>(option);
+    await open(first);
+    expect(control().value, isFalse);
+    expect(find.textContaining(first), findsOneWidget);
+    expect(find.textContaining('older than three months'), findsOneWidget);
+    expect(find.textContaining('aren’t available yet'), findsOneWidget);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(control().value, isTrue);
+
+    active = second;
+    await open(second);
+    expect(find.textContaining(second), findsOneWidget);
+    expect(control().value, isFalse);
+    expect(writes, [(first, true)]);
+
+    active = first;
+    await open(first);
+    expect(control().value, isTrue);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(control().value, isFalse);
+    expect(writes, [(first, true), (first, false)]);
+    expect(find.text('Copy for USB'), findsOneWidget);
+
+    await open(second);
+    expect(control().value, isFalse);
+    expect(control().onChanged, isNull);
+    expect(find.textContaining('Save this desktop in Sync'), findsOneWidget);
+  });
+
+  testWidgets('a late read for the previous desktop cannot show its consent', (
+    tester,
+  ) async {
+    const channel = MethodChannel('test.talker/automatic-ledger-switch');
+    const first = 'https://first.example.test';
+    const second = 'https://second.example.test';
+    final firstReply = Completer<bool>();
+    final secondReply = Completer<bool>();
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'archivePreferences'
+          ? {'startMinute': -1, 'endMinute': -1}
+          : null,
+    );
+    messenger.setMockMethodCallHandler(AndroidOutbox.channel, (call) {
+      expect(call.method, 'ledgerArchiveAutomatic');
+      return call.arguments['origin'] == first
+          ? firstReply.future
+          : secondReply.future;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(channel, null);
+      messenger.setMockMethodCallHandler(AndroidOutbox.channel, null);
+    });
+
+    Future<void> show(String origin) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ArchivePreferencesPage(channel: channel, origin: origin),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final option = find.widgetWithText(
+      SwitchListTile,
+      'Scheduled ledger backups',
+    );
+    await show(first);
+    await show(second);
+    firstReply.complete(true);
+    await tester.pumpAndSettle();
+    var control = tester.widget<SwitchListTile>(option);
+    expect(control.value, isFalse);
+    expect(control.onChanged, isNull);
+    secondReply.complete(false);
+    await tester.pumpAndSettle();
+    control = tester.widget<SwitchListTile>(option);
+    expect(control.value, isFalse);
+    expect(control.onChanged, isNotNull);
+  });
+
   testWidgets(
     'preparing a ledger archive skips an older expense under correction',
     (tester) async {

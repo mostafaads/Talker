@@ -757,7 +757,7 @@ class MainActivity : FlutterActivity() {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             check(desktopPreferences.edit().putString("origin", origin).commit())
                         }
-                        "ledgerArchiveExecutionState", "setLedgerArchiveAutomatic",
+                        "ledgerArchiveExecutionState", "ledgerArchiveAutomatic", "setLedgerArchiveAutomatic",
                         "pendingLedgerWirelessUpload", "saveLedgerWirelessReceipt" -> {
                             val origin = checkNotNull(call.argument<String>("origin"))
                             if (desktopPreferences.getString("origin", null) != origin) {
@@ -767,6 +767,7 @@ class MainActivity : FlutterActivity() {
                                 val prefs = backupPreferences.all
                                 val automatic = prefs[key] == true
                                 when (call.method) {
+                                    "ledgerArchiveAutomatic" -> automatic
                                     "ledgerArchiveExecutionState" -> mapOf(
                                         "automatic" to automatic,
                                         "startMinute" to prefs["archiveStartMinute"],
