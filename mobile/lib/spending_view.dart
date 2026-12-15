@@ -98,7 +98,7 @@ class SpendingView extends StatelessWidget {
                 style: text.headlineMedium,
               ),
               const SizedBox(height: 14),
-              _PeriodControl(period: period, onSelect: onSelectPeriod),
+              SpendingPeriodControl(period: period, onSelect: onSelectPeriod),
               const SizedBox(height: 11),
               Row(
                 children: [
@@ -314,18 +314,24 @@ class SpendingView extends StatelessWidget {
   }
 }
 
-class _PeriodControl extends StatelessWidget {
-  const _PeriodControl({required this.period, required this.onSelect});
+class SpendingPeriodControl extends StatelessWidget {
+  const SpendingPeriodControl({
+    super.key,
+    required this.period,
+    required this.onSelect,
+    this.options = SpendingPeriod.values,
+  });
 
   final SpendingPeriod period;
   final ValueChanged<SpendingPeriod> onSelect;
+  final List<SpendingPeriod> options;
 
   @override
   Widget build(BuildContext context) => TalkerPanel(
     padding: const EdgeInsets.all(4),
     child: Row(
       children: [
-        for (final option in SpendingPeriod.values)
+        for (final option in options)
           Expanded(
             child: Semantics(
               selected: option == period,
