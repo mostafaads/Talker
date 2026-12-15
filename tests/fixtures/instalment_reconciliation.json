@@ -1,0 +1,282 @@
+{
+  "purchases": [
+    {
+      "transaction_id": "19000000-0000-4000-8000-000000000001",
+      "occurred_at": "2026-12-06T10:00:00Z",
+      "currency": "EGP",
+      "amount_minor": 120000
+    },
+    {
+      "transaction_id": "19000000-0000-4000-8000-000000000002",
+      "occurred_at": "2026-12-06T11:00:00Z",
+      "currency": "EGP",
+      "amount_minor": 120000
+    }
+  ],
+  "plans": [
+    {
+      "plan_id": "19000000-0000-4000-8000-000000000011",
+      "purchase_transaction_id": "19000000-0000-4000-8000-000000000001"
+    },
+    {
+      "plan_id": "19000000-0000-4000-8000-000000000012",
+      "purchase_transaction_id": "19000000-0000-4000-8000-000000000002"
+    }
+  ],
+  "payments": [
+    {
+      "payment_id": "19000000-0000-4000-8000-000000000021",
+      "evidence_id": "19000000-0000-4000-8000-000000000031",
+      "status": "confirmed",
+      "occurred_at": "2026-12-14T21:59:00Z",
+      "currency": "EGP",
+      "amount_minor": 40000
+    },
+    {
+      "payment_id": "19000000-0000-4000-8000-000000000022",
+      "evidence_id": "19000000-0000-4000-8000-000000000032",
+      "status": "confirmed",
+      "occurred_at": "2026-12-14T22:00:00Z",
+      "currency": "EGP",
+      "amount_minor": 40000
+    },
+    {
+      "payment_id": "19000000-0000-4000-8000-000000000023",
+      "evidence_id": "19000000-0000-4000-8000-000000000033",
+      "status": "pending",
+      "occurred_at": null,
+      "currency": "EGP",
+      "amount_minor": 40000
+    }
+  ],
+  "review_cases": [
+    {
+      "name": "ambiguous_plan",
+      "payment_id": "19000000-0000-4000-8000-000000000021",
+      "proposed_targets": [
+        {
+          "plan_id": "19000000-0000-4000-8000-000000000011"
+        },
+        {
+          "plan_id": "19000000-0000-4000-8000-000000000012"
+        }
+      ],
+      "input": null,
+      "expected": {
+        "outcome": "needs_review",
+        "new_links": 0,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    },
+    {
+      "name": "confirm_plan_link",
+      "input": {
+        "decision_id": "19000000-0000-4000-8000-000000000041",
+        "approved": true,
+        "payment_id": "19000000-0000-4000-8000-000000000021",
+        "evidence_id": "19000000-0000-4000-8000-000000000031",
+        "target": {
+          "plan_id": "19000000-0000-4000-8000-000000000011"
+        }
+      },
+      "expected": {
+        "outcome": "linked",
+        "acknowledgement": {
+          "decision_id": "19000000-0000-4000-8000-000000000041",
+          "payment_id": "19000000-0000-4000-8000-000000000021",
+          "evidence_id": "19000000-0000-4000-8000-000000000031",
+          "target": {
+            "plan_id": "19000000-0000-4000-8000-000000000011"
+          }
+        },
+        "new_links": 1,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    },
+    {
+      "name": "exact_retry",
+      "input": {
+        "decision_id": "19000000-0000-4000-8000-000000000041",
+        "approved": true,
+        "payment_id": "19000000-0000-4000-8000-000000000021",
+        "evidence_id": "19000000-0000-4000-8000-000000000031",
+        "target": {
+          "plan_id": "19000000-0000-4000-8000-000000000011"
+        }
+      },
+      "expected": {
+        "outcome": "replayed",
+        "acknowledgement": {
+          "decision_id": "19000000-0000-4000-8000-000000000041",
+          "payment_id": "19000000-0000-4000-8000-000000000021",
+          "evidence_id": "19000000-0000-4000-8000-000000000031",
+          "target": {
+            "plan_id": "19000000-0000-4000-8000-000000000011"
+          }
+        },
+        "new_links": 0,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    },
+    {
+      "name": "changed_decision",
+      "input": {
+        "decision_id": "19000000-0000-4000-8000-000000000041",
+        "approved": true,
+        "payment_id": "19000000-0000-4000-8000-000000000021",
+        "evidence_id": "19000000-0000-4000-8000-000000000031",
+        "target": {
+          "plan_id": "19000000-0000-4000-8000-000000000012"
+        }
+      },
+      "expected": {
+        "outcome": "decision_conflict",
+        "new_links": 0,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    },
+    {
+      "name": "same_payment_new_decision",
+      "input": {
+        "decision_id": "19000000-0000-4000-8000-000000000043",
+        "approved": true,
+        "payment_id": "19000000-0000-4000-8000-000000000021",
+        "evidence_id": "19000000-0000-4000-8000-000000000031",
+        "target": {
+          "purchase_transaction_id": "19000000-0000-4000-8000-000000000001"
+        }
+      },
+      "expected": {
+        "outcome": "already_linked",
+        "new_links": 0,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    },
+    {
+      "name": "distinct_equal_payment",
+      "input": {
+        "decision_id": "19000000-0000-4000-8000-000000000042",
+        "approved": true,
+        "payment_id": "19000000-0000-4000-8000-000000000022",
+        "evidence_id": "19000000-0000-4000-8000-000000000032",
+        "target": {
+          "purchase_transaction_id": "19000000-0000-4000-8000-000000000001"
+        }
+      },
+      "expected": {
+        "outcome": "linked",
+        "acknowledgement": {
+          "decision_id": "19000000-0000-4000-8000-000000000042",
+          "payment_id": "19000000-0000-4000-8000-000000000022",
+          "evidence_id": "19000000-0000-4000-8000-000000000032",
+          "target": {
+            "purchase_transaction_id": "19000000-0000-4000-8000-000000000001"
+          }
+        },
+        "new_links": 1,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    },
+    {
+      "name": "pending_payment",
+      "input": {
+        "decision_id": "19000000-0000-4000-8000-000000000044",
+        "approved": true,
+        "payment_id": "19000000-0000-4000-8000-000000000023",
+        "evidence_id": "19000000-0000-4000-8000-000000000033",
+        "target": {
+          "plan_id": "19000000-0000-4000-8000-000000000011"
+        }
+      },
+      "expected": {
+        "outcome": "payment_unconfirmed",
+        "new_links": 0,
+        "new_purchases": 0,
+        "new_payment_movements": 0
+      }
+    }
+  ],
+  "accounting_example": {
+    "purchase_transaction_id": "19000000-0000-4000-8000-000000000001",
+    "settled_principal_payment_ids": [
+      "19000000-0000-4000-8000-000000000021",
+      "19000000-0000-4000-8000-000000000022"
+    ],
+    "confirmed_actual_outflow_minor_by_cairo_day": {
+      "2026-12-14": 40000,
+      "2026-12-15": 40000
+    },
+    "principal_spending_minor_by_cairo_day": {
+      "2026-12-14": 40000,
+      "2026-12-15": 40000
+    },
+    "spending_category_label": "Installments",
+    "spending_periods": [
+      {
+        "range": "week",
+        "start": "2026-12-14",
+        "end": "2026-12-20",
+        "item_total_minor": 80000
+      },
+      {
+        "range": "month",
+        "start": "2026-12-01",
+        "end": "2026-12-31",
+        "item_total_minor": 80000
+      },
+      {
+        "range": "custom",
+        "start": "2026-12-06",
+        "end": "2026-12-14",
+        "item_total_minor": 40000
+      }
+    ],
+    "payment_breakdown": {
+      "cash_outflow_minor": 42000,
+      "principal_minor": 40000,
+      "financing_fee_minor": 2000
+    }
+  },
+  "financing_fee_example": {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "currency": "EGP",
+    "original_price_minor_by_item": {
+      "19000000-0000-4000-8000-000000000051": 1000000,
+      "19000000-0000-4000-8000-000000000052": 500000
+    },
+    "cleared_fee_payments": [
+      {
+        "item_id": "19000000-0000-4000-8000-000000000051",
+        "cleared_at": "2026-03-15T10:00:00Z",
+        "fee_minor": 30000
+      },
+      {
+        "item_id": "19000000-0000-4000-8000-000000000051",
+        "cleared_at": "2026-09-15T10:00:00Z",
+        "fee_minor": 40000
+      },
+      {
+        "item_id": "19000000-0000-4000-8000-000000000052",
+        "cleared_at": "2026-12-15T10:00:00Z",
+        "fee_minor": 30000
+      },
+      {
+        "item_id": "19000000-0000-4000-8000-000000000052",
+        "cleared_at": "2026-12-31T22:00:00Z",
+        "fee_minor": 20000
+      }
+    ],
+    "expected": {
+      "fees_paid_minor": 100000,
+      "original_product_cost_minor": 1500000,
+      "extra_percent": "6.67"
+    }
+  }
+}
