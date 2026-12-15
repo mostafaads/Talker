@@ -52,7 +52,7 @@ class InstalmentContractFixtureTest(unittest.TestCase):
             self.assertEqual(cases[name]["expected"]["new_links"], 0)
         self.assertEqual(len(cases["ambiguous_plan"]["proposed_targets"]), 2)
 
-    def test_accounting_examples_agree_on_actual_outflow_and_separate_spending_timing(self):
+    def test_cleared_principal_is_grouped_by_purchase_within_each_cairo_period(self):
         sample = FIXTURE["accounting_example"]
         purchase = next(row for row in FIXTURE["purchases"] if row["transaction_id"] == sample["purchase_transaction_id"])
         confirmed = [row for row in FIXTURE["payments"] if row["status"] == "confirmed"]
@@ -64,8 +64,16 @@ class InstalmentContractFixtureTest(unittest.TestCase):
             day = datetime.fromisoformat(payment["occurred_at"]).astimezone(cairo).date().isoformat()
             outflow[day] += payment["amount_minor"]
         self.assertEqual(dict(outflow), sample["confirmed_actual_outflow_minor_by_cairo_day"])
-        self.assertEqual(dict(outflow), sample["illustrative_paid_principal_spending_minor_by_cairo_day"])
-        purchase_day = datetime.fromisoformat(purchase["occurred_at"]).astimezone(cairo).date().isoformat()
-        self.assertEqual({purchase_day: purchase["amount_minor"]},
-                         sample["illustrative_purchase_date_spending_minor_by_cairo_day"])
+        self.assertEqual(dict(outflow), sample["principal_spending_minor_by_cairo_day"])
+        self.assertEqual(sample["spending_category_label"], "Installments")
+        plans = {row["plan_id"]: row["purchase_transaction_id"] for row in FIXTURE["plans"]}
+        for case in FIXTURE["review_cases"]:
+            if case["expected"]["new_links"]:
+                target = case["input"]["target"]
+                item = target["purchase_transaction_id"] if "purchase_transaction_id" in target else plans[target["plan_id"]]
+                self.assertEqual(item, purchase["transaction_id"])
+        for period in sample["spending_periods"]:
+            with self.subTest(period=period["range"]):
+                item_total = sum(amount for day, amount in outflow.items() if period["start"] <= day <= period["end"])
+                self.assertEqual(item_total, period["item_total_minor"])
         self.assertEqual(purchase["amount_minor"] - sum(outflow.values()), 40000)

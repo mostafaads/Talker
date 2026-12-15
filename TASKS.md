@@ -98,7 +98,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 - [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
 - [x] **Second desktop** (@mostafaads) · Draft the [instalment review contract](INSTALMENT_RECONCILIATION.md) and verify synthetic fixtures for explicit association and exact retry.
-- [ ] **Owner decision** · Choose [principal spending timing and financing fee treatment](INSTALMENT_RECONCILIATION.md#spending-and-cash-flow-policy-for-mostafa) before implementing accounting projections.
+- [ ] **Owner decision** · Choose [how financing fees appear](INSTALMENT_RECONCILIATION.md#financing-fee-decision) before implementing accounting projections.
 - [ ] Add append-only review decisions, reversible learning rules and optional targeted Gmail ingestion.
 - [x] Implement the local resumable evidence archive and verified restore with synthetic manifests. @mostafaads · `feature/desktop-verified-archive`
 - [x] Implement and verify the authenticated archive start, resume, receipt and restore routes. @mostafaads · `feature/desktop-verified-archive`

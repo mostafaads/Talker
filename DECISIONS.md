@@ -226,3 +226,5 @@
 ## Instalment payment reconciliation
 
 - Keep a confirmed payment identity separate from the purchase, plan and raw evidence. Draft one explicit association per payment and preserve records on ambiguous matches. The existing spec requires principal to count once and leaves spending timing and fee treatment open for owner review.
+
+- On 2026-12-15, Mostafa chose to count cleared principal in Spending under Installments on its Cairo payment date. Filter by the selected period before grouping payments by their original item. Fee treatment remains open.

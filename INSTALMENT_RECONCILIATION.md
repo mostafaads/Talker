@@ -1,6 +1,6 @@
 # Instalment payment reconciliation draft
 
-Talker tracks instalment payments separately from purchases and counts purchase principal once. This draft specifies the review association and replay invariants. The accounting examples are alternatives for review. The current desktop feeds, balances and [v1 export](LEDGER_EXPORT.md) continue to use their existing transaction kinds.
+Talker tracks instalment payments separately from purchases and counts purchase principal once. This draft specifies the review association and replay invariants. It records the owner's decision on principal spending timing. The current desktop feeds, balances and [v1 export](LEDGER_EXPORT.md) continue to use their existing transaction kinds.
 
 ## Review one confirmed payment
 
@@ -17,17 +17,16 @@ Follow the [existing bank review conventions](BANK_RECONCILIATION.md) for owner 
 
 No API route, payment kind, plan provider or accounting projection is part of this draft.
 
-## Spending and cash-flow policy for Mostafa
+## Spending and cash-flow policy
 
-The [fixture](tests/fixtures/instalment_reconciliation.json) includes an EGP 1,200.00 financed purchase with no cash movement at origination. Two independent EGP 400.00 principal payments are confirmed on different Cairo days. A third is pending. Both accounting alternatives show the same confirmed money out on the actual payment days. The scheduled payment has no confirmed cash-flow contribution. If multiple observations describe the same settlement, they share one cash-flow identity. Where origination or settlement evidence is ambiguous, preserve it for review before projecting a new cash movement.
+Count principal under **Installments** on the Cairo date each confirmed payment clears. Group payments by the original purchase ID so a direct purchase link and a plan link for the same item appear together. The original purchase remains in history. Its full price at purchase and any unpaid instalments make no contribution to the period's Spending total.
 
-| Proposed treatment | Cairo date of purchase spending | Actual confirmed cash flow |
-| --- | --- | --- |
-| Recognize principal at purchase | EGP 1,200.00 on Dec 6. Later principal payments contribute zero additional spending. | EGP 400.00 out on Dec 14 and EGP 400.00 out on Dec 15. |
-| Recognize principal as paid | EGP 400.00 on Dec 14 and EGP 400.00 on Dec 15. The purchase record remains in history. The remaining EGP 400.00 enters spending only if paid. | EGP 400.00 out on Dec 14 and EGP 400.00 out on Dec 15. |
+Apply the selected week, month or inclusive custom Cairo date range to payment clearance dates before grouping. Show each item's subtotal from the payments inside that range. Keep the item's identity when its payments appear in different periods.
 
-A separately evidenced fee changes the full cash outflow. For example, a posted EGP 420.00 debit with EGP 400.00 principal and EGP 20.00 fee moves EGP 420.00 in cash and settles EGP 400.00 of principal. If the evidence gives only EGP 420.00, the split remains unresolved.
+The [fixture](tests/fixtures/instalment_reconciliation.json) contains an EGP 1,200.00 financed purchase with no cash movement when it was made. EGP 400.00 cleared on Dec 14 and another EGP 400.00 cleared on Dec 15. Each appears once in confirmed cash outflow. A custom range ending Dec 14 shows EGP 400.00 for the item, and December shows EGP 800.00. The third, pending payment contributes zero.
 
-**Decision needed from Mostafa.** Should financed principal enter Spending on the original purchase date or as each principal payment clears? Should separately evidenced financing fees enter Spending on their payment date under a financing category, or be shown only in Cash flow? Until those choices are made, this draft defines association and replay only.
+## Financing fee decision
 
-The synthetic examples include ambiguous targets, explicit plan and purchase links, exact retry, changed input, a fresh decision for the same payment, a distinct equal-amount payment, and pending evidence. Run `python -m unittest discover -s tests -p test_instalment_contract.py -v` for fixture consistency checks.
+Suppose EGP 420.00 leaves your account in one payment. EGP 400.00 pays for the item and EGP 20.00 is a financing fee. Cash flow shows the full EGP 420.00 that left your account. Should Spending under Installments also show EGP 420.00, or show EGP 400.00 and leave the fee visible only in Cash flow? If the evidence gives only the combined debit, the principal and fee split remains unresolved.
+
+The draft records the confirmed principal rule. Fee treatment is open. The synthetic examples cover ambiguous targets, explicit plan and purchase links, exact retry, changed input, an already linked payment, and period totals. Run `python -m unittest discover -s tests -p test_instalment_contract.py -v` for the fixture checks.

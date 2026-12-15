@@ -618,3 +618,7 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 
 - Drafted explicit links from an existing confirmed payment to one purchase or plan, with stable exact retry, identity-based deduplication and retention of ambiguous evidence. The fixture separates actual Cairo-day outflow from two proposed timings for purchase principal in Spending. Fee treatment and principal timing await an owner decision.
 - Both instalment fixture checks and six existing bank-reconciliation and export tests passed. Two Windows full-suite attempts hit WinError 10053 in existing loopback tests. The category-tree, archive HTTP and first-seen receipt modules each passed in isolation. No production code was changed.
+
+## 2026-12-15 · Instalment spending decision
+
+- Recorded the cleared-payment timing, Installments category and original-purchase grouping for weekly, monthly and custom periods. Both instalment fixture checks passed. Financing fees remain an owner decision.

@@ -212,12 +212,30 @@
       "2026-12-14": 40000,
       "2026-12-15": 40000
     },
-    "illustrative_purchase_date_spending_minor_by_cairo_day": {
-      "2026-12-06": 120000
-    },
-    "illustrative_paid_principal_spending_minor_by_cairo_day": {
+    "principal_spending_minor_by_cairo_day": {
       "2026-12-14": 40000,
       "2026-12-15": 40000
-    }
+    },
+    "spending_category_label": "Installments",
+    "spending_periods": [
+      {
+        "range": "week",
+        "start": "2026-12-14",
+        "end": "2026-12-20",
+        "item_total_minor": 80000
+      },
+      {
+        "range": "month",
+        "start": "2026-12-01",
+        "end": "2026-12-31",
+        "item_total_minor": 80000
+      },
+      {
+        "range": "custom",
+        "start": "2026-12-06",
+        "end": "2026-12-14",
+        "item_total_minor": 40000
+      }
+    ]
   }
 }
