@@ -1,5 +1,6 @@
 from collections import defaultdict
 from datetime import datetime
+from decimal import Decimal
 import json
 from pathlib import Path
 import unittest
@@ -77,3 +78,23 @@ class InstalmentContractFixtureTest(unittest.TestCase):
                 item_total = sum(amount for day, amount in outflow.items() if period["start"] <= day <= period["end"])
                 self.assertEqual(item_total, period["item_total_minor"])
         self.assertEqual(purchase["amount_minor"] - sum(outflow.values()), 40000)
+
+    def test_financing_fees_count_each_in_range_payment_and_each_item_once(self):
+        split = FIXTURE["accounting_example"]["payment_breakdown"]
+        self.assertEqual(split["principal_minor"] + split["financing_fee_minor"], split["cash_outflow_minor"])
+        example = FIXTURE["financing_fee_example"]
+        cairo = ZoneInfo("Africa/Cairo")
+        fees = 0
+        items = set()
+        for payment in example["cleared_fee_payments"]:
+            day = datetime.fromisoformat(payment["cleared_at"]).astimezone(cairo).date().isoformat()
+            if example["start"] <= day <= example["end"]:
+                fees += payment["fee_minor"]
+                items.add(payment["item_id"])
+        product_cost = sum(example["original_price_minor_by_item"][item] for item in items)
+        percentage = (Decimal(fees) * 100 / product_cost).quantize(Decimal("0.01"))
+        self.assertEqual(
+            {"fees_paid_minor": fees, "original_product_cost_minor": product_cost,
+             "extra_percent": str(percentage)},
+            example["expected"],
+        )

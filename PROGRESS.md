@@ -622,3 +622,5 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 ## 2026-12-15 · Instalment spending decision
 
 - Recorded the cleared-payment timing, Installments category and original-purchase grouping for weekly, monthly and custom periods. Both instalment fixture checks passed. Financing fees remain an owner decision.
+
+- Recorded the requested fee breakdown, custom period and extra percentage. Three instalment fixture checks passed, including the full debit split and a year of fees with two payments for the same item.

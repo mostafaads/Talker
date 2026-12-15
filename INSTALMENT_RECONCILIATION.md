@@ -25,8 +25,12 @@ Apply the selected week, month or inclusive custom Cairo date range to payment c
 
 The [fixture](tests/fixtures/instalment_reconciliation.json) contains an EGP 1,200.00 financed purchase with no cash movement when it was made. EGP 400.00 cleared on Dec 14 and another EGP 400.00 cleared on Dec 15. Each appears once in confirmed cash outflow. A custom range ending Dec 14 shows EGP 400.00 for the item, and December shows EGP 800.00. The third, pending payment contributes zero.
 
-## Financing fee decision
+## Financing fees in Installments
 
-Suppose EGP 420.00 leaves your account in one payment. EGP 400.00 pays for the item and EGP 20.00 is a financing fee. Cash flow shows the full EGP 420.00 that left your account. Should Spending under Installments also show EGP 420.00, or show EGP 400.00 and leave the fee visible only in Cash flow? If the evidence gives only the combined debit, the principal and fee split remains unresolved.
+Show the full cleared debit once in Cash flow. For an EGP 420.00 debit made up of EGP 400.00 principal and EGP 20.00 financing fee, display EGP 420.00 out. Within Spending → Installments, keep principal and financing fees as separate components under the original item. A total-paid figure includes both components once. If the evidence gives only the combined debit, leave its principal and fee split unresolved.
 
-The draft records the confirmed principal rule. Fee treatment is open. The synthetic examples cover ambiguous targets, explicit plan and purchase links, exact retry, changed input, an already linked payment, and period totals. Run `python -m unittest discover -s tests -p test_instalment_contract.py -v` for the fixture checks.
+Add a **Financing fees** action with a text label inside Installments. The detail page starts with the selected Spending period and supports a custom range, including a year. Use Cairo clearance dates for the fees, even if their purchases occurred before the range. Per currency, show financing fees paid, original product cost, and the percentage paid extra.
+
+For the percentage, divide fees actually paid in the selected period by the original one-time prices of the items whose fees are included, counting each item once, then multiply by 100. For example, EGP 1,000.00 in fees on products costing EGP 15,000.00 is **6.67% extra**. The label reads ‘Paid extra in this period’. If an included item’s price is unknown or unavailable in the same currency, still show the known fees and mark the percentage unavailable.
+
+The synthetic fixtures cover payment splits, a year of fee payments, and repeated fee payments for one item. Run `python -m unittest discover -s tests -p test_instalment_contract.py -v` for the fixture checks.

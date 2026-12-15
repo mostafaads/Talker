@@ -236,6 +236,47 @@
         "end": "2026-12-14",
         "item_total_minor": 40000
       }
-    ]
+    ],
+    "payment_breakdown": {
+      "cash_outflow_minor": 42000,
+      "principal_minor": 40000,
+      "financing_fee_minor": 2000
+    }
+  },
+  "financing_fee_example": {
+    "start": "2026-01-01",
+    "end": "2026-12-31",
+    "currency": "EGP",
+    "original_price_minor_by_item": {
+      "19000000-0000-4000-8000-000000000051": 1000000,
+      "19000000-0000-4000-8000-000000000052": 500000
+    },
+    "cleared_fee_payments": [
+      {
+        "item_id": "19000000-0000-4000-8000-000000000051",
+        "cleared_at": "2026-03-15T10:00:00Z",
+        "fee_minor": 30000
+      },
+      {
+        "item_id": "19000000-0000-4000-8000-000000000051",
+        "cleared_at": "2026-09-15T10:00:00Z",
+        "fee_minor": 40000
+      },
+      {
+        "item_id": "19000000-0000-4000-8000-000000000052",
+        "cleared_at": "2026-12-15T10:00:00Z",
+        "fee_minor": 30000
+      },
+      {
+        "item_id": "19000000-0000-4000-8000-000000000052",
+        "cleared_at": "2026-12-31T22:00:00Z",
+        "fee_minor": 20000
+      }
+    ],
+    "expected": {
+      "fees_paid_minor": 100000,
+      "original_product_cost_minor": 1500000,
+      "extra_percent": "6.67"
+    }
   }
 }
