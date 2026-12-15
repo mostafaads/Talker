@@ -1,0 +1,104 @@
+{
+  "ledger_id": "30000000-0000-4000-8000-000000000001",
+  "tree": [
+    {"node_id": "31000000-0000-4000-8000-000000000001", "parent_id": null, "label": "Food", "legacy_category_id": "groceries", "archived": false},
+    {"node_id": "31000000-0000-4000-8000-000000000002", "parent_id": "31000000-0000-4000-8000-000000000001", "label": "Snacks", "legacy_category_id": "groceries", "archived": false},
+    {"node_id": "31000000-0000-4000-8000-000000000003", "parent_id": "31000000-0000-4000-8000-000000000002", "label": "Chocolate", "legacy_category_id": "groceries", "archived": false}
+  ],
+  "assignment": {
+    "transaction_id": "32000000-0000-4000-8000-000000000001",
+    "initial": {"category_id": "groceries", "category_node_id": null, "revision": null},
+    "correct_id": "33000000-0000-4000-8000-000000000001",
+    "correct_request": {
+      "transaction_id": "32000000-0000-4000-8000-000000000001",
+      "action": "correct", "approved": true, "expected_revision": null,
+      "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000003"
+    },
+    "correct_response": {
+      "decision_id": "33000000-0000-4000-8000-000000000001",
+      "transaction_id": "32000000-0000-4000-8000-000000000001", "action": "correct",
+      "previous_category_id": "groceries", "previous_category_node_id": null,
+      "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000003",
+      "revision": "33000000-0000-4000-8000-000000000001"
+    },
+    "sequence": [
+      {"action": "correct", "version": 2, "status": 201},
+      {"action": "legacy_same_bucket", "version": 1, "status": 400, "node_id": "31000000-0000-4000-8000-000000000003"},
+      {"action": "legacy_different_bucket", "version": 1, "status": 201, "category_id": "shopping", "node_id": null},
+      {"action": "rename", "node_id": "31000000-0000-4000-8000-000000000002", "label": "Treats"},
+      {"action": "archive", "node_id": "31000000-0000-4000-8000-000000000003"},
+      {"action": "exact_replay", "version": 2, "status": 200, "matches": "correct_response", "live_category_id": "shopping"},
+      {"action": "legacy_undo", "version": 1, "status": 201, "category_id": "groceries", "node_id": "31000000-0000-4000-8000-000000000003"}
+    ],
+    "invalid": [
+      {"case": "stale_revision", "status": 409, "error": "category_revision_conflict"},
+      {"case": "unknown_node", "status": 404, "error": "category_node_not_found"},
+      {"case": "new_archived_assignment", "status": 409, "error": "category_node_archived"},
+      {"case": "wrong_fallback", "status": 409, "error": "category_node_fallback_mismatch"},
+      {"case": "changed_replay", "status": 409, "error": "category_decision_id_conflict"}
+    ]
+  },
+  "expenses": [
+    {"transaction_id": "32000000-0000-4000-8000-000000000001", "occurred_at": "2026-12-05T22:01:00+00:00", "kind": "expense", "status": "confirmed", "currency": "EGP", "amount_minor": 1000, "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000003"},
+    {"transaction_id": "32000000-0000-4000-8000-000000000002", "occurred_at": "2026-12-06T09:00:00+00:00", "kind": "expense", "status": "confirmed", "currency": "EGP", "amount_minor": 1800, "category_id": "other", "category_node_id": null, "receipt_split_decision_id": "34000000-0000-4000-8000-000000000001"},
+    {"transaction_id": "32000000-0000-4000-8000-000000000003", "occurred_at": "2026-12-06T11:00:00+00:00", "kind": "expense", "status": "confirmed", "currency": "USD", "amount_minor": 700, "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000003"},
+    {"transaction_id": "32000000-0000-4000-8000-000000000004", "occurred_at": "2026-12-06T11:00:00+00:00", "kind": "expense", "status": "confirmed", "currency": "EUR", "amount_minor": 500, "category_id": "groceries", "category_node_id": null},
+    {"transaction_id": "32000000-0000-4000-8000-000000000005", "occurred_at": "2026-12-05T21:59:00+00:00", "kind": "expense", "status": "confirmed", "currency": "EGP", "amount_minor": 900, "category_id": "groceries", "category_node_id": null},
+    {"transaction_id": "32000000-0000-4000-8000-000000000006", "occurred_at": "2026-12-06T10:00:00+00:00", "kind": "income", "status": "confirmed", "currency": "EGP", "amount_minor": 600}
+  ],
+  "split": {
+    "decision_id": "34000000-0000-4000-8000-000000000001",
+    "transaction_id": "32000000-0000-4000-8000-000000000002",
+    "evidence_id": "35000000-0000-4000-8000-000000000001",
+    "currency": "EGP", "expense_total_minor": 1800,
+    "allocations": [
+      {"amount_minor": 500, "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000003", "subcategory_id": null},
+      {"amount_minor": 300, "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000002", "subcategory_id": null},
+      {"amount_minor": 1000, "category_id": "shopping", "category_node_id": null, "subcategory_id": null}
+    ]
+  },
+  "legacy_split_allocations": [
+    {"amount_minor": 800, "category_id": "groceries", "subcategory_id": null},
+    {"amount_minor": 1000, "category_id": "shopping", "subcategory_id": null}
+  ],
+  "single_bucket_split": {
+    "allocations": [
+      {"amount_minor": 400, "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000002", "subcategory_id": null},
+      {"amount_minor": 600, "category_id": "groceries", "category_node_id": "31000000-0000-4000-8000-000000000003", "subcategory_id": null}
+    ],
+    "legacy_read": {"status": 409, "error": "receipt_split_requires_category_tree"},
+    "legacy_totals": {"groceries": 1000}
+  },
+  "expected_summary": {
+    "start": "2026-12-06", "end": "2026-12-06", "time_zone": "Africa/Cairo",
+    "currencies": {
+      "EGP": {"total_minor": 2800, "legacy_totals": {"groceries": 1800, "shopping": 1000}, "node_totals": {
+        "31000000-0000-4000-8000-000000000001": {"direct_minor": 0, "total_minor": 1800},
+        "31000000-0000-4000-8000-000000000002": {"direct_minor": 300, "total_minor": 1800},
+        "31000000-0000-4000-8000-000000000003": {"direct_minor": 1500, "total_minor": 1500}
+      }},
+      "USD": {"total_minor": 700, "legacy_totals": {"groceries": 700}, "node_totals": {
+        "31000000-0000-4000-8000-000000000001": {"direct_minor": 0, "total_minor": 700},
+        "31000000-0000-4000-8000-000000000002": {"direct_minor": 0, "total_minor": 700},
+        "31000000-0000-4000-8000-000000000003": {"direct_minor": 700, "total_minor": 700}
+      }},
+      "EUR": {"total_minor": 500, "legacy_totals": {"groceries": 500}, "node_totals": {}}
+    }
+  },
+  "android_spending_periods": {
+    "previous_day": {
+      "start": "2026-12-05", "end": "2026-12-05", "time_zone": "Africa/Cairo",
+      "currencies": {"EGP": {"total_minor": 900, "legacy_totals": {"groceries": 900}, "node_totals": {}}}
+    },
+    "empty_day": {
+      "start": "2026-12-07", "end": "2026-12-07", "time_zone": "Africa/Cairo", "currencies": {}
+    }
+  },
+  "recovery": {
+    "legacy_archive_schema": "talker.ledger.archive.v1",
+    "legacy_archive_contains_node_ids": false,
+    "full_snapshot_restores_archived_references_and_acknowledgement": true,
+    "snapshot_missing_ancestor_can_publish": false,
+    "restored_ledger_missing_v3_feed_anchor": {"status": 409, "error": "cursor_reset_required"}
+  }
+}
