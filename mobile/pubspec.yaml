@@ -1,7 +1,7 @@
 name: talker
 description: "Local-first personal expense capture for Android."
 publish_to: 'none'
-version: 0.14.6+22
+version: 0.14.6+23
 
 environment:
   sdk: ^3.11.1
