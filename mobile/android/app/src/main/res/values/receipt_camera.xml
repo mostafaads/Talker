@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="receipt_camera_starting">Opening receipt camera…</string>
+    <string name="receipt_camera_denied">Allow camera access to take receipt photos. You can still choose an existing image.</string>
+    <string name="receipt_camera_unavailable">Could not open the receipt camera. You can choose an existing image.</string>
+    <string name="receipt_camera_ready">Frame the receipt or a close-up</string>
+    <string name="receipt_camera_saving">Saving photo…</string>
+    <string name="receipt_camera_pending">Could not add the photo. Its local copy is available for retry.</string>
+    <string name="receipt_camera_saved">Photo saved to this receipt session</string>
+    <string name="receipt_camera_duplicate">This photo is already in review</string>
+    <string name="receipt_camera_failed">Could not take the photo. Try again.</string>
+    <string name="receipt_camera_take_photo">Take photo</string>
+    <string name="receipt_camera_stop">Stop session</string>
+</resources>
