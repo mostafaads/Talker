@@ -628,3 +628,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 ## 2026-12-15 · Read-only instalment period calculation
 
 - Added period cash outflow, per-item principal and fee subtotals, and comparison with the original price of distinct items. Missing splits and prices remain unresolved. All six focused tests passed using the published synthetic fixtures. Existing feeds and storage are outside this slice.
+
+## 2026-12-15 · Due-instance reminder handoff
+
+- Issue #180 needs a stable due-instance ID and a confirmed payment allocation to that ID. A purchase or plan link and the ordinary Cash flow feed cannot identify the settled due. Drafted the authoritative settlement result and preserved local replay rules.
+- Checked nine synthetic fixture steps, including exact replay, partial payment, offline catch-up and untouched reminders for the second equal due. This is a fixture consistency check. No runtime route or reminder scheduler changed.

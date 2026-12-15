@@ -42,3 +42,19 @@ The synthetic fixtures cover payment splits, a year of fee payments, and repeate
 An unknown component leaves the corresponding item subtotal unknown. The fee report returns known fees and an unresolved payment count. The percentage is unavailable when the period has unresolved linked fees or an affected item lacks a comparable original price.
 
 Run `python -m unittest discover -s tests -p "test_instalment*.py" -v` for the published fixtures and calculation tests.
+
+## Due-instance handoff for reminders
+
+[Issue #180](https://github.com/mostafaads/Talker/issues/180) requires a confirmed settlement of one exact due instalment before its reminders are cleared. The ordinary Cash flow transaction feed exposes transaction and event IDs, status, amounts, currency, and existing refund and transfer relationships. The instalment review draft adds a payment-to-purchase or payment-to-plan association. Those identifiers cannot distinguish two equal instalments within the same plan. The period calculation groups by purchase and does not prove a due occurrence is settled.
+
+### Missing evidence and proof
+
+- Give each scheduled instalment a stable `due_instance_id` within the paired ledger. Retain its plan, Cairo due date, currency and verified amount due separately. A date or an index in an editable schedule is insufficient as identity.
+- Extend the explicit review flow to record an approved allocation from a canonical `payment_id` to that `due_instance_id`, including the exact `applied_minor` in the due currency. The existing decision ID supplies replay identity. Apply only independently confirmed and settled funds. A plan-only link, ambiguous destination, unknown due amount, unknown applied amount, or currency mismatch leaves settlement unproven.
+- Publish a durable **fully settled** result for the due ID once distinct confirmed allocations establish that the due balance is paid. A partial allocation stays open. Replaying the same allocation never increases the applied amount. An unrelated equal debit cannot supply an allocation. Android consumes the authoritative settlement result in its paired-ledger scope, without deriving it from Cash flow totals. The transport, persisted allocation shape and any explicit reopening policy need a separate implementation decision.
+
+### Android handoff
+
+Key the local advance, due-day, snoozed and displayed reminders by paired ledger and due ID. When a verified fully settled result arrives, including on reconnect after an offline payment, persist that result and idempotently cancel all four reminder forms for that due ID. Reconcile persisted results with local reminders after restart. A replay or older unpaid snapshot must not restore a settled reminder. Keep the other due IDs, opt-out state and per-installment preferences intact.
+
+The [synthetic fixture](tests/fixtures/instalment_due_reminders.json) has two equal EGP dues in one plan. It covers a partial payment and its replay, settlement during an offline snooze, replay after cancellation, and a stale unpaid view. This draft defines the missing evidence and handoff only.

@@ -97,6 +97,7 @@ Complete [issue #60](https://github.com/mostafaads/Talker/issues/60) on this bra
 
 - [ ] Agree the proposed cash-flow and safety-net API and synthetic contract fixtures with the primary laptop. @mostafaads · `feature/desktop-cashflow-assets`
 - [ ] Add refunds, transfers, reversals, instalments and anomaly rules.
+- [x] **Second desktop** (@mostafaads) · Draft the [due-instance settlement handoff](INSTALMENT_RECONCILIATION.md#due-instance-handoff-for-reminders) and synthetic cancellation cases for issue #180.
 - [x] **Second desktop** (@mostafaads) · Draft the [instalment review contract](INSTALMENT_RECONCILIATION.md) and verify synthetic fixtures for explicit association and exact retry.
 - [x] **Owner decision** · [Show financing fees inside Installments](INSTALMENT_RECONCILIATION.md#financing-fees-in-installments) and retain the full cleared debit in Cash flow.
 - [x] **Second desktop** (@mostafaads) · Implement and test the [read-only instalment period calculation](INSTALMENT_RECONCILIATION.md#read-only-desktop-calculation).
