@@ -15,7 +15,7 @@ The proposed decision uses stable UUIDv4 values for `decision_id`, `payment_id` 
 
 Follow the [existing bank review conventions](BANK_RECONCILIATION.md) for owner authorization, explicit acknowledgement and replay. Once authorized, compare a retry with the saved decision before evaluating today's suggestions. Exact replay returns the original acknowledgement and adds zero links. A changed decision under the same ID conflicts. A new decision for an already linked payment leaves its existing association in place. Manual correction or supersession needs its own reviewed contract.
 
-No API route, payment kind, plan provider or accounting projection is part of this draft.
+The read-only calculation below is available for review. API routes, payment storage and provider integration remain separate.
 
 ## Spending and cash-flow policy
 
@@ -34,3 +34,11 @@ Add a **Financing fees** action with a text label inside Installments. The detai
 For the percentage, divide fees actually paid in the selected period by the original one-time prices of the items whose fees are included, counting each item once, then multiply by 100. For example, EGP 1,000.00 in fees on products costing EGP 15,000.00 is **6.67% extra**. The label reads ‘Paid extra in this period’. If an included item’s price is unknown or unavailable in the same currency, still show the known fees and mark the percentage unavailable.
 
 The synthetic fixtures cover payment splits, a year of fee payments, and repeated fee payments for one item. Run `python -m unittest discover -s tests -p test_instalment_contract.py -v` for the fixture checks.
+
+## Read-only desktop calculation
+
+`desktop.instalment_period.instalment_period` takes confirmed movement records, resolved purchase IDs for approved plan and purchase links, original item prices, and inclusive Cairo dates. It returns instalment cash outflow by currency, item subtotals, and the fee comparison. Identical observations with the same canonical payment ID count once. Conflicting records under one ID fail review. Unlinked confirmed payments contribute to outflow and await an item association. For combined ledger views, consume this instalment outflow once for each payment and keep the original financed purchase as history.
+
+An unknown component leaves the corresponding item subtotal unknown. The fee report returns known fees and an unresolved payment count. The percentage is unavailable when the period has unresolved linked fees or an affected item lacks a comparable original price.
+
+Run `python -m unittest discover -s tests -p "test_instalment*.py" -v` for the published fixtures and calculation tests.

@@ -624,3 +624,7 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 - Recorded the cleared-payment timing, Installments category and original-purchase grouping for weekly, monthly and custom periods. Both instalment fixture checks passed. Financing fees remain an owner decision.
 
 - Recorded the requested fee breakdown, custom period and extra percentage. Three instalment fixture checks passed, including the full debit split and a year of fees with two payments for the same item.
+
+## 2026-12-15 · Read-only instalment period calculation
+
+- Added period cash outflow, per-item principal and fee subtotals, and comparison with the original price of distinct items. Missing splits and prices remain unresolved. All six focused tests passed using the published synthetic fixtures. Existing feeds and storage are outside this slice.
