@@ -58,3 +58,11 @@ Run `python -m unittest discover -s tests -p "test_instalment*.py" -v` for the p
 Key the local advance, due-day, snoozed and displayed reminders by paired ledger and due ID. When a verified fully settled result arrives, including on reconnect after an offline payment, persist that result and idempotently cancel all four reminder forms for that due ID. Reconcile persisted results with local reminders after restart. A replay or older unpaid snapshot must not restore a settled reminder. Keep the other due IDs, opt-out state and per-installment preferences intact.
 
 The [synthetic fixture](tests/fixtures/instalment_due_reminders.json) has two equal EGP dues in one plan. It covers a partial payment and its replay, settlement during an offline snooze, replay after cancellation, and a stale unpaid view. This draft defines the missing evidence and handoff only.
+
+### Read-only settlement calculation
+
+`desktop.instalment_due_settlement.settled_due_ids` accepts known due amounts and explicitly approved allocations from one paired ledger. It returns the exact due IDs whose distinct confirmed payments cover the verified amount due. Unknown amounts, currency mismatches and over-allocation cannot establish settlement. Conflicting allocations for the same canonical payment must go back to review.
+
+This calculation expects a complete authoritative history. A caller must persist and synchronize the settled result before Android can use it to clear reminders. The independent post-due check-in and “I paid” feedback in #180 are review paths and do not establish settlement. The allowed-app picker in #182 stays with Android.
+
+Verified the nine #181 fixture steps and missing, mismatched and conflicting evidence with `python -m unittest discover -s tests -p test_instalment_due_settlement.py -v`.
