@@ -1,0 +1,198 @@
+{
+  "due_instances": [
+    {
+      "due_instance_id": "20000000-0000-4000-8000-000000000001",
+      "plan_id": "20000000-0000-4000-8000-000000000003",
+      "due_on": "2026-12-20",
+      "currency": "EGP",
+      "amount_due_minor": 40000
+    },
+    {
+      "due_instance_id": "20000000-0000-4000-8000-000000000002",
+      "plan_id": "20000000-0000-4000-8000-000000000003",
+      "due_on": "2027-01-20",
+      "currency": "EGP",
+      "amount_due_minor": 40000
+    }
+  ],
+  "initial_local_reminders": [
+    {
+      "due_instance_id": "20000000-0000-4000-8000-000000000001",
+      "active": [
+        "advance",
+        "due_day",
+        "snooze",
+        "displayed"
+      ]
+    },
+    {
+      "due_instance_id": "20000000-0000-4000-8000-000000000002",
+      "active": [
+        "advance",
+        "due_day",
+        "snooze",
+        "displayed"
+      ]
+    }
+  ],
+  "deliveries": [
+    {
+      "name": "unmatched_equal_amount",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000011",
+          "status": "confirmed",
+          "debit_minor": 40000,
+          "currency": "EGP",
+          "approved_allocation": null
+        }
+      ],
+      "expected_settled_due_ids": [],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "ambiguous_plan_match",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000012",
+          "status": "ambiguous",
+          "debit_minor": 40000,
+          "currency": "EGP",
+          "approved_allocation": null
+        }
+      ],
+      "expected_settled_due_ids": [],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "pending_full_amount",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000013",
+          "status": "pending",
+          "debit_minor": 40000,
+          "currency": "EGP",
+          "approved_allocation": null
+        }
+      ],
+      "expected_settled_due_ids": [],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "declined_full_amount",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000014",
+          "status": "declined",
+          "debit_minor": 40000,
+          "currency": "EGP",
+          "approved_allocation": null
+        }
+      ],
+      "expected_settled_due_ids": [],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "partial_confirmed",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000018",
+          "status": "confirmed",
+          "debit_minor": 15000,
+          "currency": "EGP",
+          "approved_allocation": {
+            "decision_id": "20000000-0000-4000-8000-000000000048",
+            "due_instance_id": "20000000-0000-4000-8000-000000000001",
+            "applied_minor": 15000
+          }
+        }
+      ],
+      "expected_settled_due_ids": [],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "partial_exact_replay",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000018",
+          "status": "confirmed",
+          "debit_minor": 15000,
+          "currency": "EGP",
+          "approved_allocation": {
+            "decision_id": "20000000-0000-4000-8000-000000000048",
+            "due_instance_id": "20000000-0000-4000-8000-000000000001",
+            "applied_minor": 15000
+          }
+        }
+      ],
+      "expected_settled_due_ids": [],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "fully_paid_during_offline_snooze",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000019",
+          "status": "confirmed",
+          "debit_minor": 25000,
+          "currency": "EGP",
+          "approved_allocation": {
+            "decision_id": "20000000-0000-4000-8000-000000000049",
+            "due_instance_id": "20000000-0000-4000-8000-000000000001",
+            "applied_minor": 25000
+          }
+        }
+      ],
+      "expected_settled_due_ids": [
+        "20000000-0000-4000-8000-000000000001"
+      ],
+      "expected_new_local_cancellations": [
+        "20000000-0000-4000-8000-000000000001"
+      ],
+      "phone_was_offline": true
+    },
+    {
+      "name": "exact_replay_after_cancellation",
+      "observations": [
+        {
+          "payment_id": "20000000-0000-4000-8000-000000000019",
+          "status": "confirmed",
+          "debit_minor": 25000,
+          "currency": "EGP",
+          "approved_allocation": {
+            "decision_id": "20000000-0000-4000-8000-000000000049",
+            "due_instance_id": "20000000-0000-4000-8000-000000000001",
+            "applied_minor": 25000
+          }
+        }
+      ],
+      "expected_settled_due_ids": [
+        "20000000-0000-4000-8000-000000000001"
+      ],
+      "expected_new_local_cancellations": []
+    },
+    {
+      "name": "stale_unpaid_view_after_cancellation",
+      "observations": [],
+      "expected_settled_due_ids": [
+        "20000000-0000-4000-8000-000000000001"
+      ],
+      "expected_new_local_cancellations": [],
+      "stale_snapshot_due_ids": [
+        "20000000-0000-4000-8000-000000000001",
+        "20000000-0000-4000-8000-000000000002"
+      ]
+    }
+  ],
+  "expected_remaining_local_reminders": [
+    {
+      "due_instance_id": "20000000-0000-4000-8000-000000000002",
+      "active": [
+        "advance",
+        "due_day",
+        "snooze",
+        "displayed"
+      ]
+    }
+  ]
+}

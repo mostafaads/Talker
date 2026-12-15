@@ -1,0 +1,187 @@
+{
+  "schema": "talker.cross_currency_receipt_matching.examples.v1",
+  "receipt": {
+    "evidence_id": "41000000-0000-4000-8000-000000000001",
+    "merchant": "Synthetic Stream",
+    "invoice_date": "2026-12-06",
+    "currency": "USD",
+    "total_minor": 1000,
+    "minor_unit_exponent": 2,
+    "reference": {"namespace": "synthetic-stream-issuer", "token": "synthetic-equality-token-1"}
+  },
+  "final_debit": {
+    "evidence_id": "42000000-0000-4000-8000-000000000001",
+    "debit_id": "42000000-0000-4000-8000-000000000002",
+    "account_id": "43000000-0000-4000-8000-000000000001",
+    "merchant": "Synthetic Stream",
+    "currency": "EGP",
+    "amount_minor": 50000,
+    "minor_unit_exponent": 2,
+    "occurred_at": "2026-12-05T22:30:00Z",
+    "posted_on": "2026-12-07",
+    "stage": "posted",
+    "reference": {"namespace": "synthetic-stream-issuer", "token": "synthetic-equality-token-1"}
+  },
+  "authorization": {
+    "evidence_id": "42000000-0000-4000-8000-000000000003",
+    "debit_id": "42000000-0000-4000-8000-000000000002",
+    "currency": "EGP",
+    "amount_minor": 49800,
+    "stage": "authorized",
+    "expected_confirmed_contribution_minor": 0,
+    "expected_observation": null
+  },
+  "approve": {
+    "decision_id": "44000000-0000-4000-8000-000000000001",
+    "request": {
+      "approved": true,
+      "transaction_id": "45000000-0000-4000-8000-000000000001",
+      "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
+      "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+      "expected_revision": null
+    },
+    "response": {
+      "decision_id": "44000000-0000-4000-8000-000000000001",
+      "revision": "44000000-0000-4000-8000-000000000001",
+      "transaction_id": "45000000-0000-4000-8000-000000000001",
+      "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
+      "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+      "observation": {
+        "rate_kind": "effective_card_rate",
+        "base_currency": "USD", "base_amount_minor": 1000, "base_minor_unit_exponent": 2,
+        "quote_currency": "EGP", "debit_amount_minor": 50000, "rate_quote_minor": 50000, "quote_minor_unit_exponent": 2,
+        "quote_per_base": {"numerator": "50", "denominator": "1"},
+        "fee": null,
+        "occurred_at": "2026-12-05T22:30:00Z", "cairo_day": "2026-12-06", "posted_on": "2026-12-07"
+      }
+    },
+    "canonical_spending": {"EGP": 50000}
+  },
+  "arrivals": [
+    {"order": ["receipt", "authorization", "final_debit", "approve"], "transactions": 1, "observations": 1},
+    {"order": ["final_debit", "receipt", "approve", "authorization"], "transactions": 1, "observations": 1},
+    {"order": ["receipt"], "transactions": 0, "observations": 0},
+    {"order": ["final_debit"], "transactions": 1, "observations": 0},
+    {"order": ["receipt", "authorization"], "transactions": 0, "observations": 0}
+  ],
+  "wire": {
+    "get": {
+      "method": "GET",
+      "path": "/v2/transactions/45000000-0000-4000-8000-000000000001/cross-currency-evidence",
+      "unmatched": {
+        "transaction_id": "45000000-0000-4000-8000-000000000001",
+        "observation": null, "revision": null, "status": "unmatched", "candidates": []
+      },
+      "review": {
+        "transaction_id": "45000000-0000-4000-8000-000000000001",
+        "observation": null, "revision": null, "status": "review",
+        "candidates": [{
+          "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
+          "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+          "reason": "strong_reference",
+          "receipt": {
+            "merchant": "Synthetic Stream", "invoice_date": "2026-12-06",
+            "currency": "USD", "total_minor": 1000, "minor_unit_exponent": 2
+          }
+        }]
+      },
+      "linked": {
+        "transaction_id": "45000000-0000-4000-8000-000000000001",
+        "observation": {
+          "rate_kind": "effective_card_rate",
+          "base_currency": "USD", "base_amount_minor": 1000, "base_minor_unit_exponent": 2,
+          "quote_currency": "EGP", "debit_amount_minor": 50000, "rate_quote_minor": 50000, "quote_minor_unit_exponent": 2,
+          "quote_per_base": {"numerator": "50", "denominator": "1"},
+          "fee": null,
+          "occurred_at": "2026-12-05T22:30:00Z", "cairo_day": "2026-12-06", "posted_on": "2026-12-07"
+        },
+        "revision": "44000000-0000-4000-8000-000000000001", "status": "linked", "candidates": []
+      },
+      "android_fields": ["transaction_id", "observation"]
+    },
+    "review_candidate_examples": {
+      "repeat_subscription": {
+        "receipt_evidence_id": "41000000-0000-4000-8000-000000000002",
+        "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "reason": "owner_review",
+        "receipt": {
+          "merchant": "Synthetic Stream", "invoice_date": "2026-12-06",
+          "currency": "USD", "total_minor": 1200, "minor_unit_exponent": 2
+        }
+      },
+      "missing_labels": {
+        "receipt_evidence_id": "41000000-0000-4000-8000-000000000001",
+        "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "reason": "strong_reference",
+        "receipt": {
+          "merchant": null, "invoice_date": null,
+          "currency": "USD", "total_minor": 1000, "minor_unit_exponent": 2
+        }
+      },
+      "alias_only_approval": {
+        "receipt_evidence_id": "41000000-0000-4000-8000-000000000003",
+        "debit_evidence_id": "42000000-0000-4000-8000-000000000001",
+        "reason": "owner_review"
+      }
+    },
+    "approve": {
+      "method": "PUT",
+      "path": "/v2/cross-currency-link-decisions/44000000-0000-4000-8000-000000000001",
+      "request_at": "approve.request",
+      "response_at": "approve.response",
+      "status": 201,
+      "replay_status": 200
+    }
+  },
+  "comparison_cases": [
+    {"case": "same_reference_unique", "same_issuer": true, "shared_reference": true, "candidate_count": 1,
+      "proposal": "strong_reference", "automatic_write": false},
+    {"case": "unrelated_same_merchant_date_and_equal_raw_minor", "same_merchant": true, "same_cairo_day": true,
+      "receipt_minor": 1000, "receipt_currency": "USD", "debit_minor": 1000, "debit_currency": "EGP",
+      "shared_reference": false, "proposal": "owner_review", "automatic_write": false, "observation": null,
+      "after_owner_marks_unrelated": {"new_transactions": 0, "associations": 0, "observations": 0}},
+    {"case": "repeat_subscription_two_candidates", "same_merchant": true, "same_cairo_day": true,
+      "candidate_count": 2, "shared_reference": false, "proposal": "owner_review", "automatic_write": false,
+      "observation": null},
+    {"case": "reference_collision", "same_issuer": true, "shared_reference": true, "candidate_count": 2,
+      "proposal": "owner_review", "automatic_write": false, "observation": null},
+    {"case": "same_token_different_issuer", "same_issuer": false, "shared_reference": false, "candidate_count": 1,
+      "proposal": "owner_review", "automatic_write": false, "observation": null}
+  ],
+  "replay": {
+    "first_approval_status": 201, "exact_approval_status": 200, "exact_response": "approve.response",
+    "changed_request_same_id_status": 409, "second_alert_same_final_debit_transaction_count": 1,
+    "late_authorization_changes_observation": false
+  },
+  "other_rate_examples": [
+    {"case": "same_day_distinct_purchase", "cairo_day": "2026-12-06",
+      "transaction_id": "45000000-0000-4000-8000-000000000002",
+      "base": {"currency": "USD", "minor": 1000, "exponent": 2},
+      "quote": {"currency": "EGP", "minor": 51200, "exponent": 2},
+      "fee": null, "rate_kind": "effective_card_rate", "quote_per_base": {"numerator": "256", "denominator": "5"},
+      "combined_day_observation_count": 2},
+    {"case": "known_fee_included_in_debit", "base": {"currency": "USD", "minor": 1000, "exponent": 2},
+      "quote": {"currency": "EGP", "minor": 51000, "exponent": 2},
+      "fee": {"currency": "EGP", "minor": 1000, "treatment": "included_in_debit"},
+      "rate_kind": "observed_card_conversion", "quote_per_base": {"numerator": "50", "denominator": "1"},
+      "purchase_spending_minor": 51000},
+    {"case": "known_separately_posted_fee", "base": {"currency": "USD", "minor": 1000, "exponent": 2},
+      "quote": {"currency": "EGP", "minor": 50000, "exponent": 2},
+      "fee": {"currency": "EGP", "minor": 1000, "treatment": "separate_posting"},
+      "rate_kind": "observed_card_conversion", "quote_per_base": {"numerator": "50", "denominator": "1"},
+      "purchase_spending_minor": 50000, "confirmed_fee_row_minor": 1000},
+    {"case": "different_minor_unit_exponents", "base": {"currency": "JPY", "minor": 1000, "exponent": 0},
+      "quote": {"currency": "EGP", "minor": 33333, "exponent": 2},
+      "fee": null, "rate_kind": "effective_card_rate", "quote_per_base": {"numerator": "33333", "denominator": "100000"}}
+  ],
+  "refund": {
+    "evidence_id": "42000000-0000-4000-8000-000000000004",
+    "transaction_id": "45000000-0000-4000-8000-000000000003",
+    "original_transaction_id": "45000000-0000-4000-8000-000000000001",
+    "account_id": "43000000-0000-4000-8000-000000000001",
+    "currency": "EGP", "amount_minor": 7500,
+    "occurred_at": "2026-12-08T11:00:00Z", "cairo_day": "2026-12-08", "posted_on": "2026-12-09",
+    "net_cashflow_spending_minor": 42500, "gross_category_spending_minor": 50000,
+    "preserve_original_observation": true
+  }
+}
