@@ -22,3 +22,13 @@ Use the same occurrence ID when correcting a date. Supply a `SubscriptionDueCorr
 For Android #189, provide a filtered result row with `id` from `occurrence_id`, a display `label` from the confirmed subscription, and `dueOn` built from the ISO date's year, month and day. Use `amountMinor` and `currency` when supplied. A correction changes the date while preserving the row ID, subscription and amount. Refresh the selected range from the returned rows so an occurrence moved outside it disappears. Terms and amounts come from the schedule, and this read leaves Cash flow unchanged.
 
 The synthetic checks exercise the existing filter across a December-to-January correction with out-of-order delivery, replay, unknown dates and confirmation checks. Run `python -m unittest discover -s tests -p "test_subscription*.py" -v`.
+
+## Monthly scheduled obligations
+
+For the #186 chart, call `desktop.monthly_obligations.monthly_obligations` with confirmed instalment dues, subscription occurrences, any #191 date corrections, and inclusive Cairo dates. Installments use their stable due-instance IDs. Subscriptions use their stable occurrence IDs. Exact replay adds one occurrence per ID within its source type, and conflicting confirmed copies require review.
+
+The result has one row per Cairo month touched by the range, including empty months. Each row has `month` as YYYY-MM, `currencies`, and `unknown_currency_counts` keyed by segment. For each currency, return overall amounts and a `segments` map with keys `installments`, `weekly`, `monthly`, `yearly`, or `multi_year`. Multi-year includes biennial subscriptions. Use the segment keys for the Android legend.
+
+Each currency subtotal and segment gives `known_minor`, `unknown_count`, and `total_minor`. A missing amount leaves the total null, while a confirmed zero remains zero. When currency is absent, show the occurrence through its segment's unknown-currency count. Keep separate bars or currency selection for different currencies. A charge contributes its full amount in its confirmed due month. The chart uses supplied dates and represents scheduled obligations separately from Cash flow.
+
+Run `python -m unittest discover -s tests -p test_monthly_obligations.py -v` for the synthetic December-to-March example.

@@ -617,3 +617,8 @@ Add whitelisted Android SMS and notification adapters and screenshot detection/m
 ## 2026-12-18 · Confirmed subscription date corrections
 
 - Drafted versioned confirmed Cairo date corrections in the existing #187 filter for the Android #189 handoff. Stable occurrence IDs and amounts carry forward. The two focused synthetic subscription tests passed.
+
+## 2026-12-18 · Monthly scheduled obligations chart
+
+- Grouped confirmed instalment and subscription dues into inclusive Cairo-month chart rows, including annual and biennial spikes, explicit date corrections and distinct known and unknown amounts. The Android result shape is documented in SUBSCRIPTION_DUE.md.
+- The chart test and two subscription tests passed. The Windows suite passed 158 tests with one opt-in archive TLS skip.

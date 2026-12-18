@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal
 
-Frequency = Literal["weekly", "monthly", "yearly"]
+Frequency = Literal["weekly", "monthly", "yearly", "multi_year"]
 
 
 @dataclass(frozen=True)
