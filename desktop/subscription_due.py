@@ -1,7 +1,7 @@
 """Filter explicit, confirmed subscription occurrences by Cairo calendar day."""
 
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Literal
 
@@ -19,11 +19,21 @@ class SubscriptionOccurrence:
     currency: str | None = None
 
 
+@dataclass(frozen=True)
+class SubscriptionDueCorrection:
+    occurrence_id: str
+    revision: int
+    due_on: date | None
+    confirmed: bool
+
+
 def subscription_due(
     occurrences: Iterable[SubscriptionOccurrence],
     start: date,
     end: date,
     frequencies: Collection[Frequency] | None = None,
+    *,
+    corrections: Iterable[SubscriptionDueCorrection] = (),
 ) -> list[SubscriptionOccurrence]:
     """Return scheduled occurrences for inclusive, already resolved Cairo dates."""
     if start > end:
@@ -36,6 +46,24 @@ def subscription_due(
         previous = confirmed.setdefault(occurrence.occurrence_id, occurrence)
         if previous != occurrence:
             raise ValueError("Conflicting confirmed subscription occurrence")
+
+    revisions: dict[tuple[str, int], SubscriptionDueCorrection] = {}
+    latest: dict[str, SubscriptionDueCorrection] = {}
+    for correction in corrections:
+        occurrence_id = correction.occurrence_id
+        if not correction.confirmed or occurrence_id not in confirmed:
+            continue
+        if type(correction.revision) is not int or correction.revision < 1:
+            raise ValueError("Invalid subscription date correction revision")
+        key = (occurrence_id, correction.revision)
+        if revisions.setdefault(key, correction) != correction:
+            raise ValueError("Conflicting confirmed subscription date correction")
+        current = latest.get(occurrence_id)
+        if current is None or correction.revision > current.revision:
+            latest[occurrence_id] = correction
+
+    for occurrence_id, correction in latest.items():
+        confirmed[occurrence_id] = replace(confirmed[occurrence_id], due_on=correction.due_on)
 
     selected = [
         (occurrence.due_on, occurrence.occurrence_id, occurrence)
