@@ -66,3 +66,15 @@ The [synthetic fixture](tests/fixtures/instalment_due_reminders.json) has two eq
 This calculation expects a complete authoritative history. A caller must persist and synchronize the settled result before Android can use it to clear reminders. The independent post-due check-in and “I paid” feedback in #180 are review paths and do not establish settlement. The allowed-app picker in #182 stays with Android.
 
 Verified the nine #181 fixture steps and missing, mismatched and conflicting evidence with `python -m unittest discover -s tests -p test_instalment_due_settlement.py -v`.
+
+## valU SMS evidence for clearance
+
+The [owner clarification in #180](https://github.com/mostafaads/Talker/issues/180) allows a successfully confirmed valU instalment payment SMS to establish clearance once it is reconciled to the exact due. [Provider screenshots in #182](https://github.com/mostafaads/Talker/issues/182) supply the plan and its schedule. A due notice, approval, decline or equal amount alone supplies no clearance.
+
+At #184's baseline, `desktop.bank_alerts.parse_alert` supports synthetic valU purchase, decline and refund alerts. It has no distinct successful instalment payment case. It can parse an optional generic reference locally, and the v1 bank Review candidate omits that reference. Its source and account IDs scope ownership. They carry neither a plan or due ID nor an amount explicitly allocated to that due. The existing purchase link targets an already recorded expense. It cannot create the verified allocation used by the due-settlement calculation.
+
+The missing bridge needs a verified successful-payment format, a stable payment identity in the verified owner scope, and an explicit allocation to the exact due ID with its amount and currency. If one confirmation covers several dues, each allocation needs independent proof. Preserve supported evidence in Review when the exact allocation or payment identity remains unresolved. The current parser leaves unrecognized message formats outside bank Review, so a confirmed payment intake path still needs to be defined. Use a minimized synthetic example that preserves the provider's successful-payment and reference structure when specifying that path.
+
+A bank or card observation proven to be the same movement should attach to the existing canonical payment as additional evidence. If the relationship remains ambiguous, hold the evidence in Review. The due calculation consumes verified allocations for canonical payment identities; repeated evidence carries no separate amount. The existing calculation supports a single due allocation per payment. A multi-due allocation contract remains open.
+
+A disposable authenticated Windows check submitted the existing referenced synthetic purchase and decline, then replayed both. The Review candidates stayed pending with no canonical transaction or due allocation. Illustrative payment-success, due-notice and approval strings were unsupported. Both bank parser tests and both due-settlement tests passed. This trace establishes the current contract gap. It does not verify a provider SMS format or Android intake.
