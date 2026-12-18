@@ -24,7 +24,7 @@ class ReceiptAllowlistStorage {
   }
 
   /// Acknowledges the picker draft only after replacing the saved entry.
-  Future<bool> save(Map<String, String> values) async {
+  Future<bool> save(Map<String, Object?> values) async {
     final entry = ReceiptAllowlistEntry.fromSaved(values);
     if (entry == null) return false;
 

@@ -82,7 +82,7 @@ Installment | Due 2027-01-20 | EGP 120.00
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read text'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Draft Valu schedule'));
+    await tester.tap(find.text('Draft installment schedule'));
     await tester.pumpAndSettle();
     expect(writes, isEmpty);
     expect(find.text('Synthetic laptop'), findsOneWidget);
@@ -103,7 +103,7 @@ Installment | Due 2027-01-20 | EGP 120.00
     expect(draft.rows.first.amount, '120.00');
     expect(draft.rows.last.currency, isEmpty);
 
-    await tester.tap(find.text('Draft Valu schedule'));
+    await tester.tap(find.text('Draft installment schedule'));
     await tester.pumpAndSettle();
     expect(find.text('Edited synthetic plan'), findsOneWidget);
     expect(find.text('2027-01-21'), findsOneWidget);

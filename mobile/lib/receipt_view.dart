@@ -809,7 +809,7 @@ class _ReceiptTextState extends State<_ReceiptText> {
                       ),
                     ),
                   ),
-                  child: const Text('Draft Valu schedule'),
+                  child: const Text('Draft installment schedule'),
                 ),
             ],
           );

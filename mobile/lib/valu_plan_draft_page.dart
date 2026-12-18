@@ -17,7 +17,7 @@ class ValuPlanDraftPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Valu schedule draft')),
+    appBar: AppBar(title: const Text('Installment schedule draft')),
     body: _DraftLoader(
       channel: channel,
       evidenceId: evidenceId,

@@ -16,27 +16,51 @@ void main() {
 
   tearDown(() => folder.delete(recursive: true));
 
-  test('reopens an acknowledged selection and an edit from disk', () async {
-    final saved = await const AllowlistPickerDraft.add(appId)
-        .select(ReceiptSourceType.payInFull)
-        .commit(ReceiptAllowlistStorage(folder).save);
+  File savedFile() {
+    final key = base64UrlEncode(utf8.encode(appId));
+    return File('${folder.path}${Platform.pathSeparator}$key.json');
+  }
 
-    final reopened = ReceiptAllowlistStorage(folder);
-    final entry = await reopened.read(appId);
-    expect(saved?.sourceType, ReceiptSourceType.payInFull);
-    expect(entry?.sourceType, ReceiptSourceType.payInFull);
+  test(
+    'legacy category becomes a singleton and edits replace one entry',
+    () async {
+      await savedFile().writeAsString(
+        jsonEncode({'appId': appId, 'sourceType': 'payInFull'}),
+      );
+      final storage = ReceiptAllowlistStorage(folder);
+      final entry = (await storage.read(appId))!;
+      expect(entry.categories, {ReceiptAppCategory.retail});
 
-    final edited = await AllowlistPickerDraft.edit(
-      entry!,
-    ).select(ReceiptSourceType.both).commit(reopened.save);
+      final edited = await AllowlistPickerDraft.edit(entry)
+          .select({ReceiptAppCategory.retail, ReceiptAppCategory.installments})
+          .commit(storage.save);
 
-    expect(edited?.sourceType, ReceiptSourceType.both);
-    expect(
-      (await ReceiptAllowlistStorage(folder).read(appId))?.sourceType,
-      ReceiptSourceType.both,
-    );
-    expect(await reopened.read('example.synthetic.other'), isNull);
-  });
+      final reopened = ReceiptAllowlistStorage(folder);
+      final mixed = (await reopened.read(appId))!;
+      expect(mixed.categories, edited!.categories);
+      expect(mixed.categories, {
+        ReceiptAppCategory.retail,
+        ReceiptAppCategory.installments,
+      });
+      expect(jsonDecode(await savedFile().readAsString()), {
+        'appId': appId,
+        'categories': ['retail', 'installments'],
+      });
+
+      await AllowlistPickerDraft.edit(
+        mixed,
+      ).select({ReceiptAppCategory.retail}).commit(reopened.save);
+      final futureEntry = await ReceiptAllowlistStorage(folder).read(appId);
+      final choosePlan = screenManuallySelectedReceipt(
+        futureEntry,
+        (_) => ScreenEvidence.installmentPlan,
+      );
+      expect(choosePlan, ReceiptScreeningResult.review);
+      expect(mixed.categories, contains(ReceiptAppCategory.installments));
+      expect(await folder.list().toList(), hasLength(1));
+      expect(await reopened.read('example.synthetic.other'), isNull);
+    },
+  );
 
   test('absent or unrecognized saved types cannot select screening', () async {
     final storage = ReceiptAllowlistStorage(folder);
@@ -51,6 +75,16 @@ void main() {
     for (final values in [
       {'appId': appId},
       {'appId': appId, 'sourceType': 'future-type'},
+      {'appId': appId, 'categories': []},
+      {
+        'appId': appId,
+        'categories': ['retail', 'unknown'],
+      },
+      {
+        'appId': appId,
+        'categories': ['unknown'],
+        'sourceType': 'payInFull',
+      },
       {'appId': 'example.synthetic.other', 'sourceType': 'payInFull'},
     ]) {
       await file.writeAsString(jsonEncode(values));
@@ -70,7 +104,7 @@ void main() {
 
     final result = await const AllowlistPickerDraft.add(
       appId,
-    ).select(ReceiptSourceType.payInFull).commit(storage.save);
+    ).select({ReceiptAppCategory.retail}).commit(storage.save);
 
     expect(result, isNull);
     expect(await storage.read(appId), isNull);

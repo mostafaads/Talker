@@ -2,27 +2,26 @@ import 'allowlist_source_type.dart';
 
 /// One proposed picker change, detached from the saved allowlist.
 class AllowlistPickerDraft {
-  const AllowlistPickerDraft.add(this.appId) : sourceType = null;
+  const AllowlistPickerDraft.add(this.appId) : categories = const {};
 
   AllowlistPickerDraft.edit(ReceiptAllowlistEntry entry)
-    : this._(entry.appId, entry.sourceType);
+    : this._(entry.appId, entry.categories);
 
-  const AllowlistPickerDraft._(this.appId, this.sourceType);
+  const AllowlistPickerDraft._(this.appId, this.categories);
 
   final String appId;
-  final ReceiptSourceType? sourceType;
+  final Set<ReceiptAppCategory> categories;
 
-  AllowlistPickerDraft select(ReceiptSourceType type) =>
-      AllowlistPickerDraft._(appId, type);
+  AllowlistPickerDraft select(Set<ReceiptAppCategory> categories) =>
+      AllowlistPickerDraft._(appId, Set.unmodifiable(categories));
 
-  /// The save boundary must acknowledge a committed write before its entry
-  /// becomes available to a trigger. A failed edit leaves the proposal private.
+  /// Make the proposed categories available only after the write is confirmed.
   Future<ReceiptAllowlistEntry?> commit(
-    Future<bool> Function(Map<String, String> values) save,
+    Future<bool> Function(Map<String, Object?> values) save,
   ) async {
     final entry = ReceiptAllowlistEntry.fromSaved({
       'appId': appId,
-      'sourceType': sourceType?.name,
+      'categories': [for (final category in categories) category.name],
     });
     if (entry == null) return null;
     try {
