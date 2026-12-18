@@ -20,7 +20,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal class ReceiptInbox(private val context: Context) :
-    SQLiteOpenHelper(context, "receipt-inbox.db", null, 3) {
+    SQLiteOpenHelper(context, "receipt-inbox.db", null, 4) {
 
     private val directory by lazy {
         File(context.noBackupFilesDir, "receipt-inbox").apply {
@@ -52,6 +52,7 @@ internal class ReceiptInbox(private val context: Context) :
             """.trimIndent(),
         )
         createApprovals(db)
+        createValuPlanDrafts(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -59,6 +60,32 @@ internal class ReceiptInbox(private val context: Context) :
             db.execSQL("ALTER TABLE receipt ADD COLUMN capture_kind TEXT NOT NULL DEFAULT 'manual_share'")
         }
         if (oldVersion < 3) createApprovals(db)
+        if (oldVersion < 4) createValuPlanDrafts(db)
+    }
+
+    private fun createValuPlanDrafts(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE valu_plan_draft (id TEXT PRIMARY KEY NOT NULL, draft TEXT NOT NULL)")
+    }
+
+    fun readValuPlanDraft(id: String): String? = readableDatabase.rawQuery(
+        """
+        SELECT draft FROM valu_plan_draft JOIN receipt USING (id)
+        WHERE id = ? AND capture_kind IN ('manual_share', 'screenshot')
+        """.trimIndent(), arrayOf(id),
+    ).use { rows -> if (rows.moveToFirst()) rows.getString(0) else null }
+
+    fun saveValuPlanDraft(id: String, draft: String) {
+        require(draft.toByteArray(Charsets.UTF_8).size <= 128 * 1024)
+        writableDatabase.compileStatement(
+            """
+            INSERT OR REPLACE INTO valu_plan_draft (id, draft)
+            SELECT id, ? FROM receipt WHERE id = ? AND capture_kind IN ('manual_share', 'screenshot')
+            """.trimIndent(),
+        ).use { statement ->
+            statement.bindString(1, draft)
+            statement.bindString(2, id)
+            check(statement.executeInsert() != -1L)
+        }
     }
 
     private fun createApprovals(db: SQLiteDatabase) {
