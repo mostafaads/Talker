@@ -61,8 +61,9 @@ ReceiptScreeningResult screenAllowlistedReceipt(
   ReceiptAllowlistEntry? entry,
   ScreenEvidence Function(ReceiptScreeningPath) screen,
 ) {
-  if (entry == null || entry.appId.trim().isEmpty)
+  if (entry == null || entry.appId.trim().isEmpty) {
     return ReceiptScreeningResult.ignore;
+  }
   final type = entry.sourceType;
   final path = switch (type) {
     ReceiptSourceType.payInFull => ReceiptScreeningPath.purchase,
