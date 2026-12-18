@@ -37,7 +37,7 @@ void main() {
 
       final pending = Completer<bool>();
       final adding = submit(
-        draft.select(ReceiptSourceType.payInFull),
+        draft.select({ReceiptAppCategory.retail}),
         () => pending.future,
       );
       expect(saveCalls, 1);
@@ -48,22 +48,28 @@ void main() {
       expect(paths, [ReceiptScreeningPath.purchase]);
 
       final edit = AllowlistPickerDraft.edit(saved!);
-      expect(edit.sourceType, ReceiptSourceType.payInFull);
-      final proposed = edit.select(ReceiptSourceType.installmentProvider);
+      expect(edit.categories, {ReceiptAppCategory.retail});
+      final proposed = edit.select({
+        ReceiptAppCategory.retail,
+        ReceiptAppCategory.installments,
+      });
       await submit(proposed, () async => false);
       await submit(
         proposed,
         () async => throw const FormatException('Synthetic save failure'),
       );
       expect(paths, [ReceiptScreeningPath.purchase]);
-      expect(saved?.sourceType, ReceiptSourceType.payInFull);
+      expect(saved?.categories, {ReceiptAppCategory.retail});
 
       await submit(proposed, () async => true);
       expect(saved?.appId, draft.appId);
-      expect(saved?.sourceType, ReceiptSourceType.installmentProvider);
+      expect(saved?.categories, {
+        ReceiptAppCategory.retail,
+        ReceiptAppCategory.installments,
+      });
       expect(paths, [
         ReceiptScreeningPath.purchase,
-        ReceiptScreeningPath.installments,
+        ReceiptScreeningPath.distinguishReceipt,
       ]);
     },
   );
