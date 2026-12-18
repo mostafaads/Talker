@@ -443,6 +443,21 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "readValuPlanDraft", "saveValuPlanDraft" -> receiptWorker.execute {
+                        try {
+                            val id = checkNotNull(call.argument<String>("id"))
+                            val value = if (call.method == "readValuPlanDraft") {
+                                receipts.readValuPlanDraft(id)
+                            } else {
+                                receipts.saveValuPlanDraft(id, checkNotNull(call.argument<String>("draft")))
+                                null
+                            }
+                            runOnUiThread { result.success(value) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.error("RECEIPTS", "Could not access the private schedule draft", null) }
+                        }
+                    }
+
                     "readAnalysisRetry", "writeAnalysisRetry" -> receiptWorker.execute {
                         try {
                             val origin = checkNotNull(call.argument<String>("origin"))

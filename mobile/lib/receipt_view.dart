@@ -12,6 +12,7 @@ import 'receipt_analysis_page.dart';
 import 'receipt_approval_page.dart';
 import 'receipt_backup_page.dart';
 import 'receipt_screening.dart';
+import 'valu_plan_draft_page.dart';
 
 const receiptChannel = MethodChannel('com.talkerapp.talker/receipts');
 
@@ -664,7 +665,12 @@ class _ReceiptTile extends StatelessWidget {
                         child: FilledButton.icon(
                           onPressed: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
-                              builder: (_) => _ReceiptText(id: id),
+                              builder: (_) => _ReceiptText(
+                                id: id,
+                                canDraftValuPlan:
+                                    captureKind == 'manual_share' ||
+                                    captureKind == 'screenshot',
+                              ),
                             ),
                           ),
                           icon: const Icon(Icons.document_scanner_outlined),
@@ -693,9 +699,10 @@ class _ReceiptTile extends StatelessWidget {
 }
 
 class _ReceiptText extends StatefulWidget {
-  const _ReceiptText({required this.id});
+  const _ReceiptText({required this.id, required this.canDraftValuPlan});
 
   final String id;
+  final bool canDraftValuPlan;
 
   @override
   State<_ReceiptText> createState() => _ReceiptTextState();
@@ -790,6 +797,19 @@ class _ReceiptTextState extends State<_ReceiptText> {
                             SelectableText(extracted),
                           ],
                         ),
+                ),
+              if (!reading && !snapshot.hasError && widget.canDraftValuPlan)
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => ValuPlanDraftPage(
+                        channel: receiptChannel,
+                        evidenceId: widget.id,
+                        extractedText: extracted,
+                      ),
+                    ),
+                  ),
+                  child: const Text('Draft Valu schedule'),
                 ),
             ],
           );
