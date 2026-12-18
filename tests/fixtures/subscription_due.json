@@ -1,0 +1,141 @@
+{
+  "occurrences": [
+    {
+      "occurrence_id": "yearly-jan",
+      "subscription_id": "annual",
+      "frequency": "yearly",
+      "due_on": "2027-01-01",
+      "confirmed": true,
+      "amount_minor": 25000,
+      "currency": "EGP"
+    },
+    {
+      "occurrence_id": "weekly-2",
+      "subscription_id": "weekly",
+      "frequency": "weekly",
+      "due_on": "2026-12-28",
+      "confirmed": true,
+      "amount_minor": null,
+      "currency": null
+    },
+    {
+      "occurrence_id": "monthly-dec",
+      "subscription_id": "monthly",
+      "frequency": "monthly",
+      "due_on": "2026-12-31",
+      "confirmed": true,
+      "amount_minor": 4200,
+      "currency": "EGP"
+    },
+    {
+      "occurrence_id": "weekly-1",
+      "subscription_id": "weekly",
+      "frequency": "weekly",
+      "due_on": "2026-12-21",
+      "confirmed": true,
+      "amount_minor": null,
+      "currency": null
+    },
+    {
+      "occurrence_id": "monthly-jan",
+      "subscription_id": "monthly",
+      "frequency": "monthly",
+      "due_on": "2027-01-31",
+      "confirmed": true,
+      "amount_minor": 4200,
+      "currency": "EGP"
+    },
+    {
+      "occurrence_id": "hint",
+      "subscription_id": "hint-plan",
+      "frequency": "monthly",
+      "due_on": "2026-12-25",
+      "confirmed": false,
+      "amount_minor": 4200,
+      "currency": "EGP"
+    },
+    {
+      "occurrence_id": "unknown-date",
+      "subscription_id": "undated",
+      "frequency": "weekly",
+      "due_on": null,
+      "confirmed": true,
+      "amount_minor": null,
+      "currency": null
+    },
+    {
+      "occurrence_id": "weekly-2",
+      "subscription_id": "weekly",
+      "frequency": "weekly",
+      "due_on": "2026-12-28",
+      "confirmed": true,
+      "amount_minor": null,
+      "currency": null
+    }
+  ],
+  "views": [
+    {
+      "start": "2026-12-21",
+      "end": "2026-12-31",
+      "frequencies": null,
+      "expected": [
+        "weekly-1",
+        "weekly-2",
+        "monthly-dec"
+      ]
+    },
+    {
+      "start": "2026-12-21",
+      "end": "2026-12-31",
+      "frequencies": [
+        "yearly"
+      ],
+      "expected": []
+    },
+    {
+      "start": "2026-12-28",
+      "end": "2027-01-01",
+      "frequencies": [
+        "monthly",
+        "yearly"
+      ],
+      "expected": [
+        "monthly-dec",
+        "yearly-jan"
+      ]
+    },
+    {
+      "start": "2026-12-28",
+      "end": "2027-01-01",
+      "frequencies": [
+        "weekly",
+        "yearly"
+      ],
+      "expected": [
+        "weekly-2",
+        "yearly-jan"
+      ]
+    },
+    {
+      "start": "2027-01-01",
+      "end": "2027-01-31",
+      "frequencies": null,
+      "expected": [
+        "yearly-jan",
+        "monthly-jan"
+      ]
+    },
+    {
+      "start": "2027-02-01",
+      "end": "2027-02-28",
+      "frequencies": null,
+      "expected": []
+    },
+    {
+      "start": "2026-12-21",
+      "end": "2027-01-31",
+      "frequencies": [],
+      "expected": []
+    }
+  ]
+}

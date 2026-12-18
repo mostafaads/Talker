@@ -1,0 +1,112 @@
+{
+  "occurrences": [
+    {
+      "occurrence_id": "monthly-due",
+      "subscription_id": "monthly-plan",
+      "frequency": "monthly",
+      "due_on": "2026-12-31",
+      "confirmed": true,
+      "amount_minor": 4200,
+      "currency": "EGP"
+    },
+    {
+      "occurrence_id": "weekly-undated",
+      "subscription_id": "weekly-plan",
+      "frequency": "weekly",
+      "due_on": null,
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "weekly-cleared-date",
+      "subscription_id": "second-weekly",
+      "frequency": "weekly",
+      "due_on": "2026-12-30",
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "receipt-hint",
+      "subscription_id": "hint-plan",
+      "frequency": "monthly",
+      "due_on": "2026-12-30",
+      "confirmed": false
+    }
+  ],
+  "corrections": [
+    {
+      "occurrence_id": "monthly-due",
+      "revision": 2,
+      "due_on": "2027-01-01",
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "monthly-due",
+      "revision": 1,
+      "due_on": "2026-12-30",
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "monthly-due",
+      "revision": 2,
+      "due_on": "2027-01-01",
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "monthly-due",
+      "revision": 3,
+      "due_on": "2026-12-30",
+      "confirmed": false
+    },
+    {
+      "occurrence_id": "weekly-undated",
+      "revision": 1,
+      "due_on": "2026-12-31",
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "weekly-cleared-date",
+      "revision": 1,
+      "due_on": null,
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "unmatched",
+      "revision": 1,
+      "due_on": "2026-12-31",
+      "confirmed": true
+    },
+    {
+      "occurrence_id": "receipt-hint",
+      "revision": 1,
+      "due_on": "2026-12-31",
+      "confirmed": true
+    }
+  ],
+  "windows": [
+    {
+      "start": "2026-12-30",
+      "end": "2026-12-31",
+      "frequencies": null,
+      "ids": [
+        "weekly-undated"
+      ]
+    },
+    {
+      "start": "2027-01-01",
+      "end": "2027-01-01",
+      "frequencies": [
+        "monthly"
+      ],
+      "ids": [
+        "monthly-due"
+      ]
+    },
+    {
+      "start": "2027-01-01",
+      "end": "2027-01-01",
+      "frequencies": [
+        "weekly"
+      ],
+      "ids": []
+    }
+  ]
+}
